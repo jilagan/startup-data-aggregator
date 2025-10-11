@@ -5,6 +5,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 from datetime import datetime
 import logging
+from description_extractor import get_description_from_url
 
 app = Flask(__name__)
 CORS(app)
@@ -378,6 +379,99 @@ def get_stats():
     except Exception as e:
         logger.error(f"Error fetching stats: {e}")
         return jsonify({'error': 'Failed to fetch stats'}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+@app.route('/api/companies/missing-descriptions', methods=['GET'])
+def get_missing_descriptions():
+    """Get companies that have no description."""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        cur.execute("""
+            SELECT id, name, entity_type, website_url 
+            FROM companies 
+            WHERE (description IS NULL OR description = '') 
+            AND website_url IS NOT NULL
+            ORDER BY entity_type, name
+        """)
+        
+        companies = cur.fetchall()
+        return jsonify(companies)
+    except Exception as e:
+        logger.error(f"Error fetching companies with missing descriptions: {e}")
+        return jsonify({'error': 'Failed to fetch companies'}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+@app.route('/api/companies/<int:company_id>/extract-description', methods=['POST'])
+def extract_description(company_id):
+    """Extract description from company's website using AI."""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get company details
+        cur.execute("SELECT id, name, entity_type, website_url FROM companies WHERE id = %s", (company_id,))
+        company = cur.fetchone()
+        
+        if not company:
+            return jsonify({'error': 'Company not found'}), 404
+        
+        if not company['website_url']:
+            return jsonify({'error': 'No website URL available'}), 400
+        
+        # Extract description from website
+        description = get_description_from_url(
+            company['website_url'], 
+            company['name'], 
+            company['entity_type']
+        )
+        
+        if not description:
+            return jsonify({'error': 'Failed to extract description from website'}), 500
+        
+        # Update company with extracted description
+        cur.execute("""
+            UPDATE companies 
+            SET description = %s, updated_at = NOW() 
+            WHERE id = %s
+        """, (description, company_id))
+        
+        # Log the change
+        changed_by = request.json.get('changed_by', 'AI Auto-Extract') if request.json else 'AI Auto-Extract'
+        cur.execute("""
+            INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (
+            company_id, 
+            changed_by,
+            f"Description: AI-extracted from website",
+            psycopg2.extras.Json({'description': None}),
+            psycopg2.extras.Json({'description': description})
+        ))
+        
+        conn.commit()
+        return jsonify({
+            'message': 'Description extracted successfully',
+            'description': description
+        }), 200
+    except Exception as e:
+        logger.error(f"Error extracting description: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
     finally:
         if cur:
             cur.close()

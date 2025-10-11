@@ -351,5 +351,170 @@ window.onclick = (event) => {
     }
 };
 
+// VC/Angel submission modal
+document.getElementById('add-vc-btn').addEventListener('click', () => {
+    document.getElementById('vc-modal').style.display = 'block';
+});
+
+document.querySelector('.close-vc').addEventListener('click', () => {
+    document.getElementById('vc-modal').style.display = 'none';
+});
+
+document.getElementById('cancel-vc').addEventListener('click', () => {
+    document.getElementById('vc-modal').style.display = 'none';
+});
+
+document.getElementById('add-vc-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const vcData = {
+        name: document.getElementById('vc-name').value,
+        entity_type: document.getElementById('vc-type').value,
+        website_url: document.getElementById('vc-url').value,
+        country: document.getElementById('vc-country').value,
+        description: document.getElementById('vc-description').value || null,
+        sector: 'Venture Capital',
+        source: 'manual'
+    };
+    
+    try {
+        const response = await fetch('/api/companies', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(vcData)
+        });
+        
+        if (response.ok) {
+            const result = await response.json();
+            document.getElementById('vc-modal').style.display = 'none';
+            document.getElementById('add-vc-form').reset();
+            
+            // If no description was provided, offer to auto-extract
+            if (!vcData.description) {
+                if (confirm('VC/Angel added! Would you like to auto-extract the description from their website using AI?')) {
+                    await extractSingleDescription(result.id);
+                }
+            }
+            
+            loadCompanies();
+            loadStats();
+            alert('VC/Angel added successfully!');
+        } else {
+            alert('Error adding VC/Angel. Please try again.');
+        }
+    } catch (error) {
+        console.error('Error adding VC/Angel:', error);
+        alert('Error adding VC/Angel. Please try again.');
+    }
+});
+
+// Auto-extract descriptions modal
+document.getElementById('extract-descriptions-btn').addEventListener('click', async () => {
+    document.getElementById('extract-modal').style.display = 'block';
+    
+    try {
+        const response = await fetch('/api/companies/missing-descriptions');
+        const companies = await response.json();
+        
+        const listDiv = document.getElementById('missing-companies-list');
+        if (companies.length === 0) {
+            listDiv.innerHTML = '<p style="color: #4caf50;">✅ All companies have descriptions!</p>';
+            document.getElementById('start-extraction').style.display = 'none';
+        } else {
+            listDiv.innerHTML = `
+                <p><strong>${companies.length} companies missing descriptions:</strong></p>
+                <ul style="max-height: 300px; overflow-y: auto; list-style: none; padding: 0;">
+                    ${companies.map(c => `
+                        <li style="padding: 8px; margin: 5px 0; background: #f5f5f5; border-radius: 4px;">
+                            <strong>${c.name}</strong> (${c.entity_type}) - ${c.website_url}
+                        </li>
+                    `).join('')}
+                </ul>
+            `;
+            document.getElementById('start-extraction').style.display = 'inline-block';
+        }
+    } catch (error) {
+        console.error('Error loading missing descriptions:', error);
+        document.getElementById('missing-companies-list').innerHTML = '<p style="color: red;">Error loading companies</p>';
+    }
+});
+
+document.querySelectorAll('.close-extract').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.getElementById('extract-modal').style.display = 'none';
+    });
+});
+
+document.getElementById('start-extraction').addEventListener('click', async () => {
+    const statusDiv = document.getElementById('extraction-status');
+    const startBtn = document.getElementById('start-extraction');
+    startBtn.disabled = true;
+    statusDiv.innerHTML = '<p>🤖 Extracting descriptions... Please wait...</p>';
+    
+    try {
+        const response = await fetch('/api/companies/missing-descriptions');
+        const companies = await response.json();
+        
+        let success = 0;
+        let failed = 0;
+        
+        for (const company of companies) {
+            statusDiv.innerHTML = `<p>🤖 Processing ${company.name}... (${success + failed + 1}/${companies.length})</p>`;
+            
+            try {
+                const extractResponse = await fetch(`/api/companies/${company.id}/extract-description`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ changed_by: 'AI Auto-Extract' })
+                });
+                
+                if (extractResponse.ok) {
+                    success++;
+                } else {
+                    failed++;
+                }
+            } catch (err) {
+                failed++;
+            }
+        }
+        
+        statusDiv.innerHTML = `
+            <p style="color: #4caf50;">✅ Extraction complete!</p>
+            <p>Success: ${success}, Failed: ${failed}</p>
+        `;
+        
+        document.getElementById('missing-companies-list').innerHTML = '';
+        loadCompanies();
+    } catch (error) {
+        console.error('Error during extraction:', error);
+        statusDiv.innerHTML = '<p style="color: red;">Error during extraction</p>';
+    } finally {
+        startBtn.disabled = false;
+    }
+});
+
+async function extractSingleDescription(companyId) {
+    try {
+        const response = await fetch(`/api/companies/${companyId}/extract-description`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ changed_by: 'AI Auto-Extract' })
+        });
+        
+        if (response.ok) {
+            loadCompanies();
+            loadStats();
+        }
+    } catch (error) {
+        console.error('Error extracting description:', error);
+    }
+}
+
 loadStats();
 loadCompanies();

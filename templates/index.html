@@ -67,6 +67,14 @@
             </div>
         </div>
 
+        <div class="admin-tools">
+            <h3>🛠️ Admin Tools</h3>
+            <div class="admin-buttons">
+                <button class="btn btn-admin" id="add-vc-btn">+ Add VC/Angel to Crawl</button>
+                <button class="btn btn-admin" id="extract-descriptions-btn">🤖 Auto-Extract Missing Descriptions</button>
+            </div>
+        </div>
+
         <div id="companies-grid" class="companies-grid">
             <div class="loading">Loading companies...</div>
         </div>
@@ -214,6 +222,58 @@
                         <button type="button" class="btn btn-secondary" id="cancel-edit">Cancel</button>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        <div id="vc-modal" class="modal">
+            <div class="modal-content">
+                <span class="close-vc">&times;</span>
+                <h2>Add VC/Angel to Crawl</h2>
+                <p style="color: #666; margin-bottom: 20px;">Add a VC or Angel investor. Their portfolio will be crawled to find startups.</p>
+                <form id="add-vc-form">
+                    <div class="form-group">
+                        <label>VC/Angel Name *</label>
+                        <input type="text" id="vc-name" required placeholder="e.g., Sequoia Capital">
+                    </div>
+                    <div class="form-group">
+                        <label>Type *</label>
+                        <select id="vc-type" required>
+                            <option value="">Select Type</option>
+                            <option value="VC">Venture Capital</option>
+                            <option value="Angel">Angel Investor</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Website URL *</label>
+                        <input type="url" id="vc-url" required placeholder="https://...">
+                    </div>
+                    <div class="form-group">
+                        <label>Country</label>
+                        <input type="text" id="vc-country" placeholder="e.g., Philippines">
+                    </div>
+                    <div class="form-group">
+                        <label>Description (optional - can be auto-extracted)</label>
+                        <textarea id="vc-description" rows="3" placeholder="Leave blank to auto-extract from website using AI"></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Add VC/Angel</button>
+                        <button type="button" class="btn btn-secondary" id="cancel-vc">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="extract-modal" class="modal">
+            <div class="modal-content">
+                <span class="close-extract">&times;</span>
+                <h2>🤖 Auto-Extract Missing Descriptions</h2>
+                <p style="color: #666;">AI will crawl websites and extract descriptions for companies that are missing them.</p>
+                <div id="extraction-status" style="margin: 20px 0;"></div>
+                <div id="missing-companies-list"></div>
+                <div class="form-actions" style="margin-top: 20px;">
+                    <button class="btn btn-primary" id="start-extraction">Start Auto-Extraction</button>
+                    <button class="btn btn-secondary close-extract">Close</button>
+                </div>
             </div>
         </div>
     </div>

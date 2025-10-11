@@ -252,6 +252,39 @@ header p {
     color: #667eea;
 }
 
+.admin-tools {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 20px;
+    border-radius: 10px;
+    margin: 20px 0;
+    color: white;
+}
+
+.admin-tools h3 {
+    margin: 0 0 15px 0;
+    font-size: 1.2rem;
+}
+
+.admin-buttons {
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.btn-admin {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    border: 2px solid white;
+    padding: 10px 20px;
+    font-size: 0.95rem;
+    transition: all 0.3s;
+}
+
+.btn-admin:hover {
+    background: white;
+    color: #667eea;
+}
+
 .loading {
     text-align: center;
     padding: 40px;
