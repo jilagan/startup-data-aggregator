@@ -4,7 +4,16 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, Angel investors, and Government funding agencies, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification (Startup, VC, Angel, Government). The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### Source Priority System for Description Protection (Latest)
+### GPT-4o Integration & Enhanced CEO Detection (Latest)
+- **Upgraded AI Model**: Switched from Replit's OpenAI integration to user's custom API key with GPT-4o (more powerful model)
+- **Regex Fallback for CEO Detection**: Added intelligent regex-based fallback that extracts CEO names when AI fails
+- **Pattern Matching**: Detects patterns like "Prosperna CEO Dennis Velasco" and "CEO Dennis Velasco" in news articles
+- **HTML Tag Handling**: Automatically strips HTML tags from news summaries before pattern matching
+- **Complete Article Search**: Searches ALL news articles (not just first 10) to find CEO mentions anywhere in the dataset
+- **Case-Sensitive Matching**: Ensures accurate name extraction by stopping at lowercase words
+- **Real Results**: Successfully extracted "Dennis Velasco" from Prosperna news articles where GPT-4o failed
+
+### Source Priority System for Description Protection
 - **Data Quality Protection**: Implemented source priority hierarchy to prevent low-quality data from overwriting high-quality descriptions
 - **Priority Hierarchy**: Manual (5) > Company Website/Schema.org (4) > Wikipedia (3) > Web Search (2) > News (1)
 - **Automatic Blocking**: System automatically blocks description updates from lower-priority sources
@@ -69,7 +78,7 @@ None specified yet.
 - Context-aware UI for displaying "Partners" for VCs/Angels and "Co-Founders" for Startups.
 
 ### Technical Implementations
-- **Backend**: Flask application serving a REST API. Utilizes Replit's OpenAI integration (gpt-4o-mini) for AI-powered data extraction. Implements SSRF protection for URL validation.
+- **Backend**: Flask application serving a REST API. Utilizes user's OpenAI API key with GPT-4o model for AI-powered data extraction. Implements SSRF protection for URL validation.
 - **Frontend**: HTML templates, CSS styling, and client-side JavaScript for interactivity.
 - **Database**: PostgreSQL with a unified `companies` table for Startups, VCs, Angels, and Government entities (`entity_type` differentiation). Includes tables for `co_founders`, `company_founders` (junction), `funding_rounds`, `change_logs`, `co_founder_change_logs`, and `news_articles`.
 - **Key Features**:
@@ -95,7 +104,7 @@ None specified yet.
 
 ## External Dependencies
 - **PostgreSQL**: Primary database.
-- **Replit AI Integrations (OpenAI)**: `gpt-4o-mini` for AI-powered extraction.
+- **OpenAI API**: User's custom API key with GPT-4o model for AI-powered extraction.
 - **BeautifulSoup**: For web scraping.
 - **Brave Search API**: For comprehensive web searches and news extraction.
 - **TechCrunch RSS feeds**: For news scraping.

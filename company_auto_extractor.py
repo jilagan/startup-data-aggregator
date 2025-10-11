@@ -8,11 +8,23 @@ from url_validator import validate_url_safe
 from description_extractor import extract_text_from_website
 
 def get_client():
-    """Get OpenAI client (lazy initialization) using Replit AI Integrations"""
+    """Get OpenAI client - uses user's API key if available, otherwise Replit integration"""
+    # Use user's OpenAI API key if available (better models)
+    if os.environ.get("OPENAI_API_KEY"):
+        return OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+    # Fall back to Replit AI Integrations
     return OpenAI(
         api_key=os.environ.get("AI_INTEGRATIONS_OPENAI_API_KEY"),
         base_url=os.environ.get("AI_INTEGRATIONS_OPENAI_BASE_URL")
     )
+
+def get_model():
+    """Get the appropriate model based on API key source"""
+    # Use GPT-4o when user provides their own key (better extraction, smarter)
+    if os.environ.get("OPENAI_API_KEY"):
+        return "gpt-4o"  # Full GPT-4o for better CEO/founder detection
+    # Use Replit integration default
+    return "gpt-4o-mini"
 
 def search_company(partial_name, context="Philippine startup"):
     """Search for company information using web search and return structured data"""
@@ -98,7 +110,7 @@ IMPORTANT:
     try:
         client = get_client()
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model=get_model(),
             messages=[
                 {"role": "system", "content": "You are a data extraction expert. Extract accurate company information and return valid JSON only."},
                 {"role": "user", "content": prompt}
@@ -216,7 +228,7 @@ Only include actual names of people who are explicitly mentioned as {role_term} 
         client = get_client()
         system_message = f"You are a data extraction expert. Extract {role_term} names from news articles and return valid JSON only."
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model=get_model(),
             messages=[
                 {"role": "system", "content": system_message},
                 {"role": "user", "content": prompt}
@@ -236,7 +248,26 @@ Only include actual names of people who are explicitly mentioned as {role_term} 
             content = re.sub(r'\s*```$', '', content)
         
         founders = json.loads(content)
-        print(f"AI extracted founders for {company_name}: {founders}")  # Debug logging
+        
+        # Fallback: If AI returns empty and entity is Startup, try regex for CEO mentions
+        if (not founders or len(founders) == 0) and entity_type not in ['VC', 'Angel']:
+            # Match: "CompanyName CEO FirstName LastName" (stop at lowercase word)
+            ceo_pattern = rf'{re.escape(company_name)}\s+CEO\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){{0,2}})(?=\s+[a-z]|\s*[,.]|\s*$)'
+            alt_pattern = r'CEO\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})(?=\s+[a-z]|\s*[,.]|\s*$)'
+            
+            for article in news_articles:
+                text = article.get('title', '') + ' ' + article.get('summary', '')
+                # Strip HTML tags
+                text = re.sub(r'<[^>]+>', '', text)
+                
+                match = re.search(ceo_pattern, text)
+                if not match:
+                    match = re.search(alt_pattern, text)
+                
+                if match:
+                    ceo_name = match.group(1).strip()
+                    return [ceo_name]
+        
         return founders if isinstance(founders, list) else []
         
     except Exception as e:
@@ -287,7 +318,7 @@ CRITICAL Rules:
     try:
         client = get_client()
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model=get_model(),
             messages=[
                 {"role": "system", "content": "You are a financial data extraction expert. Extract funding and valuation information from news articles and return valid JSON only."},
                 {"role": "user", "content": prompt}
@@ -347,7 +378,7 @@ Rules:
     try:
         client = get_client()
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model=get_model(),
             messages=[
                 {"role": "system", "content": "You are a portfolio company identification expert. Extract portfolio company information from VC news articles and return valid JSON only."},
                 {"role": "user", "content": prompt}
@@ -411,7 +442,7 @@ Rules:
     try:
         client = get_client()
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model=get_model(),
             messages=[
                 {"role": "system", "content": "You are a sector classification expert. Extract industry/sector tags from news articles and return valid JSON only."},
                 {"role": "user", "content": prompt}
@@ -473,7 +504,7 @@ Rules:
     try:
         client = get_client()
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model=get_model(),
             messages=[
                 {"role": "system", "content": "You are an investor identification expert. Extract investor information from news articles and return valid JSON only."},
                 {"role": "user", "content": prompt}
@@ -539,7 +570,7 @@ Rules:
 
         client = get_client()
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model=get_model(),
             messages=[
                 {"role": "system", "content": "You are a portfolio company identification expert. Extract portfolio company information from VC websites and return valid JSON only."},
                 {"role": "user", "content": prompt}
