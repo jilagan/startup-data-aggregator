@@ -4,7 +4,16 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, Angel investors, and Government funding agencies, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification (Startup, VC, Angel, Government). The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### LinkedIn & Facebook URL Extraction from Web Search (Latest)
+### Social Media Extraction Fallback (Latest)
+- **New Feature**: Extract address and contact info from LinkedIn, Facebook, or Instagram when website is missing
+- **AI-Powered Scraping**: Uses GPT-4o to extract data directly from social media pages
+- **Fallback Chain**: LinkedIn → Facebook → Instagram (tries each platform until data is found)
+- **What's Extracted**: Address, city, country, email, phone number
+- **Source Tracking**: Citations show "LinkedIn Profile", "Facebook Profile", or "Instagram Profile"
+- **Auto-Activation**: Automatically triggered when company has no website URL
+- **Tested**: Successfully extracted Prosperna's address from LinkedIn ("Civic Prime Building, Civic Drive, Alabang Unit 603, Muntinlupa, Philippines")
+
+### LinkedIn & Facebook URL Extraction from Web Search
 - **Bug Fix**: Web search now extracts full LinkedIn and Facebook URLs from search results
 - **Before**: Only stored "linkedin.com" or "facebook.com" (incomplete URLs)
 - **After**: Properly extracts full URLs like "https://www.linkedin.com/company/prosperna"
