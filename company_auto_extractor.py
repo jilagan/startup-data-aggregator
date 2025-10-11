@@ -596,14 +596,29 @@ Rules:
         print(f"Failed to extract portfolio companies from website: {e}")
         return []
 
-def extract_company_news(company_name, limit=20):
+def extract_company_news(company_name, limit=20, country='', entity_type=''):
     """Extract recent news articles about a company (Brave API max: 20)"""
     
     if not os.environ.get("BRAVE_SEARCH_API_KEY"):
         print("Brave Search API key not configured - news extraction unavailable")
         return {"error": "News extraction requires Brave Search API key"}
     
-    search_query = f"{company_name} news funding investment Philippines startup"
+    # Build context-aware search query (NO PHILIPPINE BIAS!)
+    search_query = f"{company_name} news"
+    
+    # Add entity type context
+    if entity_type == 'VC':
+        search_query += " venture capital investment portfolio"
+    elif entity_type == 'Angel':
+        search_query += " angel investor investment"
+    elif entity_type == 'Government':
+        search_query += " government funding grants"
+    else:  # Startup
+        search_query += " funding investment startup"
+    
+    # Add country context if available
+    if country:
+        search_query += f" {country}"
     
     try:
         response = requests.get(
@@ -717,7 +732,8 @@ def extract_from_website(url):
         if response.status_code == 200:
             soup = BeautifulSoup(response.text, 'html.parser')
             
-            for script in soup(["script", "style", "nav", "footer"]):
+            # Remove scripts and styles, but KEEP footer (contains address info!)
+            for script in soup(["script", "style", "nav"]):
                 script.decompose()
             
             text = soup.get_text()
@@ -727,19 +743,23 @@ def extract_from_website(url):
             
             text = text[:4000]
             
-            prompt = f"""Extract company information from this website text:
+            prompt = f"""Extract company information from this website text (including footer content):
 
 {text}
 
 Return JSON with any available information. Use null or empty arrays if information is not found:
 {{
     "description": "Brief company description or null",
-    "address": "Physical address or null",
+    "address": "Full physical address including street, city, state/province, country or null",
     "co_founders": [],
     "year_founded": null
 }}
 
-IMPORTANT: Only include actual founder names in co_founders array. If no founders are mentioned, return an empty array []."""
+IMPORTANT INSTRUCTIONS:
+1. Look for address in footer, contact page, about page, or anywhere in the text
+2. Include full address with street, city, and country if available
+3. Only include actual founder names in co_founders array. If no founders are mentioned, return an empty array []
+4. Extract year founded from text like "Founded in 2020" or "Established 2020" """
 
             client = get_client()
             response = client.chat.completions.create(
@@ -811,17 +831,37 @@ def extract_structured_data_from_website(url):
         print(f"Structured data extraction failed for {url}: {e}")
         return {}
 
-def search_web_for_company(company_name, sector=''):
+def search_web_for_company(company_name, sector='', country='', entity_type=''):
     """Search the web for company information and extract key details, prioritizing Wikipedia"""
     import os
     import requests
     import re
     
     try:
-        # Build search query
-        search_query = f"{company_name} Philippines official website"
+        # Build context-aware search query using company attributes
+        search_query = f"{company_name}"
+        
+        # Add entity type context for better targeting
+        if entity_type:
+            if entity_type == 'VC':
+                search_query += " venture capital"
+            elif entity_type == 'Angel':
+                search_query += " angel investor"
+            elif entity_type == 'Government':
+                search_query += " government agency"
+            else:  # Startup
+                search_query += " company"
+        
+        # Add country context if available (NO DEFAULT TO PHILIPPINES!)
+        if country:
+            search_query += f" {country}"
+        
+        # Add sector for more precision
         if sector:
             search_query += f" {sector}"
+        
+        # Add "official website" to find authoritative sources
+        search_query += " official website"
         
         # Perform web search using Brave Search API
         api_key = os.environ.get('BRAVE_SEARCH_API_KEY')

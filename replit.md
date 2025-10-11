@@ -4,7 +4,16 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, Angel investors, and Government funding agencies, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification (Startup, VC, Angel, Government). The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### Global Location Support & Enhanced Search Limits (Latest)
+### Removed Philippine Bias from Web Search & News Extraction (Latest)
+- **Critical Fix**: Removed hardcoded "Philippines" from all web search queries
+- **Context-Aware Searches**: Web search now uses company's actual country, entity_type, and sector for context
+- **No Default Location**: System no longer assumes Philippine companies unless explicitly stated
+- **Entity-Type Specific Queries**: VC searches use "venture capital", Angels use "angel investor", Government uses "government agency"
+- **News Search Fix**: News extraction now builds context from company attributes instead of defaulting to "Philippines startup"
+- **Data Quality**: Prevents US/global companies from being polluted with Philippine data
+- **Functions Updated**: `search_web_for_company()` and `extract_company_news()` now accept country and entity_type parameters
+
+### Global Location Support & Enhanced Search Limits
 - **Fixed Philippine Bias**: Removed hardcoded Philippine-only location extraction
 - **Address Regex Expansion**: Now matches addresses from 15+ countries (USA, UK, Singapore, India, Indonesia, Vietnam, Thailand, Malaysia, Australia, Canada, Germany, France, Japan, China, Korea, Philippines)
 - **Country Inference Enhancement**: Automatically infers country from investor names/locations for all countries, not just Philippines

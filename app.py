@@ -1084,9 +1084,13 @@ def enrich_company(company_id):
                     # Return empty array if no founders extracted
                     results['co_founders'] = []
         
-        # Extract news articles
+        # Extract news articles with company context (NO PHILIPPINE BIAS!)
         if data_type in ['news', 'all']:
-            news_articles = extract_company_news(company['name'])
+            news_articles = extract_company_news(
+                company['name'],
+                country=company.get('country', ''),
+                entity_type=company.get('entity_type', '')
+            )
             
             # Check for errors
             if isinstance(news_articles, dict) and news_articles.get('error'):
@@ -1604,19 +1608,21 @@ def extract_from_article():
                 
                 new_company = cur.fetchone()
                 
-                # Log the creation
+                # Log the creation with article citation
                 cur.execute("""
-                    INSERT INTO change_logs (company_id, field_name, old_value, new_value, changed_by, change_data)
-                    VALUES (%s, %s, %s, %s, %s, %s)
+                    INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                    VALUES (%s, %s, %s, %s, %s)
                 """, (
                     new_company['id'],
-                    'company_created',
-                    None,
-                    company_name,
                     changed_by,
+                    f'Company created from article extraction',
+                    psycopg2.extras.Json({}),
                     psycopg2.extras.Json({
-                        'source': 'article_extraction',
-                        'article_url': article_url,
+                        'name': company_name,
+                        'entity_type': entity_type,
+                        'description': description,
+                        'description_source': 'Article Extraction',
+                        'source_article': article_url,
                         'role_in_article': company_data.get('role_in_article')
                     })
                 ))
@@ -1678,9 +1684,14 @@ def web_search_enrich(company_id):
         if not company:
             return jsonify({'error': 'Company not found'}), 404
         
-        # Search for company information
+        # Search for company information with full context (no Philippine bias!)
         from company_auto_extractor import search_web_for_company
-        web_data = search_web_for_company(company['name'], company.get('sector', ''))
+        web_data = search_web_for_company(
+            company['name'], 
+            sector=company.get('sector', ''),
+            country=company.get('country', ''),
+            entity_type=company.get('entity_type', '')
+        )
         
         if not web_data:
             return jsonify({'error': 'No information found via web search'}), 404
