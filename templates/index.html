@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Startup Data Aggregator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🚀 Startup Data Aggregator</h1>
+            <p>Discover and track software startups from legal data sources</p>
+        </header>
+
+        <div class="stats-bar" id="stats">
+            <div class="stat-item">
+                <span class="stat-value" id="total-companies">0</span>
+                <span class="stat-label">Total Companies</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-value" id="total-sectors">0</span>
+                <span class="stat-label">Sectors</span>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="search-box">
+                <input type="text" id="search" placeholder="Search companies...">
+            </div>
+            <div class="filters">
+                <select id="sector-filter">
+                    <option value="">All Sectors</option>
+                    <option value="AI">AI</option>
+                    <option value="Fintech">Fintech</option>
+                    <option value="Healthcare">Healthcare</option>
+                    <option value="E-commerce">E-commerce</option>
+                    <option value="SaaS">SaaS</option>
+                    <option value="Cybersecurity">Cybersecurity</option>
+                    <option value="EdTech">EdTech</option>
+                    <option value="Climate">Climate</option>
+                    <option value="Other">Other</option>
+                </select>
+                <select id="funding-filter">
+                    <option value="">All Funding Stages</option>
+                    <option value="Pre-Seed">Pre-Seed</option>
+                    <option value="Seed">Seed</option>
+                    <option value="Series A">Series A</option>
+                    <option value="Series B">Series B</option>
+                    <option value="Series C">Series C</option>
+                </select>
+                <button id="add-company-btn" class="btn btn-primary">+ Add Company</button>
+            </div>
+        </div>
+
+        <div id="companies-grid" class="companies-grid">
+            <div class="loading">Loading companies...</div>
+        </div>
+
+        <div id="company-modal" class="modal">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <div id="company-details"></div>
+            </div>
+        </div>
+
+        <div id="add-modal" class="modal">
+            <div class="modal-content">
+                <span class="close-add">&times;</span>
+                <h2>Add New Company</h2>
+                <form id="add-company-form">
+                    <div class="form-group">
+                        <label>Company Name *</label>
+                        <input type="text" id="company-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea id="company-description" rows="3"></textarea>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Year Founded</label>
+                            <input type="number" id="company-year" min="1900" max="2025">
+                        </div>
+                        <div class="form-group">
+                            <label>Sector</label>
+                            <select id="company-sector">
+                                <option value="">Select Sector</option>
+                                <option value="AI">AI</option>
+                                <option value="Fintech">Fintech</option>
+                                <option value="Healthcare">Healthcare</option>
+                                <option value="E-commerce">E-commerce</option>
+                                <option value="SaaS">SaaS</option>
+                                <option value="Cybersecurity">Cybersecurity</option>
+                                <option value="EdTech">EdTech</option>
+                                <option value="Climate">Climate</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Funding Stage</label>
+                            <select id="company-funding">
+                                <option value="">Select Stage</option>
+                                <option value="Pre-Seed">Pre-Seed</option>
+                                <option value="Seed">Seed</option>
+                                <option value="Series A">Series A</option>
+                                <option value="Series B">Series B</option>
+                                <option value="Series C">Series C</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Website URL</label>
+                            <input type="url" id="company-url">
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Add Company</button>
+                        <button type="button" class="btn btn-secondary" id="cancel-add">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
