@@ -6,7 +6,7 @@ from psycopg2.extras import RealDictCursor
 from datetime import datetime
 import logging
 from description_extractor import get_description_from_url
-from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info, extract_founders_from_news, extract_funding_from_news, extract_investors_from_news
+from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info, extract_founders_from_news, extract_funding_from_news, extract_investors_from_news, extract_portfolio_companies_from_news
 
 app = Flask(__name__)
 CORS(app)
@@ -756,6 +756,49 @@ def enrich_company(company_id):
                     logger.error(f"Error extracting investors from news: {e}")
                     # Don't fail the entire request if this fails
                 
+                # If this is a VC/Angel, extract portfolio companies from news articles
+                try:
+                    if company.get('entity_type') in ('VC', 'Angel'):
+                        portfolio_data = extract_portfolio_companies_from_news(news_articles, company['name'])
+                        if portfolio_data and len(portfolio_data) > 0:
+                            portfolio_added = []
+                            for portfolio_info in portfolio_data:
+                                # Check if portfolio company already exists
+                                cur.execute("SELECT id FROM companies WHERE name = %s", 
+                                           (portfolio_info.get('name'),))
+                                existing = cur.fetchone()
+                                
+                                if existing:
+                                    portfolio_company_id = existing['id']
+                                else:
+                                    # Create new startup entity
+                                    cur.execute("""
+                                        INSERT INTO companies (name, entity_type, description, source)
+                                        VALUES (%s, %s, %s, %s) RETURNING id
+                                    """, (
+                                        portfolio_info.get('name'),
+                                        'Startup',
+                                        portfolio_info.get('description'),
+                                        f"Extracted from {company['name']} news"
+                                    ))
+                                    portfolio_company_id = cur.fetchone()['id']
+                                
+                                # Link portfolio company to VC/Angel
+                                cur.execute("""
+                                    INSERT INTO vc_portfolio (vc_id, startup_id)
+                                    VALUES (%s, %s) ON CONFLICT DO NOTHING
+                                """, (company_id, portfolio_company_id))
+                                
+                                if cur.rowcount > 0:
+                                    portfolio_added.append(portfolio_info.get('name'))
+                            
+                            if portfolio_added:
+                                results['portfolio_companies_from_news'] = portfolio_added
+                                new_values['portfolio_companies_from_news'] = portfolio_added
+                except Exception as e:
+                    logger.error(f"Error extracting portfolio companies from news: {e}")
+                    # Don't fail the entire request if this fails
+                
             elif data_type == 'news':
                 return jsonify({'error': 'No news articles found'}), 404
         
@@ -782,6 +825,8 @@ def enrich_company(company_id):
                 change_descriptions.append(f"Funding rounds: Added {', '.join(new_values['funding_rounds'])}")
             if 'investors_from_news' in new_values:
                 change_descriptions.append(f"Investors from news: Added {', '.join(new_values['investors_from_news'])}")
+            if 'portfolio_companies_from_news' in new_values:
+                change_descriptions.append(f"Portfolio companies from news: Added {', '.join(new_values['portfolio_companies_from_news'])}")
             
             cur.execute("""
                 INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)

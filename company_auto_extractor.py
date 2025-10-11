@@ -244,6 +244,66 @@ CRITICAL Rules:
         print(f"Failed to extract funding from news: {e}")
         return {}
 
+def extract_portfolio_companies_from_news(news_articles, vc_name):
+    """Extract portfolio companies/investees from VC news articles using AI"""
+    
+    if not news_articles or len(news_articles) == 0:
+        return []
+    
+    # Combine news article text
+    news_text = "\n\n".join([
+        f"Title: {article.get('title', '')}\nSummary: {article.get('summary', '')}"
+        for article in news_articles[:10]  # Limit to first 10 articles to avoid token limits
+    ])
+    
+    prompt = f"""Analyze these news articles about {vc_name} (a VC/investor) and extract information about portfolio companies/startups they have invested in.
+
+News Articles:
+{news_text}
+
+Return a JSON array of portfolio companies/startups. Only include companies explicitly mentioned as investees, portfolio companies, or companies funded by {vc_name}:
+[
+    {{
+        "name": "Sprout Solutions",
+        "description": "Brief description if available"
+    }}
+]
+
+Rules:
+- Only include actual portfolio companies/investees mentioned in the articles
+- These should be companies that {vc_name} has invested in or funded
+- Return empty array [] if no portfolio companies are mentioned
+- Only include companies invested in by {vc_name}, not other VCs' portfolios"""
+
+    try:
+        client = get_client()
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "You are a portfolio company identification expert. Extract portfolio company information from VC news articles and return valid JSON only."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.3
+        )
+        
+        content = response.choices[0].message.content
+        if content:
+            content = content.strip()
+        else:
+            return []
+        
+        # Clean up JSON formatting
+        if content.startswith("```"):
+            content = re.sub(r'^```json?\s*', '', content)
+            content = re.sub(r'\s*```$', '', content)
+        
+        portfolio_companies = json.loads(content)
+        return portfolio_companies if isinstance(portfolio_companies, list) else []
+        
+    except Exception as e:
+        print(f"Failed to extract portfolio companies from news: {e}")
+        return []
+
 def extract_investors_from_news(news_articles, company_name):
     """Extract investor/funder names and types from news articles using AI"""
     
