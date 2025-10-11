@@ -584,8 +584,9 @@ def enrich_company(company_id):
                     if founders_added:
                         results['co_founders'] = founders_added
                         new_values['co_founders'] = founders_added
-                elif data_type == 'co_founders':
-                    return jsonify({'error': 'No co-founder information found on website'}), 404
+                else:
+                    # No error, just indicate no data found
+                    results['co_founders'] = 'No co-founder information found on website'
         
         # Extract news articles
         if data_type in ['news', 'all']:
