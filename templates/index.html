@@ -136,6 +136,79 @@
                 </form>
             </div>
         </div>
+        <div id="edit-modal" class="modal">
+            <div class="modal-content">
+                <span class="close-edit">&times;</span>
+                <h2>Edit Company</h2>
+                <form id="edit-company-form">
+                    <input type="hidden" id="edit-company-id">
+                    <div class="form-group">
+                        <label>Company Name *</label>
+                        <input type="text" id="edit-company-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea id="edit-company-description" rows="3"></textarea>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Year Founded</label>
+                            <input type="number" id="edit-company-year" min="1900" max="2025">
+                        </div>
+                        <div class="form-group">
+                            <label>Sector</label>
+                            <select id="edit-company-sector">
+                                <option value="">Select Sector</option>
+                                <option value="AI">AI</option>
+                                <option value="Fintech">Fintech</option>
+                                <option value="Healthcare">Healthcare</option>
+                                <option value="E-commerce">E-commerce</option>
+                                <option value="SaaS">SaaS</option>
+                                <option value="Cybersecurity">Cybersecurity</option>
+                                <option value="EdTech">EdTech</option>
+                                <option value="Climate">Climate</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Funding Stage</label>
+                            <select id="edit-company-funding">
+                                <option value="">Select Stage</option>
+                                <option value="Pre-Seed">Pre-Seed</option>
+                                <option value="Seed">Seed</option>
+                                <option value="Series A">Series A</option>
+                                <option value="Series B">Series B</option>
+                                <option value="Series C">Series C</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Website URL</label>
+                            <input type="url" id="edit-company-url">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Country</label>
+                            <input type="text" id="edit-company-country">
+                        </div>
+                        <div class="form-group">
+                            <label>City</label>
+                            <input type="text" id="edit-company-city">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Changed By (Your Name)</label>
+                        <input type="text" id="edit-changed-by" placeholder="Enter your name">
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save Changes</button>
+                        <button type="button" class="btn btn-secondary" id="cancel-edit">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 
     <footer style="text-align: center; padding: 20px; color: rgba(255,255,255,0.8); margin-top: 40px; font-size: 0.9rem;">

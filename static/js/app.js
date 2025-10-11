@@ -56,7 +56,8 @@ function renderCompanies() {
                 ${company.sector ? `<span class="badge badge-sector">${company.sector}</span>` : ''}
                 ${company.funding_stage ? `<span class="badge badge-funding">${company.funding_stage}</span>` : ''}
                 ${company.year_founded ? `<span class="badge badge-year">Founded ${company.year_founded}</span>` : ''}
-                ${company.source ? `<span class="badge badge-source">Source: ${company.source}</span>` : ''}
+                ${company.vcs && company.vcs.length > 0 && company.vcs[0].id ? 
+                    company.vcs.map(vc => `<span class="badge badge-vc-investor">${vc.entity_type === 'Angel' ? '👼' : '💼'} ${vc.name}</span>`).join(' ') : ''}
                 ${company.website_url ? `<a href="${company.website_url}" target="_blank" onclick="event.stopPropagation()" class="badge badge-link">🔗 Website</a>` : ''}
             </div>
         </div>
@@ -69,26 +70,44 @@ async function showCompanyDetails(companyId) {
         const company = await response.json();
         
         let detailsHTML = `
-            <h2>${company.name}</h2>
+            <h2>${company.name}
+                <button onclick="showEditModal(${company.id})" class="btn btn-edit" style="float: right;">✏️ Edit</button>
+            </h2>
             <div class="detail-section">
                 <h4>Description</h4>
                 <p>${company.description || 'No description available'}</p>
             </div>
         `;
         
-        if (company.year_founded || company.sector || company.funding_stage) {
+        if (company.year_founded || company.sector || company.funding_stage || company.entity_type) {
             detailsHTML += `
                 <div class="detail-section">
                     <h4>Company Information</h4>
                     <p>
+                        ${company.entity_type ? `<strong>Type:</strong> ${company.entity_type}<br>` : ''}
                         ${company.year_founded ? `<strong>Founded:</strong> ${company.year_founded}<br>` : ''}
                         ${company.sector ? `<strong>Sector:</strong> ${company.sector}<br>` : ''}
                         ${company.funding_stage ? `<strong>Funding Stage:</strong> ${company.funding_stage}<br>` : ''}
                         ${company.projected_valuation ? `<strong>Projected Valuation:</strong> $${company.projected_valuation}M<br>` : ''}
                         ${company.country || company.city ? `<strong>Location:</strong> ${[company.city, company.region, company.country].filter(x => x).join(', ')}<br>` : ''}
                         ${company.website_url ? `<strong>Website:</strong> <a href="${company.website_url}" target="_blank">${company.website_url}</a><br>` : ''}
-                        ${company.source ? `<strong>Source:</strong> ${company.source}` : ''}
                     </p>
+                </div>
+            `;
+        }
+        
+        if (company.vcs && company.vcs.length > 0 && company.vcs[0].id) {
+            detailsHTML += `
+                <div class="detail-section">
+                    <h4>Investors</h4>
+                    <ul class="vc-list">
+                        ${company.vcs.map(vc => `
+                            <li>
+                                <strong>${vc.entity_type === 'Angel' ? '👼' : '💼'} ${vc.name}</strong> (${vc.entity_type})
+                                ${vc.website_url ? `<br><a href="${vc.website_url}" target="_blank">${vc.website_url}</a>` : ''}
+                            </li>
+                        `).join('')}
+                    </ul>
                 </div>
             `;
         }
@@ -121,6 +140,22 @@ async function showCompanyDetails(companyId) {
                                 ${round.amount ? ` - ${round.currency || '$'}${round.amount}M` : ''}
                                 ${round.round_date ? `<br><small>Date: ${round.round_date}</small>` : ''}
                                 ${round.investors ? `<br><small>Investors: ${round.investors}</small>` : ''}
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+            `;
+        }
+        
+        if (company.change_logs && company.change_logs.length > 0 && company.change_logs[0].id) {
+            detailsHTML += `
+                <div class="detail-section">
+                    <h4>Change History</h4>
+                    <ul class="change-log-list">
+                        ${company.change_logs.map(log => `
+                            <li>
+                                <strong>${new Date(log.changed_at).toLocaleString()}</strong> by ${log.changed_by || 'System'}
+                                <br><small>${log.change_description}</small>
                             </li>
                         `).join('')}
                     </ul>
@@ -203,6 +238,85 @@ document.getElementById('add-company-form').addEventListener('submit', async (e)
     } catch (error) {
         console.error('Error adding company:', error);
         alert('Error adding company. Please try again.');
+    }
+});
+
+let currentEditingCompany = null;
+
+async function showEditModal(companyId) {
+    try {
+        const response = await fetch(`/api/companies/${companyId}`);
+        const company = await response.json();
+        currentEditingCompany = company;
+        
+        document.getElementById('edit-company-id').value = company.id;
+        document.getElementById('edit-company-name').value = company.name || '';
+        document.getElementById('edit-company-description').value = company.description || '';
+        document.getElementById('edit-company-year').value = company.year_founded || '';
+        document.getElementById('edit-company-sector').value = company.sector || '';
+        document.getElementById('edit-company-funding').value = company.funding_stage || '';
+        document.getElementById('edit-company-url').value = company.website_url || '';
+        document.getElementById('edit-company-country').value = company.country || '';
+        document.getElementById('edit-company-city').value = company.city || '';
+        
+        document.getElementById('edit-modal').style.display = 'block';
+        document.getElementById('company-modal').style.display = 'none';
+    } catch (error) {
+        console.error('Error loading company for edit:', error);
+        alert('Error loading company data');
+    }
+}
+
+document.getElementById('cancel-edit').addEventListener('click', () => {
+    document.getElementById('edit-modal').style.display = 'none';
+    currentEditingCompany = null;
+});
+
+document.querySelector('.close-edit').addEventListener('click', () => {
+    document.getElementById('edit-modal').style.display = 'none';
+    currentEditingCompany = null;
+});
+
+document.getElementById('edit-company-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const companyId = document.getElementById('edit-company-id').value;
+    const changedBy = document.getElementById('edit-changed-by').value || 'User';
+    
+    const companyData = {
+        name: document.getElementById('edit-company-name').value,
+        description: document.getElementById('edit-company-description').value,
+        year_founded: document.getElementById('edit-company-year').value ? parseInt(document.getElementById('edit-company-year').value) : null,
+        sector: document.getElementById('edit-company-sector').value,
+        funding_stage: document.getElementById('edit-company-funding').value,
+        website_url: document.getElementById('edit-company-url').value,
+        country: document.getElementById('edit-company-country').value,
+        city: document.getElementById('edit-company-city').value,
+        changed_by: changedBy
+    };
+    
+    try {
+        const response = await fetch(`/api/companies/${companyId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(companyData)
+        });
+        
+        if (response.ok) {
+            document.getElementById('edit-modal').style.display = 'none';
+            currentEditingCompany = null;
+            loadCompanies();
+            loadStats();
+            alert('Company updated successfully!');
+        } else {
+            const error = await response.json();
+            alert('Error updating company: ' + (error.error || 'Unknown error'));
+        }
+    } catch (error) {
+        console.error('Error updating company:', error);
+        alert('Error updating company. Please try again.');
     }
 });
 

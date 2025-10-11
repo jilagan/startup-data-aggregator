@@ -46,11 +46,15 @@ def get_companies():
                        FILTER (WHERE cf.id IS NOT NULL), '[]'::json) as founders,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('round_name', fr.round_name, 'amount', fr.amount, 
                        'currency', fr.currency, 'round_date', fr.round_date, 'investors', fr.investors)) 
-                       FILTER (WHERE fr.id IS NOT NULL), '[]'::json) as funding_rounds
+                       FILTER (WHERE fr.id IS NOT NULL), '[]'::json) as funding_rounds,
+                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', vc.id, 'name', vc.name, 'entity_type', vc.entity_type)) 
+                       FILTER (WHERE vc.id IS NOT NULL AND c.entity_type = 'Startup'), '[]'::json) as vcs
             FROM companies c
             LEFT JOIN company_founders cfr ON c.id = cfr.company_id
             LEFT JOIN co_founders cf ON cfr.founder_id = cf.id
             LEFT JOIN funding_rounds fr ON c.id = fr.company_id
+            LEFT JOIN vc_portfolio vp ON c.id = vp.startup_id
+            LEFT JOIN companies vc ON vp.vc_id = vc.id
             WHERE 1=1
         """
         params = []
@@ -101,11 +105,19 @@ def get_company(company_id):
                        FILTER (WHERE cf.id IS NOT NULL), '[]'::json) as founders,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', fr.id, 'round_name', fr.round_name, 'amount', fr.amount, 
                        'currency', fr.currency, 'round_date', fr.round_date, 'investors', fr.investors)) 
-                       FILTER (WHERE fr.id IS NOT NULL), '[]'::json) as funding_rounds
+                       FILTER (WHERE fr.id IS NOT NULL), '[]'::json) as funding_rounds,
+                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', vc.id, 'name', vc.name, 'entity_type', vc.entity_type, 'website_url', vc.website_url)) 
+                       FILTER (WHERE vc.id IS NOT NULL AND c.entity_type = 'Startup'), '[]'::json) as vcs,
+                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', cl.id, 'changed_by', cl.changed_by, 'change_description', cl.change_description, 
+                       'changed_at', cl.changed_at, 'old_values', cl.old_values, 'new_values', cl.new_values)) 
+                       FILTER (WHERE cl.id IS NOT NULL), '[]'::json) as change_logs
             FROM companies c
             LEFT JOIN company_founders cfr ON c.id = cfr.company_id
             LEFT JOIN co_founders cf ON cfr.founder_id = cf.id
             LEFT JOIN funding_rounds fr ON c.id = fr.company_id
+            LEFT JOIN vc_portfolio vp ON c.id = vp.startup_id
+            LEFT JOIN companies vc ON vp.vc_id = vc.id
+            LEFT JOIN change_logs cl ON c.id = cl.company_id
             WHERE c.id = %s
             GROUP BY c.id
         """, (company_id,))
@@ -194,6 +206,75 @@ def add_company():
         if conn:
             conn.rollback()
         return jsonify({'error': 'Failed to add company'}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+@app.route('/api/companies/<int:company_id>', methods=['PUT'])
+def update_company(company_id):
+    conn = None
+    cur = None
+    try:
+        data = request.json
+        if not data:
+            return jsonify({'error': 'No data provided'}), 400
+        
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        cur.execute("SELECT * FROM companies WHERE id = %s", (company_id,))
+        old_company = cur.fetchone()
+        
+        if not old_company:
+            return jsonify({'error': 'Company not found'}), 404
+        
+        updatable_fields = ['name', 'description', 'year_founded', 'sector', 'funding_stage', 
+                            'projected_valuation', 'website_url', 'country', 'city', 'region', 'entity_type']
+        
+        old_values = {}
+        new_values = {}
+        changes = []
+        
+        update_parts = []
+        params = []
+        
+        for field in updatable_fields:
+            if field in data and data[field] != old_company.get(field):
+                old_values[field] = old_company.get(field)
+                new_values[field] = data[field]
+                update_parts.append(f"{field} = %s")
+                params.append(data[field])
+                
+                field_display = field.replace('_', ' ').title()
+                if old_company.get(field):
+                    changes.append(f"{field_display}: '{old_company.get(field)}' → '{data[field]}'")
+                else:
+                    changes.append(f"{field_display}: Added '{data[field]}'")
+        
+        if update_parts:
+            update_query = f"UPDATE companies SET {', '.join(update_parts)} WHERE id = %s"
+            params.append(company_id)
+            cur.execute(update_query, params)
+            
+            change_description = "; ".join(changes)
+            changed_by = data.get('changed_by', 'System')
+            
+            cur.execute("""
+                INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (company_id, changed_by, change_description, 
+                  psycopg2.extras.Json(old_values), 
+                  psycopg2.extras.Json(new_values)))
+        
+        conn.commit()
+        return jsonify({'message': 'Company updated successfully', 'changes': change_description if update_parts else 'No changes'}), 200
+    except Exception as e:
+        logger.error(f"Error updating company: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': 'Failed to update company'}), 500
     finally:
         if cur:
             cur.close()
