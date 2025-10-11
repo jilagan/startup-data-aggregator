@@ -176,7 +176,25 @@ async function showCompanyDetails(companyId) {
                     <button onclick="enrichCompany(${company.id}, 'news')" class="btn btn-enrich">🤖 Extract</button>
                 </h4>
                 <div id="news-section-${company.id}">
-                    <p>Click 'Extract' to fetch recent news articles about this company</p>
+        `;
+        
+        if (company.news_articles && company.news_articles.length > 0 && company.news_articles[0].id) {
+            detailsHTML += `
+                <ul class="news-list" style="list-style: none; padding: 0;">
+                    ${company.news_articles.map(article => `
+                        <li style="margin-bottom: 15px; padding: 10px; background: #f8f9fa; border-radius: 5px;">
+                            <strong><a href="${article.url}" target="_blank" style="color: #2c3e50; text-decoration: none;">${article.title}</a></strong>
+                            <br><small style="color: #7f8c8d;">Source: ${article.source}</small>
+                            ${article.summary ? `<br><p style="margin: 5px 0 0 0; color: #34495e;">${article.summary}</p>` : ''}
+                        </li>
+                    `).join('')}
+                </ul>
+            `;
+        } else {
+            detailsHTML += '<p>No news articles found. Click "Extract" to fetch recent news.</p>';
+        }
+        
+        detailsHTML += `
                 </div>
             </div>
         `;
