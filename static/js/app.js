@@ -51,6 +51,7 @@ function renderCompanies() {
                 ${company.sector ? `<span class="badge badge-sector">${company.sector}</span>` : ''}
                 ${company.funding_stage ? `<span class="badge badge-funding">${company.funding_stage}</span>` : ''}
                 ${company.year_founded ? `<span class="badge badge-year">Founded ${company.year_founded}</span>` : ''}
+                ${company.source ? `<span class="badge badge-source">Source: ${company.source}</span>` : ''}
             </div>
         </div>
     `).join('');

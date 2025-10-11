@@ -196,6 +196,12 @@ header p {
     color: #388e3c;
 }
 
+.badge-source {
+    background: #fff3e0;
+    color: #e65100;
+    font-size: 0.75rem;
+}
+
 .loading {
     text-align: center;
     padding: 40px;
