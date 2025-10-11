@@ -8,10 +8,10 @@ from url_validator import validate_url_safe
 from description_extractor import extract_text_from_website
 
 def get_client():
-    """Get OpenAI client (lazy initialization)"""
+    """Get OpenAI client (lazy initialization) using Replit AI Integrations"""
     return OpenAI(
-        api_key=os.environ.get("OPENAI_API_KEY"),
-        base_url="https://openai.gateway.replit.com"
+        api_key=os.environ.get("AI_INTEGRATIONS_OPENAI_API_KEY"),
+        base_url=os.environ.get("AI_INTEGRATIONS_OPENAI_BASE_URL")
     )
 
 def search_company(partial_name, context="Philippine startup"):
