@@ -4,7 +4,14 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, and Angel investors, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification. The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### Blocked Domain Filter (Latest)
+### Extract Buttons Now Work Without Website URL (Latest)
+- **UX Enhancement**: Extract buttons for Address, Contact, and Co-Founders now always visible
+- **Web Search Fallback**: When no website URL exists, system automatically uses web search to find data
+- **Consistent Behavior**: Matches News extraction which already worked without website URL
+- **User Impact**: Companies like "Airship Logistics" or "Endeavour Catalyst Fund" without URLs can now extract data
+- **Backend Logic**: Tries website first (if available), then falls back to Brave Search API
+
+### Blocked Domain Filter
 - **Enhancement**: Crunchbase and Tracxn URLs now automatically skipped during web scraping
 - **Reason**: These sites block web scraping with 403 Forbidden errors, wasting API calls
 - **Domains Blocked**: crunchbase.com, tracxn.com

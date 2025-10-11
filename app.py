@@ -831,12 +831,23 @@ def enrich_company(company_id):
         new_values = {}
         
         # Extract contact info if requested
-        if company['website_url'] and data_type in ['contact', 'all']:
-            contact_data = extract_contact_info(company['website_url'])
+        if data_type in ['contact', 'all']:
+            contact_data = None
+            
+            # Try website first if available
+            if company['website_url']:
+                contact_data = extract_contact_info(company['website_url'])
+            
+            # Fallback to web search if no website URL or no data found
+            if not contact_data or not any(contact_data.get(f) for f in ['email', 'facebook_url', 'linkedin_url']):
+                from company_auto_extractor import search_web_for_company
+                web_data = search_web_for_company(company['name'], company.get('sector', ''))
+                if web_data:
+                    contact_data = web_data if contact_data is None else {**contact_data, **web_data}
             
             contact_fields = ['email', 'facebook_url', 'linkedin_url']
             for field in contact_fields:
-                if contact_data.get(field) and not company.get(field):
+                if contact_data and contact_data.get(field) and not company.get(field):
                     old_values[field] = company.get(field)
                     new_values[field] = contact_data[field]
                     cur.execute(f"UPDATE companies SET {field} = %s WHERE id = %s", 
@@ -847,16 +858,27 @@ def enrich_company(company_id):
                 return jsonify({'error': 'No contact information found on website'}), 404
         
         # Extract from website if URL available
-        if company['website_url'] and data_type in ['address', 'co_founders', 'all']:
-            website_data = extract_from_website(company['website_url'])
+        if data_type in ['address', 'co_founders', 'all']:
+            website_data = None
+            
+            # Try website first if available
+            if company['website_url']:
+                website_data = extract_from_website(company['website_url'])
+            
+            # Fallback to web search if no website URL or no data found
+            if not website_data or (not website_data.get('address') and not website_data.get('co_founders')):
+                from company_auto_extractor import search_web_for_company
+                web_data = search_web_for_company(company['name'], company.get('sector', ''))
+                if web_data:
+                    website_data = web_data if website_data is None else {**website_data, **web_data}
             
             # Check for extraction errors
-            if website_data.get('error'):
+            if website_data and website_data.get('error'):
                 return jsonify({'error': f'Website extraction failed: {website_data["error"]}'}), 400
             
             # Extract address
             if data_type in ['address', 'all']:
-                if website_data.get('address'):
+                if website_data and website_data.get('address'):
                     old_values['address'] = company.get('address')
                     new_values['address'] = website_data['address']
                     
@@ -922,7 +944,7 @@ def enrich_company(company_id):
             
             # Extract co-founders
             if data_type in ['co_founders', 'all']:
-                if website_data.get('co_founders'):
+                if website_data and website_data.get('co_founders'):
                     founders_added = []
                     for founder_name in website_data['co_founders']:
                         # Validate founder name (filter out template text)
