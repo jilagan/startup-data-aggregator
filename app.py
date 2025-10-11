@@ -1195,6 +1195,120 @@ def get_co_founder_changes(founder_id):
         if conn:
             conn.close()
 
+@app.route('/api/companies/merge', methods=['POST'])
+def merge_companies():
+    """Merge two duplicate companies into one"""
+    conn = None
+    cur = None
+    try:
+        data = request.json
+        source_id = data.get('source_id')  # The one to remove
+        target_id = data.get('target_id')  # The one to keep
+        changed_by = data.get('changed_by', 'User')
+        
+        if not source_id or not target_id:
+            return jsonify({'error': 'Both source_id and target_id are required'}), 400
+        
+        if source_id == target_id:
+            return jsonify({'error': 'Cannot merge a company with itself'}), 400
+        
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get both companies
+        cur.execute("SELECT * FROM companies WHERE id IN (%s, %s)", (source_id, target_id))
+        companies = cur.fetchall()
+        
+        if len(companies) != 2:
+            return jsonify({'error': 'One or both companies not found'}), 404
+        
+        source = next(c for c in companies if c['id'] == source_id)
+        target = next(c for c in companies if c['id'] == target_id)
+        
+        # Build update data from source to target (only non-null values)
+        merge_updates = {}
+        for field in ['description', 'year_founded', 'sector', 'funding_stage', 'projected_valuation', 
+                      'website_url', 'country', 'city', 'region', 'address', 'email', 
+                      'facebook_url', 'linkedin_url']:
+            if source.get(field) and not target.get(field):
+                merge_updates[field] = source[field]
+        
+        # Update target with source data
+        if merge_updates:
+            update_parts = [f"{k} = %s" for k in merge_updates.keys()]
+            params = list(merge_updates.values()) + [target_id]
+            cur.execute(f"""
+                UPDATE companies 
+                SET {', '.join(update_parts)}
+                WHERE id = %s
+            """, params)
+        
+        # Transfer all relationships
+        transfers = []
+        
+        # Transfer funding rounds
+        cur.execute("UPDATE funding_rounds SET company_id = %s WHERE company_id = %s", (target_id, source_id))
+        if cur.rowcount > 0:
+            transfers.append(f"{cur.rowcount} funding rounds")
+        
+        # Transfer vc_portfolio (as VC)
+        cur.execute("UPDATE vc_portfolio SET vc_id = %s WHERE vc_id = %s", (target_id, source_id))
+        if cur.rowcount > 0:
+            transfers.append(f"{cur.rowcount} portfolio companies")
+        
+        # Transfer vc_portfolio (as startup)
+        cur.execute("UPDATE vc_portfolio SET startup_id = %s WHERE startup_id = %s", (target_id, source_id))
+        if cur.rowcount > 0:
+            transfers.append(f"{cur.rowcount} investors")
+        
+        # Transfer news articles
+        cur.execute("UPDATE news_articles SET company_id = %s WHERE company_id = %s", (target_id, source_id))
+        if cur.rowcount > 0:
+            transfers.append(f"{cur.rowcount} news articles")
+        
+        # Transfer change logs
+        cur.execute("UPDATE change_logs SET company_id = %s WHERE company_id = %s", (target_id, source_id))
+        if cur.rowcount > 0:
+            transfers.append(f"{cur.rowcount} change logs")
+        
+        # Transfer co-founder relationships
+        cur.execute("UPDATE company_founders SET company_id = %s WHERE company_id = %s", (target_id, source_id))
+        if cur.rowcount > 0:
+            transfers.append(f"{cur.rowcount} co-founder links")
+        
+        # Delete source company
+        cur.execute("DELETE FROM companies WHERE id = %s", (source_id,))
+        
+        # Log the merge
+        cur.execute("""
+            INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (
+            target_id,
+            changed_by,
+            f"Merged company '{source['name']}' (ID {source_id}) into '{target['name']}' (ID {target_id}). Transferred: {', '.join(transfers) if transfers else 'no relationships'}",
+            psycopg2.extras.Json({'source_id': source_id, 'source_name': source['name']}),
+            psycopg2.extras.Json({'merged_fields': merge_updates, 'transfers': transfers})
+        ))
+        
+        conn.commit()
+        return jsonify({
+            'message': f"Successfully merged '{source['name']}' into '{target['name']}'",
+            'merged_fields': list(merge_updates.keys()),
+            'transfers': transfers
+        }), 200
+        
+    except Exception as e:
+        logger.error(f"Error merging companies: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 if __name__ == '__main__':
     debug_mode = os.environ.get('FLASK_DEBUG', 'False').lower() == 'true'
     app.run(host='0.0.0.0', port=5000, debug=debug_mode)

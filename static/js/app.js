@@ -71,7 +71,8 @@ async function showCompanyDetails(companyId) {
         
         let detailsHTML = `
             <h2>${company.name}
-                <button onclick="showEditModal(${company.id})" class="btn btn-edit" style="float: right;">✏️ Edit</button>
+                <button onclick="showEditModal(${company.id})" class="btn btn-edit" style="float: right; margin-left: 10px;">✏️ Edit</button>
+                <button onclick="showMergeModal(${company.id}, '${company.name.replace(/'/g, "\\'")}')" class="btn btn-edit" style="float: right; background: #e67e22;">🔗 Merge</button>
             </h2>
             ${!company.website_url ? `
                 <div class="enrich-section" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 15px; border-radius: 8px; margin-bottom: 20px;">
@@ -1012,6 +1013,124 @@ window.addEventListener('click', (e) => {
     if (e.target.id === 'edit-founder-modal') {
         e.target.style.display = 'none';
     }
+});
+
+// Merge functionality
+let selectedMergeSourceId = null;
+
+function showMergeModal(targetId, targetName) {
+    document.getElementById('merge-target-id').value = targetId;
+    document.getElementById('merge-target-name').value = targetName;
+    document.getElementById('merge-search').value = '';
+    document.getElementById('merge-results').innerHTML = '';
+    document.getElementById('merge-preview').style.display = 'none';
+    document.getElementById('confirm-merge').disabled = true;
+    selectedMergeSourceId = null;
+    document.getElementById('merge-modal').style.display = 'block';
+}
+
+// Search for companies to merge
+document.getElementById('merge-search').addEventListener('input', async (e) => {
+    const searchTerm = e.target.value.trim();
+    const targetId = parseInt(document.getElementById('merge-target-id').value);
+    
+    if (searchTerm.length < 2) {
+        document.getElementById('merge-results').innerHTML = '';
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/companies?search=${encodeURIComponent(searchTerm)}`);
+        const companies = await response.json();
+        
+        const filtered = companies.filter(c => c.id !== targetId);
+        
+        if (filtered.length === 0) {
+            document.getElementById('merge-results').innerHTML = '<p style="color: #666;">No matching companies found</p>';
+            return;
+        }
+        
+        document.getElementById('merge-results').innerHTML = filtered.map(c => `
+            <div class="merge-result-item" style="padding: 10px; border: 1px solid #ddd; border-radius: 5px; margin-bottom: 10px; cursor: pointer;" onclick="selectMergeSource(${c.id}, '${c.name.replace(/'/g, "\\'")}')">
+                <strong>${c.name}</strong> ${c.entity_type ? `<span class="badge badge-entity-type" style="font-size: 0.8em;">${c.entity_type}</span>` : ''}
+                ${c.description ? `<br><small style="color: #666;">${c.description.substring(0, 100)}...</small>` : ''}
+            </div>
+        `).join('');
+    } catch (error) {
+        console.error('Error searching companies:', error);
+    }
+});
+
+function selectMergeSource(sourceId, sourceName) {
+    selectedMergeSourceId = sourceId;
+    const targetName = document.getElementById('merge-target-name').value;
+    
+    document.getElementById('merge-keep-name').textContent = targetName;
+    document.getElementById('merge-remove-name').textContent = sourceName;
+    document.getElementById('merge-preview').style.display = 'block';
+    document.getElementById('confirm-merge').disabled = false;
+}
+
+// Confirm merge
+document.getElementById('confirm-merge').addEventListener('click', async () => {
+    const targetId = parseInt(document.getElementById('merge-target-id').value);
+    const changedBy = document.getElementById('merge-changed-by').value || 'User';
+    
+    if (!selectedMergeSourceId) {
+        alert('Please select a company to merge');
+        return;
+    }
+    
+    if (!confirm('Are you sure you want to merge these companies? This action cannot be undone.')) {
+        return;
+    }
+    
+    const btn = document.getElementById('confirm-merge');
+    btn.disabled = true;
+    btn.textContent = 'Merging...';
+    
+    try {
+        const response = await fetch('/api/companies/merge', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                source_id: selectedMergeSourceId,
+                target_id: targetId,
+                changed_by: changedBy
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            alert(result.message + '\n\nTransferred:\n' + result.transfers.join('\n'));
+            document.getElementById('merge-modal').style.display = 'none';
+            showCompanyDetails(targetId);
+            loadCompanies();
+            loadStats();
+        } else {
+            alert(`Merge failed: ${result.error || 'Unknown error'}`);
+        }
+    } catch (error) {
+        console.error('Error merging companies:', error);
+        alert('Network error: Unable to merge companies');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Merge Companies';
+    }
+});
+
+// Close merge modal
+document.querySelectorAll('.close-merge').forEach(btn => {
+    btn.onclick = () => {
+        document.getElementById('merge-modal').style.display = 'none';
+    };
+});
+
+document.getElementById('cancel-merge').addEventListener('click', () => {
+    document.getElementById('merge-modal').style.display = 'none';
 });
 
 loadStats();
