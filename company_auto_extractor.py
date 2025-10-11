@@ -963,13 +963,23 @@ def search_web_for_company(company_name, sector='', country='', entity_type=''):
                 core_name = core_name.replace(suffix, '')
             core_name = core_name.strip()
             
+            # Also extract content from parentheses (e.g., "(AC Health)" from "Ayala Healthcare Holdings (AC Health)")
+            parentheses_match = re.search(r'\(([^)]+)\)', company_name.lower())
+            alias_name = parentheses_match.group(1).strip() if parentheses_match else ''
+            
             # Get first word and first two words for matching
             words = core_name.split()
             first_word = words[0] if words else ''
             first_two_words = ''.join(words[:2]) if len(words) >= 2 else first_word
             
+            # Get alias words for matching
+            alias_words = alias_name.split() if alias_name else []
+            alias_first_word = alias_words[0] if alias_words else ''
+            alias_no_spaces = alias_name.replace(' ', '') if alias_name else ''
+            
             # Check if this looks like an official website - ONLY check the DOMAIN, not the full URL
             # Match if: (1) first word in DOMAIN, (2) first two words in DOMAIN, (3) full name with no spaces in DOMAIN, (4) 'official' in DOMAIN
+            # (5) alias/brand name from parentheses matches domain
             # All matches require minimum length to avoid false positives (e.g., "ABC Inc" shouldn't match "abcnews.go.com")
             core_name_no_spaces = core_name.replace(' ', '')
             
@@ -977,6 +987,8 @@ def search_web_for_company(company_name, sector='', country='', entity_type=''):
                 first_word and first_word in domain and len(first_word) >= 4,  # First word in domain (min 4 chars)
                 first_two_words and first_two_words in domain and len(first_two_words) >= 6,  # First two words in domain (min 6 chars)
                 core_name_no_spaces and core_name_no_spaces in domain and len(core_name_no_spaces) >= 4,  # Full name without spaces (min 4 chars)
+                alias_first_word and alias_first_word in domain and len(alias_first_word) >= 2,  # Alias first word in domain (min 2 chars, e.g., "AC")
+                alias_no_spaces and alias_no_spaces in domain and len(alias_no_spaces) >= 3,  # Alias without spaces (min 3 chars, e.g., "achealth")
                 'official' in domain  # Explicit 'official' keyword in domain
             ])
             

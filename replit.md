@@ -5,6 +5,7 @@ This project is a web application designed to aggregate and manage data for star
 
 ## Recent Changes (October 11, 2025)
 - **Delete Company Feature**: Added comprehensive company deletion with cascade removal of all related data (co-founders, funding rounds, investors, news, change logs). Includes double confirmation (warning + type company name) for safety.
+- **Alias/Brand Name Website Detection**: Enhanced website URL detection to check content in parentheses (e.g., "(AC Health)" from "Ayala Healthcare Holdings (AC Health)"). Fixes cases where company uses alias/brand name in domain (e.g., achealth.com.ph).
 - **Address Extraction Fix**: Increased website text truncation from 4000 to 8000 characters to capture footer addresses that were previously cut off (fixed Kahero Apps extraction).
 - **Enhanced Co-Founder Extraction from News Titles**: Added regex fallback patterns to extract founder names from article titles when content fetch fails (e.g., LinkedIn blocking). Patterns include support for formats like "Name - Co-Founder at Company" and "Name, Founder of Company".
 - **News Article Fallback for Co-Founders**: When website extraction finds no founders, system now automatically checks existing news articles in database as fallback source.
