@@ -73,9 +73,13 @@ async function showCompanyDetails(companyId) {
             <h2>${company.name}
                 <button onclick="showEditModal(${company.id})" class="btn btn-edit" style="float: right;">✏️ Edit</button>
             </h2>
-            <div class="detail-section">
-                <h4>Description</h4>
+            <div class="enrich-section">
+                <h4>
+                    📝 Description
+                    ${company.website_url && !company.description ? `<button onclick="extractDescription(${company.id})" class="btn btn-enrich">🤖 Extract</button>` : ''}
+                </h4>
                 <p>${company.description || 'No description available'}</p>
+                ${!company.description && company.website_url ? '<small>Extract description from company website using AI</small>' : ''}
             </div>
         `;
         
@@ -637,6 +641,41 @@ async function enrichCompany(companyId, dataType) {
         }
     } catch (error) {
         console.error('Error enriching company:', error);
+        alert('Network error: Unable to connect to server');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+    }
+}
+
+async function extractDescription(companyId) {
+    const btn = event.target;
+    btn.disabled = true;
+    const originalText = btn.textContent;
+    btn.textContent = '⏳ Extracting...';
+    
+    try {
+        const response = await fetch(`/api/companies/${companyId}/extract-description`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                changed_by: 'AI Auto-Extract'
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            alert(`Successfully extracted description: ${result.description}`);
+            showCompanyDetails(companyId);
+            loadCompanies();
+        } else {
+            alert(`Extraction failed: ${result.error || 'Unknown error'}`);
+        }
+    } catch (error) {
+        console.error('Error extracting description:', error);
         alert('Network error: Unable to connect to server');
     } finally {
         btn.disabled = false;
