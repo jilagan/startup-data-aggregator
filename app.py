@@ -1443,6 +1443,74 @@ def update_co_founder(founder_id):
         if conn:
             conn.close()
 
+@app.route('/api/co-founders/<int:founder_id>', methods=['DELETE'])
+def delete_co_founder(founder_id):
+    """Delete a co-founder"""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get current data for logging
+        cur.execute("""
+            SELECT cf.*, 
+                   json_agg(DISTINCT jsonb_build_object('id', c.id, 'name', c.name)) 
+                       FILTER (WHERE c.id IS NOT NULL) as companies
+            FROM co_founders cf
+            LEFT JOIN company_founders cfr ON cf.id = cfr.founder_id
+            LEFT JOIN companies c ON cfr.company_id = c.id
+            WHERE cf.id = %s
+            GROUP BY cf.id
+        """, (founder_id,))
+        
+        current = cur.fetchone()
+        if not current:
+            return jsonify({'error': 'Co-founder not found'}), 404
+        
+        data = request.get_json(silent=True) or {}
+        changed_by = data.get('changed_by', 'User')
+        
+        # Log deletion
+        cur.execute("""
+            INSERT INTO co_founder_change_logs (co_founder_id, changed_by, change_description, old_values, new_values)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (
+            founder_id,
+            changed_by,
+            f"Deleted co-founder: {current['name']}",
+            psycopg2.extras.Json({
+                'name': current['name'],
+                'title': current.get('title'),
+                'bio': current.get('bio'),
+                'source': current.get('source'),
+                'companies': current.get('companies')
+            }),
+            psycopg2.extras.Json({})
+        ))
+        
+        # Delete from company_founders junction table
+        cur.execute("DELETE FROM company_founders WHERE founder_id = %s", (founder_id,))
+        
+        # Delete the co-founder
+        cur.execute("DELETE FROM co_founders WHERE id = %s", (founder_id,))
+        
+        conn.commit()
+        return jsonify({
+            'message': f'Co-founder "{current["name"]}" deleted successfully'
+        }), 200
+        
+    except Exception as e:
+        logger.error(f"Error deleting co-founder: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 @app.route('/api/co-founders/<int:founder_id>/changes', methods=['GET'])
 def get_co_founder_changes(founder_id):
     """Get change history for a co-founder"""

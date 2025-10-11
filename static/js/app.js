@@ -232,6 +232,7 @@ async function showCompanyDetails(companyId) {
                             ${founder.title ? ` - ${founder.title}` : ''}
                             ${founder.bio ? `<br><small>${founder.bio}</small>` : ''}
                             ${founder.source ? `<br><small style="color: #7f8c8d;">📍 Source: ${founder.source}</small>` : ''}
+                            <button onclick="deleteFounder(${founder.id}, ${company.id}, '${founder.name.replace(/'/g, "\\'")}')" class="btn btn-delete" style="float: right; margin-top: -5px; margin-left: 5px; background-color: #e74c3c;">🗑️ Delete</button>
                             <button onclick="showEditFounderModal(${founder.id})" class="btn btn-edit" style="float: right; margin-top: -5px;">✏️ Edit</button>
                         </li>
                     `).join('')}
@@ -1098,6 +1099,38 @@ window.addEventListener('click', (e) => {
         e.target.style.display = 'none';
     }
 });
+
+// Delete Co-Founder Function
+async function deleteFounder(founderId, companyId, founderName) {
+    if (!confirm(`Are you sure you want to delete co-founder "${founderName}"? This action cannot be undone.`)) {
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/co-founders/${founderId}`, {
+            method: 'DELETE',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                changed_by: 'User'
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            alert(result.message);
+            // Refresh the company details to show updated founder list
+            showCompanyDetails(companyId);
+        } else {
+            alert(`Error: ${result.error || 'Failed to delete co-founder'}`);
+        }
+    } catch (error) {
+        console.error('Error deleting co-founder:', error);
+        alert('Failed to delete co-founder');
+    }
+}
 
 // Merge functionality
 let selectedMergeSourceId = null;
