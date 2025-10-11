@@ -1151,6 +1151,41 @@ async function deleteFounder(founderId, companyId, founderName) {
     }
 }
 
+// Delete All Co-Founders/Partners Function
+async function deleteAllFounders(companyId, founderLabel) {
+    const confirmMessage = `Are you sure you want to delete ALL ${founderLabel.toLowerCase()} from this company? This action cannot be undone.`;
+    
+    if (!confirm(confirmMessage)) {
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/companies/${companyId}/co-founders`, {
+            method: 'DELETE',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                changed_by: 'User'
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            alert(result.message);
+            // Refresh the company details to show updated founder list
+            showCompanyDetails(companyId);
+            loadCompanies();
+        } else {
+            alert(`Error: ${result.error || 'Failed to delete all co-founders'}`);
+        }
+    } catch (error) {
+        console.error('Error deleting all co-founders:', error);
+        alert('Failed to delete all co-founders');
+    }
+}
+
 // Merge functionality
 let selectedMergeSourceId = null;
 
