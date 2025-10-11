@@ -116,6 +116,8 @@ def get_company(company_id):
                        FILTER (WHERE fr.id IS NOT NULL), '[]'::json) as funding_rounds,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', vc.id, 'name', vc.name, 'entity_type', vc.entity_type, 'website_url', vc.website_url)) 
                        FILTER (WHERE vc.id IS NOT NULL AND c.entity_type = 'Startup'), '[]'::json) as vcs,
+                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', pc.id, 'name', pc.name, 'sector', pc.sector, 'website_url', pc.website_url, 'description', pc.description)) 
+                       FILTER (WHERE pc.id IS NOT NULL AND c.entity_type IN ('VC', 'Angel')), '[]'::json) as portfolio_companies,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', na.id, 'title', na.title, 'url', na.url, 'summary', na.summary, 'source', na.source, 'created_at', na.created_at)) 
                        FILTER (WHERE na.id IS NOT NULL), '[]'::json) as news_articles,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', cl.id, 'changed_by', cl.changed_by, 'change_description', cl.change_description, 
@@ -127,6 +129,8 @@ def get_company(company_id):
             LEFT JOIN funding_rounds fr ON c.id = fr.company_id
             LEFT JOIN vc_portfolio vp ON c.id = vp.startup_id
             LEFT JOIN companies vc ON vp.vc_id = vc.id
+            LEFT JOIN vc_portfolio vp2 ON c.id = vp2.vc_id
+            LEFT JOIN companies pc ON vp2.startup_id = pc.id
             LEFT JOIN news_articles na ON c.id = na.company_id
             LEFT JOIN change_logs cl ON c.id = cl.company_id
             WHERE c.id = %s

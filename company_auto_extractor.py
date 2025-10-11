@@ -171,31 +171,34 @@ def extract_funding_from_news(news_articles, company_name):
         for article in news_articles[:10]  # Limit to first 10 articles to avoid token limits
     ])
     
-    prompt = f"""Analyze these news articles about {company_name} and extract funding and valuation information.
+    prompt = f"""Analyze these news articles about {company_name} and extract ONLY the funding and valuation information that is EXPLICITLY stated.
 
 News Articles:
 {news_text}
 
-Return a JSON object with funding information. Only include fields where you found explicit information:
+Return a JSON object in this exact format:
 {{
-    "valuation": 50000000,  // Company valuation in USD (numbers only, no currency symbols)
-    "valuation_currency": "USD",  // Currency of valuation
-    "funding_rounds": [  // Array of funding rounds found
+    "valuation": <number or null>,
+    "valuation_currency": "USD",
+    "funding_rounds": [
         {{
-            "round_name": "Series A",  // e.g., "Seed", "Series A", "Series B"
-            "amount": 5000000,  // Amount raised (numbers only)
-            "currency": "USD",  // Currency
-            "round_date": "2024-01-15",  // Date in YYYY-MM-DD format if available
-            "investors": "Investor A, Investor B"  // Comma-separated investor names
+            "round_name": "<inferred type>",
+            "amount": <number>,
+            "currency": "USD",
+            "round_date": "<YYYY-MM-DD or YYYY or null>",
+            "investors": "<comma-separated names or null>"
         }}
     ]
 }}
 
-Important:
-- Only include information that is explicitly stated in the articles
-- Convert all amounts to numbers (no $ signs or commas)
-- Use null for unknown fields
-- Return empty object {{}} if no funding information is found"""
+CRITICAL Rules:
+- DO NOT use example/placeholder values! Only extract what's actually in the articles
+- Convert amounts: $12.7m → 12700000, $10.5M → 10500000
+- For round_name: use "Series A/B/C/D" if mentioned, OR "Seed Round", OR "Funding Round" for generic funding
+- Extract dates from phrases like "March 2022" → "2022-03", "in 2021" → "2021"
+- Extract investors from "from X and Y", "led by Z", "investors include A, B"
+- Use null (not example values!) if information doesn't exist
+- If NO funding info exists, return {{}}"""
 
     try:
         client = get_client()

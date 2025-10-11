@@ -116,6 +116,24 @@ async function showCompanyDetails(companyId) {
             `;
         }
         
+        if (company.portfolio_companies && company.portfolio_companies.length > 0 && company.portfolio_companies[0].id) {
+            detailsHTML += `
+                <div class="detail-section">
+                    <h4>Portfolio Companies</h4>
+                    <ul class="vc-list">
+                        ${company.portfolio_companies.map(pc => `
+                            <li>
+                                <strong>🚀 <a href="#" onclick="showCompanyDetails(${pc.id}); return false;" style="color: inherit; text-decoration: underline;">${pc.name}</a></strong>
+                                ${pc.sector ? ` - ${pc.sector}` : ''}
+                                ${pc.description ? `<br><small>${pc.description.substring(0, 100)}${pc.description.length > 100 ? '...' : ''}</small>` : ''}
+                                ${pc.website_url ? `<br><a href="${pc.website_url}" target="_blank">${pc.website_url}</a>` : ''}
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+            `;
+        }
+        
         // Funding Rounds Section
         if (company.funding_rounds && company.funding_rounds.length > 0 && company.funding_rounds[0].round_name) {
             detailsHTML += `
