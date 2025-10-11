@@ -1869,6 +1869,99 @@ def delete_co_founder(founder_id):
         if conn:
             conn.close()
 
+@app.route('/api/companies/<int:company_id>/co-founders', methods=['DELETE'])
+def delete_all_co_founders(company_id):
+    """Delete all co-founders from a specific company"""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        data = request.get_json(silent=True) or {}
+        changed_by = data.get('changed_by', 'User')
+        
+        # Get all co-founders for this company
+        cur.execute("""
+            SELECT cf.id, cf.name, cf.title, cf.bio, cf.source
+            FROM co_founders cf
+            JOIN company_founders cfr ON cf.id = cfr.founder_id
+            WHERE cfr.company_id = %s
+        """, (company_id,))
+        
+        founders = cur.fetchall()
+        
+        if not founders:
+            return jsonify({'message': 'No co-founders found for this company'}), 200
+        
+        deleted_count = 0
+        removed_count = 0
+        
+        for founder in founders:
+            founder_id = founder['id']
+            
+            # Log deletion
+            cur.execute("""
+                INSERT INTO co_founder_change_logs (co_founder_id, changed_by, change_description, old_values, new_values)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (
+                founder_id,
+                changed_by,
+                f"Deleted co-founder: {founder['name']} from company_id: {company_id} (bulk delete)",
+                psycopg2.extras.Json({
+                    'name': founder['name'],
+                    'title': founder.get('title'),
+                    'bio': founder.get('bio'),
+                    'source': founder.get('source'),
+                    'company_id': company_id
+                }),
+                psycopg2.extras.Json({})
+            ))
+            
+            # Delete link from this company
+            cur.execute("""
+                DELETE FROM company_founders 
+                WHERE founder_id = %s AND company_id = %s
+            """, (founder_id, company_id))
+            
+            # Check if founder is still linked to other companies
+            cur.execute("""
+                SELECT COUNT(*) as count FROM company_founders WHERE founder_id = %s
+            """, (founder_id,))
+            
+            remaining_links = cur.fetchone()['count']
+            
+            # Delete the co_founder record if no other companies reference it
+            if remaining_links == 0:
+                cur.execute("DELETE FROM co_founders WHERE id = %s", (founder_id,))
+                deleted_count += 1
+            else:
+                removed_count += 1
+        
+        conn.commit()
+        
+        total = len(founders)
+        message = f'Deleted {total} co-founder(s) from this company'
+        if deleted_count > 0 and removed_count > 0:
+            message += f' ({deleted_count} fully deleted, {removed_count} removed but still linked to other companies)'
+        elif deleted_count > 0:
+            message += f' (all fully deleted)'
+        elif removed_count > 0:
+            message += f' (all still linked to other companies)'
+        
+        return jsonify({'message': message, 'count': total}), 200
+        
+    except Exception as e:
+        logger.error(f"Error deleting all co-founders: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 @app.route('/api/co-founders/<int:founder_id>/changes', methods=['GET'])
 def get_co_founder_changes(founder_id):
     """Get change history for a co-founder"""
