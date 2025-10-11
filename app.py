@@ -584,9 +584,12 @@ def enrich_company(company_id):
                     if founders_added:
                         results['co_founders'] = founders_added
                         new_values['co_founders'] = founders_added
+                    else:
+                        # Return empty array if no founders found
+                        results['co_founders'] = []
                 else:
-                    # No error, just indicate no data found
-                    results['co_founders'] = 'No co-founder information found on website'
+                    # Return empty array if no founders extracted
+                    results['co_founders'] = []
         
         # Extract news articles
         if data_type in ['news', 'all']:

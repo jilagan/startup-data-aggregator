@@ -684,8 +684,12 @@ async function enrichCompany(companyId, dataType) {
             if (result.results.facebook_url) extracted.push(`Facebook: ${result.results.facebook_url}`);
             if (result.results.linkedin_url) extracted.push(`LinkedIn: ${result.results.linkedin_url}`);
             if (result.results.address) extracted.push(`Address: ${result.results.address}`);
-            if (result.results.co_founders) extracted.push(`Co-founders: ${result.results.co_founders.join(', ')}`);
-            if (result.results.co_founders_from_news) extracted.push(`Co-founders from news: ${result.results.co_founders_from_news.join(', ')}`);
+            if (result.results.co_founders && Array.isArray(result.results.co_founders) && result.results.co_founders.length > 0) {
+                extracted.push(`Co-founders: ${result.results.co_founders.join(', ')}`);
+            }
+            if (result.results.co_founders_from_news && Array.isArray(result.results.co_founders_from_news) && result.results.co_founders_from_news.length > 0) {
+                extracted.push(`Co-founders from news: ${result.results.co_founders_from_news.join(', ')}`);
+            }
             if (result.results.news_articles) extracted.push(`${result.results.news_articles} news articles`);
             
             if (extracted.length > 0) {
