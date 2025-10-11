@@ -897,6 +897,28 @@ def enrich_company(company_id):
                 if web_data:
                     contact_data = web_data if contact_data is None else {**contact_data, **web_data}
             
+            # If website is missing, try social media as final fallback
+            if not company['website_url'] and not contact_data:
+                from company_auto_extractor import extract_from_social_media
+                
+                # Try LinkedIn first
+                if company.get('linkedin_url'):
+                    social_data = extract_from_social_media(company['linkedin_url'], 'contact')
+                    if social_data:
+                        contact_data = social_data if contact_data is None else {**contact_data, **social_data}
+                
+                # Try Facebook if still no data
+                if not contact_data and company.get('facebook_url'):
+                    social_data = extract_from_social_media(company['facebook_url'], 'contact')
+                    if social_data:
+                        contact_data = social_data if contact_data is None else {**contact_data, **social_data}
+                
+                # Try Instagram as last resort
+                if not contact_data and company.get('instagram_url'):
+                    social_data = extract_from_social_media(company['instagram_url'], 'contact')
+                    if social_data:
+                        contact_data = social_data if contact_data is None else {**contact_data, **social_data}
+            
             contact_fields = ['email', 'facebook_url', 'linkedin_url', 'phone']
             for field in contact_fields:
                 if contact_data and contact_data.get(field) and not company.get(field):
@@ -969,12 +991,34 @@ def enrich_company(company_id):
                         'country': website_data.get('country')
                     }
                 
+                # If website is missing, try social media as fallback
+                if not company['website_url'] and not address_data:
+                    from company_auto_extractor import extract_from_social_media
+                    
+                    # Try LinkedIn first
+                    if company.get('linkedin_url'):
+                        social_data = extract_from_social_media(company['linkedin_url'], 'address')
+                        if social_data:
+                            address_data = social_data
+                    
+                    # Try Facebook if still no data
+                    if not address_data and company.get('facebook_url'):
+                        social_data = extract_from_social_media(company['facebook_url'], 'address')
+                        if social_data:
+                            address_data = social_data
+                    
+                    # Try Instagram as last resort
+                    if not address_data and company.get('instagram_url'):
+                        social_data = extract_from_social_media(company['instagram_url'], 'address')
+                        if social_data:
+                            address_data = social_data
+                
                 if address_data and address_data.get('address'):
                     old_values['address'] = company.get('address')
                     new_values['address'] = address_data['address']
                     
                     # Save address with source citation
-                    address_source = 'Company Website (Multi-page Crawl)'
+                    address_source = address_data.get('address_source', 'Company Website (Multi-page Crawl)')
                     cur.execute("UPDATE companies SET address = %s, address_source = %s WHERE id = %s", 
                                (address_data['address'], address_source, company_id))
                     results['address'] = address_data['address']

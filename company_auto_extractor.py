@@ -1428,3 +1428,139 @@ IMPORTANT: Look carefully for contact information. It may be in contact sections
     except Exception as e:
         print(f"Contact extraction failed: {e}")
         return None
+
+def extract_from_social_media(social_url, data_type='all'):
+    """Extract address and contact info from LinkedIn, Facebook, or Instagram pages using AI"""
+    import re
+    
+    is_valid, error_msg = validate_url_safe(social_url)
+    if not is_valid:
+        print(f"URL validation failed: {error_msg}")
+        return None
+    
+    try:
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        }
+        
+        print(f"Fetching social media page: {social_url}")
+        response = requests.get(social_url, headers=headers, timeout=10, allow_redirects=True)
+        
+        if response.status_code != 200:
+            print(f"Failed to fetch page: {response.status_code}")
+            return None
+        
+        soup = BeautifulSoup(response.text, 'html.parser')
+        
+        # Remove scripts and styles
+        for script in soup(["script", "style", "nav", "header"]):
+            script.decompose()
+        
+        page_text = soup.get_text()
+        # Clean up whitespace
+        page_text = ' '.join(page_text.split())[:8000]  # Limit to 8000 chars
+        
+        if not page_text or len(page_text) < 100:
+            print("Not enough content extracted")
+            return None
+        
+        # Determine platform
+        platform = "social media"
+        if 'linkedin.com' in social_url.lower():
+            platform = "LinkedIn"
+        elif 'facebook.com' in social_url.lower():
+            platform = "Facebook"
+        elif 'instagram.com' in social_url.lower():
+            platform = "Instagram"
+        
+        # Use AI to extract information
+        client = get_client()
+        
+        # Build prompt based on what we need
+        if data_type == 'address' or data_type == 'all':
+            address_prompt = f"""Extract address/location information from this {platform} page:
+
+{page_text}
+
+Return JSON with location info. Use null if not found:
+{{
+    "address": "Full street address or null",
+    "city": "City name or null",
+    "country": "Country name or null"
+}}
+
+Look for: headquarters, office location, address, based in, located in. Return null only if truly not found."""
+
+            ai_response = client.chat.completions.create(
+                model=get_model(),
+                messages=[
+                    {"role": "system", "content": "Extract location information from social media pages. Return valid JSON only."},
+                    {"role": "user", "content": address_prompt}
+                ],
+                temperature=0.2
+            )
+            
+            content = ai_response.choices[0].message.content
+            if content:
+                content = content.strip()
+                if content.startswith("```"):
+                    content = re.sub(r'^```json?\s*', '', content)
+                    content = re.sub(r'\s*```$', '', content)
+                
+                address_data = json.loads(content)
+                
+                if any(address_data.get(field) for field in ['address', 'city', 'country']):
+                    result = {k: v for k, v in address_data.items() if v}
+                    # Add source tracking (make copy of keys to avoid modification during iteration)
+                    keys_to_update = list(result.keys())
+                    for key in keys_to_update:
+                        result[f'{key}_source'] = f'{platform} Profile'
+                    print(f"✓ Location extracted from {platform}: {list(result.keys())}")
+                    return result
+        
+        if data_type == 'contact' or data_type == 'all':
+            contact_prompt = f"""Extract contact information from this {platform} page:
+
+{page_text}
+
+Return JSON with contact info. Use null if not found:
+{{
+    "email": "Contact email or null",
+    "phone": "Phone number or null"
+}}
+
+Look carefully in the about section, contact info section, or company details. Return null only if truly not found."""
+
+            ai_response = client.chat.completions.create(
+                model=get_model(),
+                messages=[
+                    {"role": "system", "content": "Extract contact information from social media pages. Return valid JSON only."},
+                    {"role": "user", "content": contact_prompt}
+                ],
+                temperature=0.2
+            )
+            
+            content = ai_response.choices[0].message.content
+            if content:
+                content = content.strip()
+                if content.startswith("```"):
+                    content = re.sub(r'^```json?\s*', '', content)
+                    content = re.sub(r'\s*```$', '', content)
+                
+                contact_data = json.loads(content)
+                
+                if any(contact_data.get(field) for field in ['email', 'phone']):
+                    result = {k: v for k, v in contact_data.items() if v}
+                    # Add source tracking (make copy of keys to avoid modification during iteration)
+                    keys_to_update = list(result.keys())
+                    for key in keys_to_update:
+                        result[f'{key}_source'] = f'{platform} Profile'
+                    print(f"✓ Contact info extracted from {platform}: {list(result.keys())}")
+                    return result
+        
+        print(f"✗ No data found on {platform} page")
+        return None
+        
+    except Exception as e:
+        print(f"Social media extraction failed: {e}")
+        return None
