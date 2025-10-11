@@ -4,13 +4,15 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, Angel investors, and Government funding agencies, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification (Startup, VC, Angel, Government). The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### Global Location Support (Latest)
+### Global Location Support & Enhanced Search Limits (Latest)
 - **Fixed Philippine Bias**: Removed hardcoded Philippine-only location extraction
 - **Address Regex Expansion**: Now matches addresses from 15+ countries (USA, UK, Singapore, India, Indonesia, Vietnam, Thailand, Malaysia, Australia, Canada, Germany, France, Japan, China, Korea, Philippines)
 - **Country Inference Enhancement**: Automatically infers country from investor names/locations for all countries, not just Philippines
 - **Pattern Matching**: Detects city/country mentions in investor names and funding text (e.g., "Singapore", "Silicon Valley", "Tokyo")
 - **Investor-Based Inference**: Uses investor's country data and names to determine startup location
 - **Global Ready**: System now works equally well for companies worldwide, not just Philippine startups
+- **Increased Search Limits**: Brave Search API limits increased - company search: 8→20 results, news extraction: 20→50 articles, combined results: 5→10 items
+- **Updated API Key**: Refreshed Brave Search API key for continued service
 
 ### GPT-4o Integration & Enhanced CEO Detection
 - **Upgraded AI Model**: Switched from Replit's OpenAI integration to user's custom API key with GPT-4o (more powerful model)

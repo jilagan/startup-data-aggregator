@@ -42,7 +42,7 @@ def search_company(partial_name, context="Philippine startup"):
             },
             params={
                 "q": search_query,
-                "count": 8
+                "count": 20
             },
             timeout=10
         )
@@ -64,8 +64,8 @@ def search_company(partial_name, context="Philippine startup"):
                 else:
                     search_results.append(result_data)
             
-            combined_results = wikipedia_results[:2] + search_results[:3]
-            return combined_results[:5]
+            combined_results = wikipedia_results[:3] + search_results[:7]
+            return combined_results[:10]
     except Exception as e:
         print(f"Search failed: {e}")
     
@@ -596,8 +596,8 @@ Rules:
         print(f"Failed to extract portfolio companies from website: {e}")
         return []
 
-def extract_company_news(company_name, limit=20):
-    """Extract recent news articles about a company (Brave API max: 20)"""
+def extract_company_news(company_name, limit=50):
+    """Extract recent news articles about a company"""
     
     if not os.environ.get("BRAVE_SEARCH_API_KEY"):
         print("Brave Search API key not configured - news extraction unavailable")
