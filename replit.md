@@ -4,7 +4,19 @@
 A web application that aggregates startup data from legal sources, focusing on Philippine startups and their investors. The system tracks companies, VCs, Angels, co-founders, funding history, and provides a searchable interface with entity type classification.
 
 ## Recent Changes (October 11, 2025)
-### Funding & Valuation Extraction from News (Latest)
+### Investor Extraction & Co-founder Editing (Latest)
+- **Investor Extraction from News**: AI automatically identifies VC and Angel investors mentioned in news articles
+- **Auto-create Investor Entities**: Creates new VC/Angel company records when investors are mentioned in news
+- **Automatic Relationship Linking**: Links extracted investors to startups via vc_portfolio junction table
+- **Co-founder Edit Functionality**: Full editing capability for co-founder information with validation
+- **Co-founder Change Logs**: Dedicated `co_founder_change_logs` table tracks all co-founder edits
+- **API Endpoints**: PUT /api/co-founders/<id> for editing with automatic change tracking
+- **Frontend Edit Modal**: User-friendly edit buttons and form for each co-founder
+- **Database Updates**: Added `updated_at` column to co_founders table for timestamp tracking
+- **Transaction Safety**: Proper error handling prevents transaction aborts during enrichment
+- **Investor Deduplication**: Smart matching prevents duplicate investor entities using name comparison
+
+### Funding & Valuation Extraction from News
 - **AI-Powered Financial Data Extraction**: Automatically extracts valuation and funding information from news articles
 - **Valuation Tracking**: AI identifies company valuations mentioned in news and updates `companies.projected_valuation`
 - **Funding Rounds**: Automatically creates funding round records with round name, amount, currency, date, and investors
