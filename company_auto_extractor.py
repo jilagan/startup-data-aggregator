@@ -187,6 +187,11 @@ Look for phrases like:
 - "founded by...", "co-founded by..."
 - "{company_name} founders..."
 - "CEO and founder...", "founded in... by..."
+- "CEO [Name]" or "[Name], CEO" (CEOs of startups are often founders)
+- "founder and CEO..."
+
+IMPORTANT: For startups, the CEO is typically a founder unless stated otherwise.
+Include CEOs when they appear in founding/startup context.
 """
     
     prompt = f"""Analyze these news articles about {company_name} and extract {role_term} names.
@@ -198,6 +203,12 @@ News Articles:
 
 Return a JSON array of {role_term} names only. If no {role_term} are mentioned, return an empty array [].
 Example format: ["John Doe", "Jane Smith"]
+
+EXTRACTION RULES:
+- For startups/companies: Extract anyone mentioned as CEO, founder, co-founder, or founding team member
+- Look for patterns: "[Company] CEO [Name]", "[Name], CEO of [Company]", "founded by [Name]"
+- Ignore HTML tags like <strong> - focus on the actual text content
+- If someone is called CEO without other context, they are likely a founder for startups
 
 Only include actual names of people who are explicitly mentioned as {role_term} of {company_name}."""
 
@@ -225,6 +236,7 @@ Only include actual names of people who are explicitly mentioned as {role_term} 
             content = re.sub(r'\s*```$', '', content)
         
         founders = json.loads(content)
+        print(f"AI extracted founders for {company_name}: {founders}")  # Debug logging
         return founders if isinstance(founders, list) else []
         
     except Exception as e:
