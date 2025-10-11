@@ -1370,12 +1370,28 @@ def merge_companies():
         if cur.rowcount > 0:
             transfers.append(f"{cur.rowcount} funding rounds")
         
-        # Transfer vc_portfolio (as VC)
+        # Transfer vc_portfolio (as VC) - handle duplicates
+        # First, delete any source relationships that would create duplicates with target
+        cur.execute("""
+            DELETE FROM vc_portfolio 
+            WHERE vc_id = %s 
+            AND startup_id IN (SELECT startup_id FROM vc_portfolio WHERE vc_id = %s)
+        """, (source_id, target_id))
+        
+        # Now safely transfer remaining relationships
         cur.execute("UPDATE vc_portfolio SET vc_id = %s WHERE vc_id = %s", (target_id, source_id))
         if cur.rowcount > 0:
             transfers.append(f"{cur.rowcount} portfolio companies")
         
-        # Transfer vc_portfolio (as startup)
+        # Transfer vc_portfolio (as startup) - handle duplicates
+        # First, delete any source relationships that would create duplicates with target
+        cur.execute("""
+            DELETE FROM vc_portfolio 
+            WHERE startup_id = %s 
+            AND vc_id IN (SELECT vc_id FROM vc_portfolio WHERE startup_id = %s)
+        """, (source_id, target_id))
+        
+        # Now safely transfer remaining relationships
         cur.execute("UPDATE vc_portfolio SET startup_id = %s WHERE startup_id = %s", (target_id, source_id))
         if cur.rowcount > 0:
             transfers.append(f"{cur.rowcount} investors")
@@ -1390,7 +1406,15 @@ def merge_companies():
         if cur.rowcount > 0:
             transfers.append(f"{cur.rowcount} change logs")
         
-        # Transfer co-founder relationships
+        # Transfer co-founder relationships - handle duplicates
+        # First, delete any source relationships that would create duplicates with target
+        cur.execute("""
+            DELETE FROM company_founders 
+            WHERE company_id = %s 
+            AND founder_id IN (SELECT founder_id FROM company_founders WHERE company_id = %s)
+        """, (source_id, target_id))
+        
+        # Now safely transfer remaining relationships
         cur.execute("UPDATE company_founders SET company_id = %s WHERE company_id = %s", (target_id, source_id))
         if cur.rowcount > 0:
             transfers.append(f"{cur.rowcount} co-founder links")

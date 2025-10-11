@@ -3,6 +3,28 @@
 ## Overview
 This project is a web application designed to aggregate and manage data for startups, VCs, and Angel investors, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification. The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
+## Recent Changes (October 11, 2025)
+### Merge Duplicate Relationships Fix (Latest)
+- **Bug Fixed**: Merge failing with "duplicate key value violates unique constraint" error when merging companies
+- **Root Cause**: When merging duplicates that share same investors/founders/portfolio companies, the system tried to create duplicate relationships
+- **Solution**: Before transferring relationships, delete any from source that would duplicate target's existing relationships
+- **Applies To**: VC portfolio relationships (both directions), co-founder links
+- **User Impact**: Can now successfully merge companies like duplicate Kumu records that have overlapping investors
+
+### Context-Aware Founder Extraction
+- **AI Context Understanding**: Founder extraction now uses entity type context to distinguish between VC founders and startup founders
+- **VC/Angel Fix**: VCs/Angels now extract only their own founding partners, not portfolio company founders
+- **Important Note**: Founder extraction depends on news article content - if existing news doesn't mention founders, re-fetch news or use Web Search
+
+### Multi-Sector Support & Data Validation
+- **Multi-Sector Tags**: Companies can now have multiple sectors (e.g., "B2B SaaS, Fintech, Retail Tech")
+- **Template Text Validation**: Fixed AI extraction bug that saved prompt template text as actual co-founder data
+- **Frontend Multi-Select**: Both Add and Edit forms support multiple sector selection
+
+### Network Error Fix
+- **Bug Fixed**: "Network error: Unable to connect to server" when clicking extraction buttons
+- **Solution**: Added response structure validation and null checks for different API response formats
+
 ## User Preferences
 None specified yet.
 
