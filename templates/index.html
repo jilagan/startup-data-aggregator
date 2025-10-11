@@ -281,6 +281,32 @@
                 </div>
             </div>
         </div>
+
+        <div id="edit-founder-modal" class="modal">
+            <div class="modal-content">
+                <span class="close-founder">&times;</span>
+                <h2>✏️ Edit Co-Founder</h2>
+                <form id="edit-founder-form">
+                    <input type="hidden" id="founder-id">
+                    <div class="form-group">
+                        <label>Name *</label>
+                        <input type="text" id="founder-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Title</label>
+                        <input type="text" id="founder-title" placeholder="e.g., CEO, CTO">
+                    </div>
+                    <div class="form-group">
+                        <label>Bio</label>
+                        <textarea id="founder-bio" rows="3" placeholder="Brief biography"></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save Changes</button>
+                        <button type="button" class="btn btn-secondary close-founder">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 
     <footer style="text-align: center; padding: 20px; color: rgba(255,255,255,0.8); margin-top: 40px; font-size: 0.9rem;">

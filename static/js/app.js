@@ -178,6 +178,7 @@ async function showCompanyDetails(companyId) {
                             <strong>${founder.name}</strong>
                             ${founder.title ? ` - ${founder.title}` : ''}
                             ${founder.bio ? `<br><small>${founder.bio}</small>` : ''}
+                            <button onclick="showEditFounderModal(${founder.id})" class="btn btn-edit" style="float: right; margin-top: -5px;">✏️ Edit</button>
                         </li>
                     `).join('')}
                 </ul>
@@ -789,6 +790,86 @@ async function extractDescription(companyId, existingDescription) {
         btn.textContent = originalText;
     }
 }
+
+// Edit Co-Founder Functions
+async function showEditFounderModal(founderId) {
+    try {
+        const response = await fetch(`/api/co-founders/${founderId}`);
+        const founder = await response.json();
+        
+        if (!response.ok) {
+            alert(`Error: ${founder.error || 'Failed to load co-founder'}`);
+            return;
+        }
+        
+        document.getElementById('founder-id').value = founder.id;
+        document.getElementById('founder-name').value = founder.name || '';
+        document.getElementById('founder-title').value = founder.title || '';
+        document.getElementById('founder-bio').value = founder.bio || '';
+        
+        document.getElementById('edit-founder-modal').style.display = 'block';
+    } catch (error) {
+        console.error('Error loading co-founder:', error);
+        alert('Failed to load co-founder information');
+    }
+}
+
+document.getElementById('edit-founder-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const founderId = document.getElementById('founder-id').value;
+    const data = {
+        name: document.getElementById('founder-name').value,
+        title: document.getElementById('founder-title').value,
+        bio: document.getElementById('founder-bio').value,
+        changed_by: 'User'
+    };
+    
+    try {
+        const response = await fetch(`/api/co-founders/${founderId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            alert(result.message);
+            document.getElementById('edit-founder-modal').style.display = 'none';
+            // Refresh the current company details if open
+            const companyModal = document.getElementById('company-modal');
+            if (companyModal.style.display === 'block') {
+                // Find the currently open company and reload it
+                const companyId = document.querySelector('#company-details h2 button')?.getAttribute('onclick')?.match(/\d+/)?.[0];
+                if (companyId) {
+                    showCompanyDetails(parseInt(companyId));
+                }
+            }
+        } else {
+            alert(`Error: ${result.error || 'Failed to update co-founder'}`);
+        }
+    } catch (error) {
+        console.error('Error updating co-founder:', error);
+        alert('Failed to update co-founder');
+    }
+});
+
+// Close edit founder modal
+document.querySelectorAll('.close-founder').forEach(btn => {
+    btn.onclick = () => {
+        document.getElementById('edit-founder-modal').style.display = 'none';
+    };
+});
+
+// Close on outside click
+window.addEventListener('click', (e) => {
+    if (e.target.id === 'edit-founder-modal') {
+        e.target.style.display = 'none';
+    }
+});
 
 loadStats();
 loadCompanies();

@@ -731,9 +731,9 @@ def enrich_company(company_id):
                             
                             # Link investor to company
                             cur.execute("""
-                                INSERT INTO company_vcs (company_id, vc_id)
+                                INSERT INTO vc_portfolio (vc_id, startup_id)
                                 VALUES (%s, %s) ON CONFLICT DO NOTHING
-                            """, (company_id, investor_id))
+                            """, (investor_id, company_id))
                             investors_added.append(f"{investor_info.get('name')} ({investor_info.get('entity_type', 'VC')})")
                         
                         if investors_added:
