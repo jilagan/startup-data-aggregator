@@ -123,8 +123,8 @@ IMPORTANT:
         print(f"AI extraction failed: {e}")
         return None
 
-def extract_founders_from_news(news_articles, company_name):
-    """Extract co-founder names from news articles using AI"""
+def extract_founders_from_news(news_articles, company_name, entity_type='Startup'):
+    """Extract co-founder names from news articles using AI with entity type context"""
     
     if not news_articles or len(news_articles) == 0:
         return []
@@ -135,15 +135,41 @@ def extract_founders_from_news(news_articles, company_name):
         for article in news_articles[:10]  # Limit to first 10 articles to avoid token limits
     ])
     
-    prompt = f"""Analyze these news articles about {company_name} and extract the names of co-founders or founders mentioned.
+    # Create context-aware prompts based on entity type
+    if entity_type in ['VC', 'Angel']:
+        context_instruction = f"""CRITICAL CONTEXT: {company_name} is a {entity_type} (venture capital firm/investor).
+You must extract ONLY the founders/partners of the {entity_type} firm itself.
+
+DO NOT extract:
+- Founders of portfolio companies that {company_name} has invested in
+- CEOs or founders of startups mentioned in the articles
+- Anyone described as leading a startup that received funding
+
+DO extract:
+- Founders of {company_name} itself
+- Managing partners or founding partners of {company_name}
+- People who founded or co-founded the {entity_type} firm"""
+    else:
+        context_instruction = f"""CRITICAL CONTEXT: {company_name} is a startup/company.
+Extract the founders or co-founders of {company_name} itself.
+
+Look for phrases like:
+- "founded by...", "co-founded by..."
+- "{company_name} founders..."
+- "CEO and founder...", "founded in... by..."
+"""
+    
+    prompt = f"""Analyze these news articles about {company_name} and extract founder names.
+
+{context_instruction}
 
 News Articles:
 {news_text}
 
-Return a JSON array of founder names only. If no founders are mentioned, return an empty array.
-Example: ["John Doe", "Jane Smith"]
+Return a JSON array of founder names only. If no founders are mentioned, return an empty array [].
+Example format: ["John Doe", "Jane Smith"]
 
-Only include actual names of people who are explicitly mentioned as founders or co-founders."""
+Only include actual names of people who are explicitly mentioned as founders or co-founders of {company_name}."""
 
     try:
         client = get_client()

@@ -737,7 +737,7 @@ def enrich_company(company_id):
                 
                 # Try to extract founders from news articles
                 try:
-                    founder_names = extract_founders_from_news(news_articles, company['name'])
+                    founder_names = extract_founders_from_news(news_articles, company['name'], company.get('entity_type', 'Startup'))
                     if founder_names and len(founder_names) > 0:
                         founders_from_news = []
                         for founder_name in founder_names:

@@ -844,19 +844,26 @@ async function enrichCompany(companyId, dataType) {
         const result = await response.json();
         
         if (response.ok) {
+            // Handle case where data already exists
+            if (result.message && !result.results) {
+                alert(result.message);
+                showCompanyDetails(companyId);
+                return;
+            }
+            
             let successMsg = 'Successfully extracted: ';
             const extracted = [];
-            if (result.results.email) extracted.push(`Email: ${result.results.email}`);
-            if (result.results.facebook_url) extracted.push(`Facebook: ${result.results.facebook_url}`);
-            if (result.results.linkedin_url) extracted.push(`LinkedIn: ${result.results.linkedin_url}`);
-            if (result.results.address) extracted.push(`Address: ${result.results.address}`);
-            if (result.results.co_founders && Array.isArray(result.results.co_founders) && result.results.co_founders.length > 0) {
+            if (result.results && result.results.email) extracted.push(`Email: ${result.results.email}`);
+            if (result.results && result.results.facebook_url) extracted.push(`Facebook: ${result.results.facebook_url}`);
+            if (result.results && result.results.linkedin_url) extracted.push(`LinkedIn: ${result.results.linkedin_url}`);
+            if (result.results && result.results.address) extracted.push(`Address: ${result.results.address}`);
+            if (result.results && result.results.co_founders && Array.isArray(result.results.co_founders) && result.results.co_founders.length > 0) {
                 extracted.push(`Co-founders: ${result.results.co_founders.join(', ')}`);
             }
-            if (result.results.co_founders_from_news && Array.isArray(result.results.co_founders_from_news) && result.results.co_founders_from_news.length > 0) {
+            if (result.results && result.results.co_founders_from_news && Array.isArray(result.results.co_founders_from_news) && result.results.co_founders_from_news.length > 0) {
                 extracted.push(`Co-founders from news: ${result.results.co_founders_from_news.join(', ')}`);
             }
-            if (result.results.news_articles) extracted.push(`${result.results.news_articles} news articles`);
+            if (result.results && result.results.news_articles) extracted.push(`${result.results.news_articles} news articles`);
             
             if (extracted.length > 0) {
                 alert(successMsg + extracted.join('\n'));
