@@ -159,6 +159,73 @@ Only include actual names of people who are explicitly mentioned as founders or 
         print(f"Failed to extract founders from news: {e}")
         return []
 
+def extract_funding_from_news(news_articles, company_name):
+    """Extract valuation and funding information from news articles using AI"""
+    
+    if not news_articles or len(news_articles) == 0:
+        return {}
+    
+    # Combine news article text
+    news_text = "\n\n".join([
+        f"Title: {article.get('title', '')}\nSummary: {article.get('summary', '')}"
+        for article in news_articles[:10]  # Limit to first 10 articles to avoid token limits
+    ])
+    
+    prompt = f"""Analyze these news articles about {company_name} and extract funding and valuation information.
+
+News Articles:
+{news_text}
+
+Return a JSON object with funding information. Only include fields where you found explicit information:
+{{
+    "valuation": 50000000,  // Company valuation in USD (numbers only, no currency symbols)
+    "valuation_currency": "USD",  // Currency of valuation
+    "funding_rounds": [  // Array of funding rounds found
+        {{
+            "round_name": "Series A",  // e.g., "Seed", "Series A", "Series B"
+            "amount": 5000000,  // Amount raised (numbers only)
+            "currency": "USD",  // Currency
+            "round_date": "2024-01-15",  // Date in YYYY-MM-DD format if available
+            "investors": "Investor A, Investor B"  // Comma-separated investor names
+        }}
+    ]
+}}
+
+Important:
+- Only include information that is explicitly stated in the articles
+- Convert all amounts to numbers (no $ signs or commas)
+- Use null for unknown fields
+- Return empty object {{}} if no funding information is found"""
+
+    try:
+        client = get_client()
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "You are a financial data extraction expert. Extract funding and valuation information from news articles and return valid JSON only."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.3
+        )
+        
+        content = response.choices[0].message.content
+        if content:
+            content = content.strip()
+        else:
+            return {}
+        
+        # Clean up JSON formatting
+        if content.startswith("```"):
+            content = re.sub(r'^```json?\s*', '', content)
+            content = re.sub(r'\s*```$', '', content)
+        
+        funding_data = json.loads(content)
+        return funding_data if isinstance(funding_data, dict) else {}
+        
+    except Exception as e:
+        print(f"Failed to extract funding from news: {e}")
+        return {}
+
 def extract_company_news(company_name, limit=5):
     """Extract recent news articles about a company"""
     

@@ -4,7 +4,17 @@
 A web application that aggregates startup data from legal sources, focusing on Philippine startups and their investors. The system tracks companies, VCs, Angels, co-founders, funding history, and provides a searchable interface with entity type classification.
 
 ## Recent Changes (October 11, 2025)
-### Enhanced Extraction with Contact Info & Targeted Scraping (Latest)
+### Funding & Valuation Extraction from News (Latest)
+- **AI-Powered Financial Data Extraction**: Automatically extracts valuation and funding information from news articles
+- **Valuation Tracking**: AI identifies company valuations mentioned in news and updates `companies.projected_valuation`
+- **Funding Rounds**: Automatically creates funding round records with round name, amount, currency, date, and investors
+- **Smart Deduplication**: Prevents duplicate funding rounds using round name and amount matching
+- **Integrated with News Extraction**: When extracting news, system now also pulls financial data automatically
+- **Change Logging**: All valuation and funding updates tracked with detailed audit trail
+- **Database Usage**: Leverages existing `funding_rounds` table and `projected_valuation` column
+- **Use Replit AI Integrations**: Uses gpt-4o-mini via AI_INTEGRATIONS_OPENAI_API_KEY for reliable extraction
+
+### Enhanced Extraction with Contact Info & Targeted Scraping
 - **Contact Information Extraction**: Added email, Facebook URL, and LinkedIn URL extraction from company websites
 - **Co-founders from News**: AI automatically extracts founder names mentioned in news articles when news is fetched
 - **Database fields**: Added `email`, `facebook_url`, `linkedin_url` columns to companies table

@@ -6,7 +6,7 @@ from psycopg2.extras import RealDictCursor
 from datetime import datetime
 import logging
 from description_extractor import get_description_from_url
-from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info, extract_founders_from_news
+from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info, extract_founders_from_news, extract_funding_from_news
 
 app = Flask(__name__)
 CORS(app)
@@ -645,6 +645,63 @@ def enrich_company(company_id):
                     logger.error(f"Error extracting founders from news: {e}")
                     # Don't fail the entire request if this fails
                 
+                # Try to extract funding and valuation from news articles
+                try:
+                    funding_data = extract_funding_from_news(news_articles, company['name'])
+                    if funding_data:
+                        # Update valuation if found
+                        if funding_data.get('valuation'):
+                            cur.execute("SELECT projected_valuation FROM companies WHERE id = %s", (company_id,))
+                            current_valuation = cur.fetchone()['projected_valuation']
+                            
+                            if not current_valuation:  # Only update if not already set
+                                cur.execute("""
+                                    UPDATE companies 
+                                    SET projected_valuation = %s 
+                                    WHERE id = %s
+                                """, (funding_data['valuation'], company_id))
+                                
+                                results['valuation'] = funding_data['valuation']
+                                old_values['valuation'] = None
+                                new_values['valuation'] = funding_data['valuation']
+                        
+                        # Add funding rounds if found
+                        if funding_data.get('funding_rounds'):
+                            funding_rounds_added = []
+                            for round_info in funding_data['funding_rounds']:
+                                # Check if this round already exists
+                                cur.execute("""
+                                    SELECT id FROM funding_rounds 
+                                    WHERE company_id = %s 
+                                    AND round_name = %s 
+                                    AND amount = %s
+                                """, (company_id, round_info.get('round_name'), round_info.get('amount')))
+                                
+                                if not cur.fetchone():  # Only insert if not duplicate
+                                    cur.execute("""
+                                        INSERT INTO funding_rounds 
+                                        (company_id, round_name, amount, currency, round_date, investors)
+                                        VALUES (%s, %s, %s, %s, %s, %s)
+                                    """, (
+                                        company_id,
+                                        round_info.get('round_name'),
+                                        round_info.get('amount'),
+                                        round_info.get('currency', 'USD'),
+                                        round_info.get('round_date'),
+                                        round_info.get('investors')
+                                    ))
+                                    funding_rounds_added.append(
+                                        f"{round_info.get('round_name')}: {round_info.get('currency', 'USD')} {round_info.get('amount'):,}" 
+                                        if round_info.get('amount') else round_info.get('round_name')
+                                    )
+                            
+                            if funding_rounds_added:
+                                results['funding_rounds'] = funding_rounds_added
+                                new_values['funding_rounds'] = funding_rounds_added
+                except Exception as e:
+                    logger.error(f"Error extracting funding from news: {e}")
+                    # Don't fail the entire request if this fails
+                
             elif data_type == 'news':
                 return jsonify({'error': 'No news articles found'}), 404
         
@@ -665,6 +722,10 @@ def enrich_company(company_id):
                 change_descriptions.append(f"Co-founders from news: Added {', '.join(new_values['co_founders_from_news'])}")
             if 'news_articles' in new_values:
                 change_descriptions.append(f"News: {new_values['news_articles']}")
+            if 'valuation' in new_values:
+                change_descriptions.append(f"Valuation: AI-extracted from news (${new_values['valuation']:,})")
+            if 'funding_rounds' in new_values:
+                change_descriptions.append(f"Funding rounds: Added {', '.join(new_values['funding_rounds'])}")
             
             cur.execute("""
                 INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
