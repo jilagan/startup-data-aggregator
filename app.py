@@ -506,48 +506,62 @@ def enrich_company(company_id):
         if company['website_url'] and data_type in ['address', 'co_founders', 'all']:
             website_data = extract_from_website(company['website_url'])
             
+            # Check for extraction errors
+            if website_data.get('error'):
+                return jsonify({'error': f'Website extraction failed: {website_data["error"]}'}), 400
+            
             # Extract address
-            if data_type in ['address', 'all'] and website_data.get('address'):
-                old_values['address'] = company.get('address')
-                new_values['address'] = website_data['address']
-                
-                cur.execute("UPDATE companies SET address = %s WHERE id = %s", 
-                           (website_data['address'], company_id))
-                results['address'] = website_data['address']
+            if data_type in ['address', 'all']:
+                if website_data.get('address'):
+                    old_values['address'] = company.get('address')
+                    new_values['address'] = website_data['address']
+                    
+                    cur.execute("UPDATE companies SET address = %s WHERE id = %s", 
+                               (website_data['address'], company_id))
+                    results['address'] = website_data['address']
+                elif data_type == 'address':
+                    return jsonify({'error': 'No address information found on website'}), 404
             
             # Extract co-founders
-            if data_type in ['co_founders', 'all'] and website_data.get('co_founders'):
-                founders_added = []
-                for founder_name in website_data['co_founders']:
-                    # Check if founder already exists
-                    cur.execute("SELECT id FROM co_founders WHERE name = %s", (founder_name,))
-                    existing = cur.fetchone()
-                    
-                    if existing:
-                        founder_id = existing['id']
-                    else:
+            if data_type in ['co_founders', 'all']:
+                if website_data.get('co_founders'):
+                    founders_added = []
+                    for founder_name in website_data['co_founders']:
+                        # Check if founder already exists
+                        cur.execute("SELECT id FROM co_founders WHERE name = %s", (founder_name,))
+                        existing = cur.fetchone()
+                        
+                        if existing:
+                            founder_id = existing['id']
+                        else:
+                            cur.execute("""
+                                INSERT INTO co_founders (name) 
+                                VALUES (%s) RETURNING id
+                            """, (founder_name,))
+                            founder_id = cur.fetchone()['id']
+                        
+                        # Link founder to company
                         cur.execute("""
-                            INSERT INTO co_founders (name) 
-                            VALUES (%s) RETURNING id
-                        """, (founder_name,))
-                        founder_id = cur.fetchone()['id']
+                            INSERT INTO company_founders (company_id, founder_id)
+                            VALUES (%s, %s) ON CONFLICT DO NOTHING
+                        """, (company_id, founder_id))
+                        founders_added.append(founder_name)
                     
-                    # Link founder to company
-                    cur.execute("""
-                        INSERT INTO company_founders (company_id, founder_id)
-                        VALUES (%s, %s) ON CONFLICT DO NOTHING
-                    """, (company_id, founder_id))
-                    founders_added.append(founder_name)
-                
-                if founders_added:
-                    results['co_founders'] = founders_added
-                    new_values['co_founders'] = founders_added
+                    if founders_added:
+                        results['co_founders'] = founders_added
+                        new_values['co_founders'] = founders_added
+                elif data_type == 'co_founders':
+                    return jsonify({'error': 'No co-founder information found on website'}), 404
         
         # Extract news articles
         if data_type in ['news', 'all']:
             news_articles = extract_company_news(company['name'])
             
-            if news_articles:
+            # Check for errors
+            if isinstance(news_articles, dict) and news_articles.get('error'):
+                return jsonify({'error': f'News extraction failed: {news_articles["error"]}'}), 400
+            
+            if news_articles and isinstance(news_articles, list) and len(news_articles) > 0:
                 for article in news_articles:
                     cur.execute("""
                         INSERT INTO news_articles (company_id, title, url, summary, source)
@@ -563,6 +577,8 @@ def enrich_company(company_id):
                 
                 results['news_articles'] = len(news_articles)
                 new_values['news_articles'] = f"{len(news_articles)} articles added"
+            elif data_type == 'news':
+                return jsonify({'error': 'No news articles found'}), 404
         
         # Log changes if any were made
         if new_values:

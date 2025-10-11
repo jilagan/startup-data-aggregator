@@ -4,6 +4,7 @@ from openai import OpenAI
 from bs4 import BeautifulSoup
 import json
 import re
+from url_validator import validate_url_safe
 
 def get_client():
     """Get OpenAI client (lazy initialization)"""
@@ -109,6 +110,10 @@ Only include fields with confident information. Use null for unknown fields."""
 def extract_company_news(company_name, limit=5):
     """Extract recent news articles about a company"""
     
+    if not os.environ.get("BRAVE_SEARCH_API_KEY"):
+        print("Brave Search API key not configured - news extraction unavailable")
+        return {"error": "News extraction requires Brave Search API key"}
+    
     search_query = f"{company_name} news funding investment Philippines startup"
     
     try:
@@ -138,20 +143,39 @@ def extract_company_news(company_name, limit=5):
                 })
             
             return news_articles
+        else:
+            return {"error": f"API returned status {response.status_code}"}
     except Exception as e:
         print(f"News extraction failed: {e}")
+        return {"error": str(e)}
     
     return []
 
 def extract_from_website(url):
     """Extract additional information by crawling company website"""
     
+    is_valid, error_msg = validate_url_safe(url)
+    if not is_valid:
+        print(f"URL validation failed: {error_msg}")
+        return {"error": error_msg}
+    
     try:
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
         }
         
-        response = requests.get(url, headers=headers, timeout=10)
+        # Disable redirects to prevent redirect-based SSRF attacks
+        response = requests.get(url, headers=headers, timeout=10, allow_redirects=False)
+        
+        # If there's a redirect, validate the redirect target
+        if response.status_code in (301, 302, 303, 307, 308):
+            redirect_url = response.headers.get('Location')
+            if redirect_url:
+                is_valid, error_msg = validate_url_safe(redirect_url)
+                if not is_valid:
+                    return {"error": f"Redirect blocked: {error_msg}"}
+                # Follow the validated redirect
+                response = requests.get(redirect_url, headers=headers, timeout=10, allow_redirects=False)
         
         if response.status_code == 200:
             soup = BeautifulSoup(response.text, 'html.parser')

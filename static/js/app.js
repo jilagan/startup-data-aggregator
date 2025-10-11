@@ -620,14 +620,24 @@ async function enrichCompany(companyId, dataType) {
         const result = await response.json();
         
         if (response.ok) {
-            alert(`Successfully enriched with ${dataType} data!`);
-            showCompanyDetails(companyId);
+            let successMsg = 'Successfully extracted: ';
+            const extracted = [];
+            if (result.results.address) extracted.push(`Address: ${result.results.address}`);
+            if (result.results.co_founders) extracted.push(`Co-founders: ${result.results.co_founders.join(', ')}`);
+            if (result.results.news_articles) extracted.push(`${result.results.news_articles} news articles`);
+            
+            if (extracted.length > 0) {
+                alert(successMsg + extracted.join('\n'));
+                showCompanyDetails(companyId);
+            } else {
+                alert('Extraction complete, but no new data was found on the website.');
+            }
         } else {
-            alert(`Failed to extract ${dataType}: ${result.error}`);
+            alert(`Extraction failed: ${result.error || 'Unknown error'}`);
         }
     } catch (error) {
         console.error('Error enriching company:', error);
-        alert('Error enriching company data');
+        alert('Network error: Unable to connect to server');
     } finally {
         btn.disabled = false;
         btn.textContent = originalText;

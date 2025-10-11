@@ -4,7 +4,21 @@
 A web application that aggregates startup data from legal sources, focusing on Philippine startups and their investors. The system tracks companies, VCs, Angels, co-founders, funding history, and provides a searchable interface with entity type classification.
 
 ## Recent Changes (October 11, 2025)
-### AI-Powered Description Extraction (Latest)
+### Company Enrichment & Auto-Extraction Features (Latest)
+- **Smart extraction from website URLs**: "Extract from URL" button in Add Company form auto-fills description using AI
+- **Company detail enrichment**: Extract address, co-founders, and news articles from company websites
+- **Database enhancements**: Added `address` field to companies table; created `news_articles` table
+- **Security**: SSRF protection with URL validation (blocks private IPs, localhost, metadata endpoints)
+- **Error handling**: Proper validation and user feedback for failed extractions
+- **API endpoints**: `/api/companies/<id>/enrich` and `/api/companies/extract-from-url`
+- **Note**: News extraction requires Brave Search API key (optional feature, shows helpful error if not configured)
+
+### Multi-VC Support & Missing Startups Added
+- Fixed multi-VC display: Startups now correctly show all their investors (PayMongo, Advance, EDGE Tutor, Etaily, Locad)
+- Added 3 major missing Philippine startups: Kumu (5 VCs), Sprout Solutions (3 VCs), Packworks
+- Current database: 62 Startups, 7 VCs, 1 Angel across 16 sectors
+
+### AI-Powered Description Extraction
 - Added Gobi-Core, WaveMaker Partners, and Endeavor Catalyst to VC database (now 7 VCs total)
 - Built VC/Angel submission form for easy addition of new investors to crawl
 - Implemented AI description extraction using Replit's OpenAI integration (gpt-4o-mini)
