@@ -4,10 +4,17 @@
 A web application that aggregates startup data from legal sources, focusing on Philippine startups and their investors. The system tracks companies, VCs, Angels, co-founders, funding history, and provides a searchable interface with entity type classification.
 
 ## Recent Changes (October 11, 2025)
+### Edit Functionality with Change Tracking
+- Implemented full edit modal with investor management
+- Added automatic change logs tracking all field changes with before/after values
+- Investor relationships fully editable through UI with multi-select
+- Change logs auto-generate descriptions for all field changes including VC associations
+- PUT /api/companies/<id> now handles investor_ids array for add/remove operations
+
 ### Entity Type Classification System
 - Added `entity_type` column to companies table (values: 'Startup', 'VC', 'Angel')
 - Created unified table structure for Startups, VCs, and Angels
-- Updated API with entity_type filtering capability
+- Updated API with comma-separated entity_type filtering (e.g., ?entity_type=VC,Angel)
 - Enhanced frontend with entity type filter dropdown and badges
 - Stats dashboard now shows separate counts for Startups, VCs, and Angels
 

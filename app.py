@@ -68,8 +68,14 @@ def get_companies():
             params.append(f'%{funding_stage}%')
         
         if entity_type:
-            query += " AND c.entity_type = %s"
-            params.append(entity_type)
+            entity_types = [et.strip() for et in entity_type.split(',')]
+            if len(entity_types) == 1:
+                query += " AND c.entity_type = %s"
+                params.append(entity_types[0])
+            else:
+                placeholders = ','.join(['%s'] * len(entity_types))
+                query += f" AND c.entity_type IN ({placeholders})"
+                params.extend(entity_types)
         
         if search:
             query += " AND (c.name ILIKE %s OR c.description ILIKE %s)"
@@ -199,6 +205,14 @@ def add_company():
                     round_data.get('investors')
                 ))
         
+        # Handle VC investor relationships
+        if 'investor_ids' in data and data['investor_ids']:
+            for vc_id in data['investor_ids']:
+                cur.execute("""
+                    INSERT INTO vc_portfolio (vc_id, startup_id)
+                    VALUES (%s, %s)
+                """, (vc_id, company_id))
+        
         conn.commit()
         return jsonify({'id': company_id, 'message': 'Company added successfully'}), 201
     except Exception as e:
@@ -257,7 +271,53 @@ def update_company(company_id):
             update_query = f"UPDATE companies SET {', '.join(update_parts)} WHERE id = %s"
             params.append(company_id)
             cur.execute(update_query, params)
+        
+        # Handle VC investor relationships
+        if 'investor_ids' in data:
+            new_investor_ids = set(data['investor_ids'])
             
+            # Get current investors
+            cur.execute("""
+                SELECT vc_id, c.name 
+                FROM vc_portfolio vp
+                JOIN companies c ON vp.vc_id = c.id
+                WHERE vp.startup_id = %s
+            """, (company_id,))
+            current_investors = cur.fetchall()
+            current_investor_ids = {inv['vc_id'] for inv in current_investors}
+            current_investor_names = {inv['vc_id']: inv['name'] for inv in current_investors}
+            
+            # Calculate differences
+            to_add = new_investor_ids - current_investor_ids
+            to_remove = current_investor_ids - new_investor_ids
+            
+            # Remove old relationships
+            if to_remove:
+                removed_names = [current_investor_names[vc_id] for vc_id in to_remove]
+                cur.execute("""
+                    DELETE FROM vc_portfolio 
+                    WHERE startup_id = %s AND vc_id = ANY(%s)
+                """, (company_id, list(to_remove)))
+                old_values['investors'] = removed_names
+                changes.append(f"Investors: Removed {', '.join(removed_names)}")
+            
+            # Add new relationships
+            if to_add:
+                added_names = []
+                for vc_id in to_add:
+                    cur.execute("SELECT name FROM companies WHERE id = %s", (vc_id,))
+                    vc_name = cur.fetchone()
+                    if vc_name:
+                        added_names.append(vc_name['name'])
+                        cur.execute("""
+                            INSERT INTO vc_portfolio (vc_id, startup_id)
+                            VALUES (%s, %s)
+                        """, (vc_id, company_id))
+                new_values['investors'] = added_names
+                changes.append(f"Investors: Added {', '.join(added_names)}")
+        
+        # Log changes if any
+        if changes:
             change_description = "; ".join(changes)
             changed_by = data.get('changed_by', 'System')
             
@@ -269,7 +329,7 @@ def update_company(company_id):
                   psycopg2.extras.Json(new_values)))
         
         conn.commit()
-        return jsonify({'message': 'Company updated successfully', 'changes': change_description if update_parts else 'No changes'}), 200
+        return jsonify({'message': 'Company updated successfully', 'changes': change_description if changes else 'No changes'}), 200
     except Exception as e:
         logger.error(f"Error updating company: {e}")
         if conn:

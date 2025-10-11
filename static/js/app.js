@@ -245,8 +245,13 @@ let currentEditingCompany = null;
 
 async function showEditModal(companyId) {
     try {
-        const response = await fetch(`/api/companies/${companyId}`);
-        const company = await response.json();
+        const [companyResponse, investorsResponse] = await Promise.all([
+            fetch(`/api/companies/${companyId}`),
+            fetch('/api/companies?entity_type=VC,Angel')
+        ]);
+        
+        const company = await companyResponse.json();
+        const investors = await investorsResponse.json();
         currentEditingCompany = company;
         
         document.getElementById('edit-company-id').value = company.id;
@@ -258,6 +263,21 @@ async function showEditModal(companyId) {
         document.getElementById('edit-company-url').value = company.website_url || '';
         document.getElementById('edit-company-country').value = company.country || '';
         document.getElementById('edit-company-city').value = company.city || '';
+        
+        // Populate investors dropdown
+        const investorSelect = document.getElementById('edit-company-investors');
+        investorSelect.innerHTML = '';
+        const currentInvestorIds = company.vcs ? company.vcs.map(vc => vc.id) : [];
+        
+        investors.forEach(investor => {
+            const option = document.createElement('option');
+            option.value = investor.id;
+            option.textContent = `${investor.name} (${investor.entity_type})`;
+            if (currentInvestorIds.includes(investor.id)) {
+                option.selected = true;
+            }
+            investorSelect.appendChild(option);
+        });
         
         document.getElementById('edit-modal').style.display = 'block';
         document.getElementById('company-modal').style.display = 'none';
@@ -283,6 +303,10 @@ document.getElementById('edit-company-form').addEventListener('submit', async (e
     const companyId = document.getElementById('edit-company-id').value;
     const changedBy = document.getElementById('edit-changed-by').value || 'User';
     
+    // Get selected investors
+    const investorSelect = document.getElementById('edit-company-investors');
+    const selectedInvestors = Array.from(investorSelect.selectedOptions).map(opt => parseInt(opt.value));
+    
     const companyData = {
         name: document.getElementById('edit-company-name').value,
         description: document.getElementById('edit-company-description').value,
@@ -292,6 +316,7 @@ document.getElementById('edit-company-form').addEventListener('submit', async (e
         website_url: document.getElementById('edit-company-url').value,
         country: document.getElementById('edit-company-country').value,
         city: document.getElementById('edit-company-city').value,
+        investor_ids: selectedInvestors,
         changed_by: changedBy
     };
     
