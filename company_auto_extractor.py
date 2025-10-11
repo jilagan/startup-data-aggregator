@@ -596,8 +596,8 @@ Rules:
         print(f"Failed to extract portfolio companies from website: {e}")
         return []
 
-def extract_company_news(company_name, limit=50):
-    """Extract recent news articles about a company"""
+def extract_company_news(company_name, limit=20):
+    """Extract recent news articles about a company (Brave API max: 20)"""
     
     if not os.environ.get("BRAVE_SEARCH_API_KEY"):
         print("Brave Search API key not configured - news extraction unavailable")
