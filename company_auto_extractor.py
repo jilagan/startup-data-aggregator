@@ -129,11 +129,32 @@ def extract_founders_from_news(news_articles, company_name, entity_type='Startup
     if not news_articles or len(news_articles) == 0:
         return []
     
-    # Combine news article text
-    news_text = "\n\n".join([
-        f"Title: {article.get('title', '')}\nSummary: {article.get('summary', '')}"
-        for article in news_articles[:10]  # Limit to first 10 articles to avoid token limits
-    ])
+    # Fetch full article content from URLs when available
+    enriched_articles = []
+    for article in news_articles[:5]:  # Limit to first 5 articles to avoid token limits
+        article_text = f"Title: {article.get('title', '')}\n"
+        
+        # Try to fetch full content from URL
+        url = article.get('url', '')
+        if url:
+            try:
+                full_content = extract_text_from_website(url)
+                if full_content and len(full_content) > 100:
+                    # Use first 3000 chars of full content
+                    article_text += f"Content: {full_content[:3000]}"
+                else:
+                    # Fall back to summary if content fetch fails
+                    article_text += f"Summary: {article.get('summary', '')}"
+            except Exception as e:
+                print(f"Failed to fetch full content from {url}: {e}")
+                article_text += f"Summary: {article.get('summary', '')}"
+        else:
+            article_text += f"Summary: {article.get('summary', '')}"
+        
+        enriched_articles.append(article_text)
+    
+    # Combine enriched article text
+    news_text = "\n\n".join(enriched_articles)
     
     # Create context-aware prompts based on entity type
     if entity_type in ['VC', 'Angel']:
