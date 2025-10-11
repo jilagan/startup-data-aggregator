@@ -17,6 +17,13 @@ openai_client = OpenAI(
 def extract_text_from_website(url, prioritize_section=None):
     """Extract text content from a website URL, optionally prioritizing specific sections."""
     try:
+        # Blocklist: sites that block web scraping
+        blocked_domains = ['crunchbase.com', 'tracxn.com']
+        
+        if any(domain in url.lower() for domain in blocked_domains):
+            print(f"Skipping blocked domain: {url}")
+            return None
+        
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
         }

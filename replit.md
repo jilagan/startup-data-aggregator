@@ -4,7 +4,14 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, and Angel investors, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification. The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### PDF Export Feature (Latest)
+### Blocked Domain Filter (Latest)
+- **Enhancement**: Crunchbase and Tracxn URLs now automatically skipped during web scraping
+- **Reason**: These sites block web scraping with 403 Forbidden errors, wasting API calls
+- **Domains Blocked**: crunchbase.com, tracxn.com
+- **User Impact**: Web searches no longer waste time trying to scrape blocked sites; silently filters them out
+- **Best Practice**: For VCs/companies, add their official website URL to extract data directly from source
+
+### PDF Export Feature
 - **New Feature**: Added "📄 Export PDF" button for each company in the details view
 - **Backend Endpoint**: GET `/api/companies/<id>/export-pdf` generates professional PDF reports
 - **PDF Contents**: Includes all company data - description, founders (with sources), funding rounds, investors, portfolio companies, contact info, location
