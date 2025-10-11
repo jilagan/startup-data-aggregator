@@ -1,5 +1,5 @@
 import os
-from flask import Flask, jsonify, request, render_template
+from flask import Flask, jsonify, request, render_template, send_file
 from flask_cors import CORS
 import psycopg2
 from psycopg2.extras import RealDictCursor
@@ -7,9 +7,22 @@ from datetime import datetime
 import logging
 from description_extractor import get_description_from_url
 from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info, extract_founders_from_news, extract_funding_from_news, extract_investors_from_news, extract_portfolio_companies_from_news, extract_portfolio_companies_from_website
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import inch
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+from reportlab.lib import colors
+from io import BytesIO
+from xml.sax.saxutils import escape as xml_escape
 
 app = Flask(__name__)
 CORS(app)
+
+def safe_xml_escape(value):
+    """Safely escape XML characters, handling None values"""
+    if value is None:
+        return ""
+    return xml_escape(str(value))
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -207,6 +220,212 @@ def get_company(company_id):
     except Exception as e:
         logger.error(f"Error fetching company {company_id}: {e}")
         return jsonify({'error': 'Failed to fetch company'}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+@app.route('/api/companies/<int:company_id>/export-pdf', methods=['GET'])
+def export_company_pdf(company_id):
+    """Export company details to PDF"""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get company data with all related information
+        cur.execute("""
+            SELECT c.*, 
+                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', cf.id, 'name', cf.name, 'title', cf.title, 'source', cf.source)) 
+                       FILTER (WHERE cf.id IS NOT NULL), '[]'::json) as founders,
+                   COALESCE(json_agg(DISTINCT jsonb_build_object('round_name', fr.round_name, 'amount', fr.amount, 
+                       'currency', fr.currency, 'round_date', fr.round_date, 'investors', fr.investors)) 
+                       FILTER (WHERE fr.id IS NOT NULL), '[]'::json) as funding_rounds,
+                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', vc.id, 'name', vc.name, 'entity_type', vc.entity_type)) 
+                       FILTER (WHERE vc.id IS NOT NULL AND c.entity_type = 'Startup'), '[]'::json) as vcs,
+                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', pc.id, 'name', pc.name, 'entity_type', pc.entity_type)) 
+                       FILTER (WHERE pc.id IS NOT NULL AND c.entity_type IN ('VC', 'Angel')), '[]'::json) as portfolio_companies
+            FROM companies c
+            LEFT JOIN company_founders cfr ON c.id = cfr.company_id
+            LEFT JOIN co_founders cf ON cfr.founder_id = cf.id
+            LEFT JOIN funding_rounds fr ON c.id = fr.company_id
+            LEFT JOIN vc_portfolio vp ON c.id = vp.startup_id
+            LEFT JOIN companies vc ON vp.vc_id = vc.id
+            LEFT JOIN vc_portfolio vp2 ON c.id = vp2.vc_id
+            LEFT JOIN companies pc ON vp2.startup_id = pc.id
+            WHERE c.id = %s
+            GROUP BY c.id
+        """, (company_id,))
+        
+        company = cur.fetchone()
+        if not company:
+            return jsonify({'error': 'Company not found'}), 404
+        
+        # Create PDF in memory
+        buffer = BytesIO()
+        doc = SimpleDocTemplate(buffer, pagesize=letter,
+                                rightMargin=72, leftMargin=72,
+                                topMargin=72, bottomMargin=18)
+        
+        # Container for PDF elements
+        story = []
+        styles = getSampleStyleSheet()
+        
+        # Custom styles
+        title_style = ParagraphStyle(
+            'CustomTitle',
+            parent=styles['Heading1'],
+            fontSize=24,
+            textColor=colors.HexColor('#2c3e50'),
+            spaceAfter=30
+        )
+        
+        heading_style = ParagraphStyle(
+            'CustomHeading',
+            parent=styles['Heading2'],
+            fontSize=16,
+            textColor=colors.HexColor('#3498db'),
+            spaceAfter=12
+        )
+        
+        # Title
+        story.append(Paragraph(safe_xml_escape(company['name']), title_style))
+        story.append(Paragraph(f"<i>{safe_xml_escape(company.get('entity_type', 'Startup'))}</i>", styles['Normal']))
+        story.append(Spacer(1, 12))
+        
+        # Description
+        if company.get('description'):
+            story.append(Paragraph("Description", heading_style))
+            story.append(Paragraph(safe_xml_escape(company['description']), styles['BodyText']))
+            story.append(Spacer(1, 12))
+        
+        # Basic Information
+        story.append(Paragraph("Basic Information", heading_style))
+        info_data = []
+        if company.get('year_founded'):
+            info_data.append(['Year Founded:', safe_xml_escape(str(company['year_founded']))])
+        if company.get('sector'):
+            sectors = ', '.join(company['sector']) if isinstance(company['sector'], list) else company['sector']
+            info_data.append(['Sector:', safe_xml_escape(sectors)])
+        if company.get('funding_stage'):
+            info_data.append(['Funding Stage:', safe_xml_escape(company['funding_stage'])])
+        if company.get('projected_valuation'):
+            info_data.append(['Projected Valuation:', safe_xml_escape(f"${company['projected_valuation']:,.2f}")])
+        if company.get('website_url'):
+            info_data.append(['Website:', safe_xml_escape(company['website_url'])])
+        
+        if info_data:
+            info_table = Table(info_data, colWidths=[2*inch, 4*inch])
+            info_table.setStyle(TableStyle([
+                ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+                ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
+                ('FONTSIZE', (0, 0), (-1, -1), 10),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+                ('TEXTCOLOR', (0, 0), (0, -1), colors.HexColor('#2c3e50')),
+            ]))
+            story.append(info_table)
+            story.append(Spacer(1, 12))
+        
+        # Location
+        location_parts = []
+        if company.get('city'):
+            location_parts.append(safe_xml_escape(company['city']))
+        if company.get('country'):
+            location_parts.append(safe_xml_escape(company['country']))
+        if location_parts:
+            story.append(Paragraph("Location", heading_style))
+            story.append(Paragraph(', '.join(location_parts), styles['BodyText']))
+            story.append(Spacer(1, 12))
+        
+        # Contact Information
+        contact_info = []
+        if company.get('email'):
+            contact_info.append(['Email:', safe_xml_escape(company['email'])])
+        if company.get('facebook_url'):
+            contact_info.append(['Facebook:', safe_xml_escape(company['facebook_url'])])
+        if company.get('linkedin_url'):
+            contact_info.append(['LinkedIn:', safe_xml_escape(company['linkedin_url'])])
+        
+        if contact_info:
+            story.append(Paragraph("Contact Information", heading_style))
+            contact_table = Table(contact_info, colWidths=[1.5*inch, 4.5*inch])
+            contact_table.setStyle(TableStyle([
+                ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+                ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
+                ('FONTSIZE', (0, 0), (-1, -1), 10),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+            ]))
+            story.append(contact_table)
+            story.append(Spacer(1, 12))
+        
+        # Co-Founders
+        if company.get('founders') and len(company['founders']) > 0 and company['founders'][0].get('id'):
+            story.append(Paragraph("Co-Founders", heading_style))
+            for founder in company['founders']:
+                founder_text = f"<b>{safe_xml_escape(founder['name'])}</b>"
+                if founder.get('title'):
+                    founder_text += f" - {safe_xml_escape(founder['title'])}"
+                if founder.get('source'):
+                    founder_text += f"<br/><i>Source: {safe_xml_escape(founder['source'])}</i>"
+                story.append(Paragraph(founder_text, styles['BodyText']))
+                story.append(Spacer(1, 6))
+            story.append(Spacer(1, 6))
+        
+        # Funding Rounds
+        if company.get('funding_rounds') and len(company['funding_rounds']) > 0 and company['funding_rounds'][0].get('round_name'):
+            story.append(Paragraph("Funding History", heading_style))
+            for round_data in company['funding_rounds']:
+                round_text = f"<b>{safe_xml_escape(round_data.get('round_name', 'Funding Round'))}</b>"
+                if round_data.get('amount'):
+                    round_text += f": {safe_xml_escape(round_data.get('currency', 'USD'))} ${round_data['amount']:,.2f}"
+                if round_data.get('round_date'):
+                    round_text += f" ({safe_xml_escape(str(round_data['round_date']))})"
+                if round_data.get('investors'):
+                    round_text += f"<br/>Investors: {safe_xml_escape(round_data['investors'])}"
+                story.append(Paragraph(round_text, styles['BodyText']))
+                story.append(Spacer(1, 6))
+            story.append(Spacer(1, 6))
+        
+        # Investors (for Startups)
+        if company.get('vcs') and len(company['vcs']) > 0 and company['vcs'][0].get('id'):
+            story.append(Paragraph("Investors", heading_style))
+            for vc in company['vcs']:
+                story.append(Paragraph(f"• {safe_xml_escape(vc['name'])} ({safe_xml_escape(vc.get('entity_type', 'VC'))})", styles['BodyText']))
+            story.append(Spacer(1, 12))
+        
+        # Portfolio Companies (for VCs/Angels)
+        if company.get('portfolio_companies') and len(company['portfolio_companies']) > 0 and company['portfolio_companies'][0].get('id'):
+            story.append(Paragraph("Portfolio Companies", heading_style))
+            for pc in company['portfolio_companies']:
+                story.append(Paragraph(f"• {safe_xml_escape(pc['name'])}", styles['BodyText']))
+            story.append(Spacer(1, 12))
+        
+        # Build PDF
+        doc.build(story)
+        
+        # Get PDF data
+        pdf_data = buffer.getvalue()
+        buffer.close()
+        
+        # Create response
+        pdf_buffer = BytesIO(pdf_data)
+        pdf_buffer.seek(0)
+        
+        # Clean filename
+        filename = f"{company['name'].replace(' ', '_')}_company_profile.pdf"
+        
+        return send_file(
+            pdf_buffer,
+            mimetype='application/pdf',
+            as_attachment=True,
+            download_name=filename
+        )
+        
+    except Exception as e:
+        logger.error(f"Error generating PDF for company {company_id}: {e}")
+        return jsonify({'error': str(e)}), 500
     finally:
         if cur:
             cur.close()
@@ -717,6 +936,20 @@ def enrich_company(company_id):
                         
                         if existing:
                             founder_id = existing['id']
+                            
+                            # Check if this founder was explicitly deleted from THIS company
+                            cur.execute("""
+                                SELECT 1 FROM co_founder_change_logs 
+                                WHERE co_founder_id = %s 
+                                AND change_description = %s
+                                ORDER BY changed_at DESC LIMIT 1
+                            """, (founder_id, f'Deleted co-founder: {founder_name} from company_id: {company_id}'))
+                            
+                            was_deleted = cur.fetchone()
+                            if was_deleted:
+                                # Was explicitly deleted from this company - skip re-adding
+                                logger.info(f"Skipping re-extraction of deleted founder: {founder_name} for company {company_id}")
+                                continue
                         else:
                             cur.execute("""
                                 INSERT INTO co_founders (name, source) 
@@ -729,7 +962,9 @@ def enrich_company(company_id):
                             INSERT INTO company_founders (company_id, founder_id)
                             VALUES (%s, %s) ON CONFLICT DO NOTHING
                         """, (company_id, founder_id))
-                        founders_added.append(founder_name)
+                        
+                        if cur.rowcount > 0:
+                            founders_added.append(founder_name)
                     
                     if founders_added:
                         results['co_founders'] = founders_added
@@ -783,6 +1018,20 @@ def enrich_company(company_id):
                             
                             if existing:
                                 founder_id = existing['id']
+                                
+                                # Check if this founder was explicitly deleted from THIS company
+                                cur.execute("""
+                                    SELECT 1 FROM co_founder_change_logs 
+                                    WHERE co_founder_id = %s 
+                                    AND change_description = %s
+                                    ORDER BY changed_at DESC LIMIT 1
+                                """, (founder_id, f'Deleted co-founder: {founder_name} from company_id: {company_id}'))
+                                
+                                was_deleted = cur.fetchone()
+                                if was_deleted:
+                                    # Was explicitly deleted from this company - skip re-adding
+                                    logger.info(f"Skipping re-extraction of deleted founder: {founder_name} for company {company_id}")
+                                    continue
                             else:
                                 cur.execute("""
                                     INSERT INTO co_founders (name, source) 
@@ -795,7 +1044,9 @@ def enrich_company(company_id):
                                 INSERT INTO company_founders (company_id, founder_id)
                                 VALUES (%s, %s) ON CONFLICT DO NOTHING
                             """, (company_id, founder_id))
-                            founders_from_news.append(founder_name)
+                            
+                            if cur.rowcount > 0:
+                                founders_from_news.append(founder_name)
                         
                         if founders_from_news:
                             results['co_founders_from_news'] = founders_from_news
@@ -1240,6 +1491,20 @@ def web_search_enrich(company_id):
                     
                     if existing_founder:
                         founder_id = existing_founder['id']
+                        
+                        # Check if this founder was explicitly deleted from THIS company
+                        cur.execute("""
+                            SELECT 1 FROM co_founder_change_logs 
+                            WHERE co_founder_id = %s 
+                            AND change_description = %s
+                            ORDER BY changed_at DESC LIMIT 1
+                        """, (founder_id, f'Deleted co-founder: {founder_name} from company_id: {company_id}'))
+                        
+                        was_deleted = cur.fetchone()
+                        if was_deleted:
+                            # Was explicitly deleted from this company - skip re-adding
+                            logger.info(f"Skipping re-extraction of deleted founder: {founder_name} for company {company_id}")
+                            continue
                     else:
                         # Create new co-founder
                         cur.execute("""
@@ -1445,12 +1710,19 @@ def update_co_founder(founder_id):
 
 @app.route('/api/co-founders/<int:founder_id>', methods=['DELETE'])
 def delete_co_founder(founder_id):
-    """Delete a co-founder"""
+    """Delete a co-founder from a specific company"""
     conn = None
     cur = None
     try:
         conn = get_db_connection()
         cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        data = request.get_json(silent=True) or {}
+        changed_by = data.get('changed_by', 'User')
+        company_id = data.get('company_id')
+        
+        if not company_id:
+            return jsonify({'error': 'company_id is required'}), 400
         
         # Get current data for logging
         cur.execute("""
@@ -1468,37 +1740,56 @@ def delete_co_founder(founder_id):
         if not current:
             return jsonify({'error': 'Co-founder not found'}), 404
         
-        data = request.get_json(silent=True) or {}
-        changed_by = data.get('changed_by', 'User')
+        # Check if founder is linked to this company
+        cur.execute("""
+            SELECT 1 FROM company_founders 
+            WHERE founder_id = %s AND company_id = %s
+        """, (founder_id, company_id))
         
-        # Log deletion
+        if not cur.fetchone():
+            return jsonify({'error': 'Co-founder is not linked to this company'}), 404
+        
+        # Log deletion with company context
         cur.execute("""
             INSERT INTO co_founder_change_logs (co_founder_id, changed_by, change_description, old_values, new_values)
             VALUES (%s, %s, %s, %s, %s)
         """, (
             founder_id,
             changed_by,
-            f"Deleted co-founder: {current['name']}",
+            f"Deleted co-founder: {current['name']} from company_id: {company_id}",
             psycopg2.extras.Json({
                 'name': current['name'],
                 'title': current.get('title'),
                 'bio': current.get('bio'),
                 'source': current.get('source'),
+                'company_id': company_id,
                 'companies': current.get('companies')
             }),
             psycopg2.extras.Json({})
         ))
         
-        # Delete from company_founders junction table
-        cur.execute("DELETE FROM company_founders WHERE founder_id = %s", (founder_id,))
+        # Delete link from this specific company
+        cur.execute("""
+            DELETE FROM company_founders 
+            WHERE founder_id = %s AND company_id = %s
+        """, (founder_id, company_id))
         
-        # Delete the co-founder
-        cur.execute("DELETE FROM co_founders WHERE id = %s", (founder_id,))
+        # Check if founder is still linked to other companies
+        cur.execute("""
+            SELECT COUNT(*) as count FROM company_founders WHERE founder_id = %s
+        """, (founder_id,))
+        
+        remaining_links = cur.fetchone()['count']
+        
+        # Only delete the co_founder record if no other companies reference it
+        if remaining_links == 0:
+            cur.execute("DELETE FROM co_founders WHERE id = %s", (founder_id,))
+            message = f'Co-founder "{current["name"]}" removed from this company and deleted (no other company links)'
+        else:
+            message = f'Co-founder "{current["name"]}" removed from this company (still linked to {remaining_links} other companies)'
         
         conn.commit()
-        return jsonify({
-            'message': f'Co-founder "{current["name"]}" deleted successfully'
-        }), 200
+        return jsonify({'message': message}), 200
         
     except Exception as e:
         logger.error(f"Error deleting co-founder: {e}")

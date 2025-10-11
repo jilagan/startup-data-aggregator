@@ -74,7 +74,8 @@ async function showCompanyDetails(companyId) {
         let detailsHTML = `
             <h2>${company.name}
                 <button onclick="showEditModal(${company.id})" class="btn btn-edit" style="float: right; margin-left: 10px;">✏️ Edit</button>
-                <button onclick="showMergeModal(${company.id}, '${company.name.replace(/'/g, "\\'")}')" class="btn btn-edit" style="float: right; background: #e67e22;">🔗 Merge</button>
+                <button onclick="showMergeModal(${company.id}, '${company.name.replace(/'/g, "\\'")}')" class="btn btn-edit" style="float: right; margin-left: 10px; background: #e67e22;">🔗 Merge</button>
+                <a href="/api/companies/${company.id}/export-pdf" download class="btn btn-edit" style="float: right; background: #27ae60; color: white; text-decoration: none;">📄 Export PDF</a>
             </h2>
             ${!company.website_url ? `
                 <div class="enrich-section" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 15px; border-radius: 8px; margin-bottom: 20px;">
@@ -1113,7 +1114,8 @@ async function deleteFounder(founderId, companyId, founderName) {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                changed_by: 'User'
+                changed_by: 'User',
+                company_id: companyId
             })
         });
         

@@ -4,7 +4,21 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, and Angel investors, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification. The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### Co-Founder Delete Functionality (Latest)
+### PDF Export Feature (Latest)
+- **New Feature**: Added "📄 Export PDF" button for each company in the details view
+- **Backend Endpoint**: GET `/api/companies/<id>/export-pdf` generates professional PDF reports
+- **PDF Contents**: Includes all company data - description, founders (with sources), funding rounds, investors, portfolio companies, contact info, location
+- **XML Escaping**: All dynamic content is properly escaped to handle special characters (&, <, >)
+- **User Impact**: Can now download comprehensive company profiles as PDF documents for offline viewing or sharing
+
+### Company-Specific Founder Deletion (Bug Fix)
+- **Bug Fixed**: Deletion now only removes founders from the specific company, not globally from all companies
+- **Implementation**: Backend DELETE endpoint now requires `company_id` and only deletes that specific link
+- **Deletion Logs**: Updated to include company context in change logs
+- **Extraction Logic**: Fixed to check company-specific deletion logs, preventing re-extraction of intentionally deleted founders
+- **User Impact**: Can delete incorrect founders from one company without affecting other companies where the same person is a legitimate founder
+
+### Co-Founder Delete Functionality
 - **New Feature**: Added "🗑️ Delete" button for each co-founder with confirmation dialog
 - **Backend Endpoint**: DELETE `/api/co-founders/<id>` removes founders and logs the deletion
 - **Change Tracking**: Deletions are logged in `co_founder_change_logs` with complete founder data preserved
