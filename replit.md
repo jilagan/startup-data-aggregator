@@ -4,10 +4,11 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, Angel investors, and Government funding agencies, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification (Startup, VC, Angel, Government). The system aims to be a comprehensive resource for understanding the landscape of startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities. The ambition is to be a global resource, moving beyond a Philippine-centric bias.
 
 ## Recent Changes (October 11, 2025)
+- **Delete Company Feature**: Added comprehensive company deletion with cascade removal of all related data (co-founders, funding rounds, investors, news, change logs). Includes double confirmation (warning + type company name) for safety.
+- **Address Extraction Fix**: Increased website text truncation from 4000 to 8000 characters to capture footer addresses that were previously cut off (fixed Kahero Apps extraction).
 - **Enhanced Co-Founder Extraction from News Titles**: Added regex fallback patterns to extract founder names from article titles when content fetch fails (e.g., LinkedIn blocking). Patterns include support for formats like "Name - Co-Founder at Company" and "Name, Founder of Company".
 - **News Article Fallback for Co-Founders**: When website extraction finds no founders, system now automatically checks existing news articles in database as fallback source.
 - **Company Name Validation**: Added validation to prevent false positives in founder extraction - extracts core company name parts and verifies match before accepting. Correctly excludes similar company names (e.g., "Solik" vs "Soolok").
-- **Improved Website URL Detection**: Enhanced domain matching with minimum length checks to prevent false positives from partial name matches.
 
 ## User Preferences
 None specified yet.
