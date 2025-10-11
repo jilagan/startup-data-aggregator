@@ -271,6 +271,89 @@ header p {
     flex-wrap: wrap;
 }
 
+.input-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.input-group input {
+    flex: 1;
+}
+
+.btn-extract {
+    background: #764ba2;
+    color: white;
+    padding: 8px 16px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.btn-extract:hover {
+    background: #667eea;
+}
+
+.enrich-section {
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 8px;
+    margin: 15px 0;
+}
+
+.enrich-section h4 {
+    margin: 0 0 10px 0;
+    color: #667eea;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.btn-enrich {
+    background: #764ba2;
+    color: white;
+    padding: 6px 12px;
+    font-size: 0.8rem;
+}
+
+.btn-enrich:hover {
+    background: #667eea;
+}
+
+.founders-list, .news-list {
+    list-style: none;
+    padding: 0;
+}
+
+.founders-list li {
+    padding: 8px;
+    background: white;
+    margin: 5px 0;
+    border-radius: 4px;
+}
+
+.news-list li {
+    padding: 12px;
+    background: white;
+    margin: 8px 0;
+    border-radius: 4px;
+    border-left: 3px solid #667eea;
+}
+
+.news-list li a {
+    color: #667eea;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.news-list li a:hover {
+    text-decoration: underline;
+}
+
+.news-list li .news-source {
+    font-size: 0.8rem;
+    color: #999;
+}
+
 .btn-admin {
     background: rgba(255, 255, 255, 0.2);
     color: white;

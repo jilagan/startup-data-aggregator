@@ -1,0 +1,230 @@
+import os
+import requests
+from openai import OpenAI
+from bs4 import BeautifulSoup
+import json
+import re
+
+def get_client():
+    """Get OpenAI client (lazy initialization)"""
+    return OpenAI(
+        api_key=os.environ.get("OPENAI_API_KEY"),
+        base_url="https://openai.gateway.replit.com"
+    )
+
+def search_company(partial_name, context="Philippine startup"):
+    """Search for company information using web search and return structured data"""
+    
+    search_query = f"{partial_name} {context} company profile website location founders"
+    
+    print(f"Searching for: {search_query}")
+    
+    try:
+        response = requests.get(
+            "https://api.search.brave.com/res/v1/web/search",
+            headers={
+                "Accept": "application/json",
+                "X-Subscription-Token": os.environ.get("BRAVE_SEARCH_API_KEY", "")
+            },
+            params={
+                "q": search_query,
+                "count": 5
+            },
+            timeout=10
+        )
+        
+        if response.status_code == 200:
+            results = response.json()
+            search_results = []
+            
+            for result in results.get("web", {}).get("results", [])[:3]:
+                search_results.append({
+                    "title": result.get("title"),
+                    "url": result.get("url"),
+                    "description": result.get("description")
+                })
+            
+            return search_results
+    except Exception as e:
+        print(f"Search failed: {e}")
+    
+    return []
+
+def extract_company_profile(company_name, search_results):
+    """Use AI to extract structured company profile from search results"""
+    
+    context = "\n\n".join([
+        f"Source: {r['title']}\nURL: {r['url']}\nContent: {r['description']}"
+        for r in search_results
+    ])
+    
+    prompt = f"""Extract company information for "{company_name}" from these search results:
+
+{context}
+
+Return a JSON object with:
+{{
+    "name": "Official company name",
+    "description": "Brief 1-2 sentence description (<200 chars)",
+    "website_url": "Official website URL",
+    "sector": "Primary business sector (e.g., Fintech, E-commerce, HR Tech, etc.)",
+    "country": "Country",
+    "city": "City",
+    "address": "Full street address if available",
+    "co_founders": ["Founder 1 name", "Founder 2 name"],
+    "year_founded": 2020,
+    "entity_type": "Startup/VC/Angel"
+}}
+
+Only include fields with confident information. Use null for unknown fields."""
+
+    try:
+        client = get_client()
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "You are a data extraction expert. Extract accurate company information and return valid JSON only."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.3
+        )
+        
+        content = response.choices[0].message.content
+        if content:
+            content = content.strip()
+        else:
+            return None
+        
+        if content.startswith("```"):
+            content = re.sub(r'^```json?\s*', '', content)
+            content = re.sub(r'\s*```$', '', content)
+        
+        data = json.loads(content)
+        return data
+        
+    except Exception as e:
+        print(f"AI extraction failed: {e}")
+        return None
+
+def extract_company_news(company_name, limit=5):
+    """Extract recent news articles about a company"""
+    
+    search_query = f"{company_name} news funding investment Philippines startup"
+    
+    try:
+        response = requests.get(
+            "https://api.search.brave.com/res/v1/web/search",
+            headers={
+                "Accept": "application/json",
+                "X-Subscription-Token": os.environ.get("BRAVE_SEARCH_API_KEY", "")
+            },
+            params={
+                "q": search_query,
+                "count": limit
+            },
+            timeout=10
+        )
+        
+        if response.status_code == 200:
+            results = response.json()
+            news_articles = []
+            
+            for result in results.get("web", {}).get("results", [])[:limit]:
+                news_articles.append({
+                    "title": result.get("title"),
+                    "url": result.get("url"),
+                    "summary": result.get("description"),
+                    "source": result.get("url", "").split("/")[2] if result.get("url") else "Unknown"
+                })
+            
+            return news_articles
+    except Exception as e:
+        print(f"News extraction failed: {e}")
+    
+    return []
+
+def extract_from_website(url):
+    """Extract additional information by crawling company website"""
+    
+    try:
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        }
+        
+        response = requests.get(url, headers=headers, timeout=10)
+        
+        if response.status_code == 200:
+            soup = BeautifulSoup(response.text, 'html.parser')
+            
+            for script in soup(["script", "style", "nav", "footer"]):
+                script.decompose()
+            
+            text = soup.get_text()
+            lines = (line.strip() for line in text.splitlines())
+            chunks = (phrase.strip() for line in lines for phrase in line.split("  "))
+            text = ' '.join(chunk for chunk in chunks if chunk)
+            
+            text = text[:4000]
+            
+            prompt = f"""Extract company information from this website text:
+
+{text}
+
+Return JSON with any available information:
+{{
+    "description": "Brief company description",
+    "address": "Physical address if mentioned",
+    "co_founders": ["Founder names if mentioned"],
+    "year_founded": null
+}}"""
+
+            client = get_client()
+            response = client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": "Extract company information from website text. Return valid JSON only."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.3
+            )
+            
+            content = response.choices[0].message.content
+            if content:
+                content = content.strip()
+            else:
+                return {}
+            
+            if content.startswith("```"):
+                content = re.sub(r'^```json?\s*', '', content)
+                content = re.sub(r'\s*```$', '', content)
+            
+            return json.loads(content)
+            
+    except Exception as e:
+        print(f"Website extraction failed: {e}")
+    
+    return {}
+
+def auto_extract_company(partial_name, context="Philippine startup"):
+    """Main function to auto-extract company information from partial name"""
+    
+    search_results = search_company(partial_name, context)
+    
+    if not search_results:
+        return {"error": "No search results found"}
+    
+    profile = extract_company_profile(partial_name, search_results)
+    
+    if not profile:
+        return {"error": "Failed to extract company profile"}
+    
+    if profile.get("website_url"):
+        website_data = extract_from_website(profile["website_url"])
+        
+        for key in ["description", "address", "co_founders", "year_founded"]:
+            if website_data.get(key) and not profile.get(key):
+                profile[key] = website_data[key]
+    
+    profile["search_results"] = search_results
+    
+    return profile

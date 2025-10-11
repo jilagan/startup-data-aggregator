@@ -112,22 +112,54 @@ async function showCompanyDetails(companyId) {
             `;
         }
         
+        detailsHTML += `
+            <div class="enrich-section">
+                <h4>
+                    📍 Address & Location
+                    ${company.website_url ? `<button onclick="enrichCompany(${company.id}, 'address')" class="btn btn-enrich">🤖 Extract</button>` : ''}
+                </h4>
+                <p>${company.address || 'No address available'}</p>
+                ${!company.address ? '<small>Extract address from company website using AI</small>' : ''}
+            </div>
+        `;
+        
+        detailsHTML += `
+            <div class="enrich-section">
+                <h4>
+                    👥 Co-Founders
+                    ${company.website_url ? `<button onclick="enrichCompany(${company.id}, 'co_founders')" class="btn btn-enrich">🤖 Extract</button>` : ''}
+                </h4>
+        `;
+        
         if (company.founders && company.founders.length > 0 && company.founders[0].id) {
             detailsHTML += `
-                <div class="detail-section">
-                    <h4>Co-Founders</h4>
-                    <ul class="founder-list">
-                        ${company.founders.map(founder => `
-                            <li>
-                                <strong>${founder.name}</strong>
-                                ${founder.title ? ` - ${founder.title}` : ''}
-                                ${founder.bio ? `<br><small>${founder.bio}</small>` : ''}
-                            </li>
-                        `).join('')}
-                    </ul>
-                </div>
+                <ul class="founders-list">
+                    ${company.founders.map(founder => `
+                        <li>
+                            <strong>${founder.name}</strong>
+                            ${founder.title ? ` - ${founder.title}` : ''}
+                            ${founder.bio ? `<br><small>${founder.bio}</small>` : ''}
+                        </li>
+                    `).join('')}
+                </ul>
             `;
+        } else {
+            detailsHTML += '<p>No co-founders listed</p><small>Extract founder information from company website using AI</small>';
         }
+        
+        detailsHTML += '</div>';
+        
+        detailsHTML += `
+            <div class="enrich-section">
+                <h4>
+                    📰 News Articles
+                    <button onclick="enrichCompany(${company.id}, 'news')" class="btn btn-enrich">🤖 Extract</button>
+                </h4>
+                <div id="news-section-${company.id}">
+                    <p>Click 'Extract' to fetch recent news articles about this company</p>
+                </div>
+            </div>
+        `;
         
         if (company.funding_rounds && company.funding_rounds.length > 0 && company.funding_rounds[0].round_name) {
             detailsHTML += `
@@ -513,6 +545,92 @@ async function extractSingleDescription(companyId) {
         }
     } catch (error) {
         console.error('Error extracting description:', error);
+    }
+}
+
+document.getElementById('extract-from-url-btn')?.addEventListener('click', async () => {
+    const urlInput = document.getElementById('company-url');
+    const nameInput = document.getElementById('company-name');
+    const descriptionInput = document.getElementById('company-description');
+    const sectorInput = document.getElementById('company-sector');
+    const btn = document.getElementById('extract-from-url-btn');
+    
+    if (!urlInput.value) {
+        alert('Please enter a website URL first');
+        return;
+    }
+    
+    btn.disabled = true;
+    btn.textContent = '⏳ Extracting...';
+    
+    try {
+        const response = await fetch('/api/companies/extract-from-url', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                website_url: urlInput.value,
+                name: nameInput.value
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok && result.data) {
+            if (result.data.description) descriptionInput.value = result.data.description;
+            if (result.data.address) {
+                console.log('Extracted address:', result.data.address);
+            }
+            if (result.data.co_founders && result.data.co_founders.length > 0) {
+                console.log('Extracted co-founders:', result.data.co_founders);
+            }
+            
+            alert('Information extracted successfully! Description has been filled in.');
+        } else {
+            alert('Failed to extract information from the website');
+        }
+    } catch (error) {
+        console.error('Error extracting from URL:', error);
+        alert('Error extracting information');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '🤖 Extract';
+    }
+});
+
+async function enrichCompany(companyId, dataType) {
+    const btn = event.target;
+    btn.disabled = true;
+    const originalText = btn.textContent;
+    btn.textContent = '⏳ Extracting...';
+    
+    try {
+        const response = await fetch(`/api/companies/${companyId}/enrich`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                data_type: dataType,
+                changed_by: 'AI Auto-Extract'
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            alert(`Successfully enriched with ${dataType} data!`);
+            showCompanyDetails(companyId);
+        } else {
+            alert(`Failed to extract ${dataType}: ${result.error}`);
+        }
+    } catch (error) {
+        console.error('Error enriching company:', error);
+        alert('Error enriching company data');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
     }
 }
 

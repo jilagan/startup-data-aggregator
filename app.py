@@ -6,6 +6,7 @@ from psycopg2.extras import RealDictCursor
 from datetime import datetime
 import logging
 from description_extractor import get_description_from_url
+from company_auto_extractor import extract_from_website, extract_company_news
 
 app = Flask(__name__)
 CORS(app)
@@ -477,6 +478,163 @@ def extract_description(company_id):
             cur.close()
         if conn:
             conn.close()
+
+@app.route('/api/companies/<int:company_id>/enrich', methods=['POST'])
+def enrich_company(company_id):
+    """Extract additional data (address, co-founders, news) for a company"""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get company details
+        cur.execute("SELECT id, name, website_url, address, description FROM companies WHERE id = %s", (company_id,))
+        company = cur.fetchone()
+        
+        if not company:
+            return jsonify({'error': 'Company not found'}), 404
+        
+        data_type = request.json.get('data_type')  # 'address', 'co_founders', 'news', or 'all'
+        changed_by = request.json.get('changed_by', 'AI Auto-Extract')
+        
+        results = {}
+        old_values = {}
+        new_values = {}
+        
+        # Extract from website if URL available
+        if company['website_url'] and data_type in ['address', 'co_founders', 'all']:
+            website_data = extract_from_website(company['website_url'])
+            
+            # Extract address
+            if data_type in ['address', 'all'] and website_data.get('address'):
+                old_values['address'] = company.get('address')
+                new_values['address'] = website_data['address']
+                
+                cur.execute("UPDATE companies SET address = %s WHERE id = %s", 
+                           (website_data['address'], company_id))
+                results['address'] = website_data['address']
+            
+            # Extract co-founders
+            if data_type in ['co_founders', 'all'] and website_data.get('co_founders'):
+                founders_added = []
+                for founder_name in website_data['co_founders']:
+                    # Check if founder already exists
+                    cur.execute("SELECT id FROM co_founders WHERE name = %s", (founder_name,))
+                    existing = cur.fetchone()
+                    
+                    if existing:
+                        founder_id = existing['id']
+                    else:
+                        cur.execute("""
+                            INSERT INTO co_founders (name) 
+                            VALUES (%s) RETURNING id
+                        """, (founder_name,))
+                        founder_id = cur.fetchone()['id']
+                    
+                    # Link founder to company
+                    cur.execute("""
+                        INSERT INTO company_founders (company_id, founder_id)
+                        VALUES (%s, %s) ON CONFLICT DO NOTHING
+                    """, (company_id, founder_id))
+                    founders_added.append(founder_name)
+                
+                if founders_added:
+                    results['co_founders'] = founders_added
+                    new_values['co_founders'] = founders_added
+        
+        # Extract news articles
+        if data_type in ['news', 'all']:
+            news_articles = extract_company_news(company['name'])
+            
+            if news_articles:
+                for article in news_articles:
+                    cur.execute("""
+                        INSERT INTO news_articles (company_id, title, url, summary, source)
+                        VALUES (%s, %s, %s, %s, %s)
+                        ON CONFLICT DO NOTHING
+                    """, (
+                        company_id,
+                        article.get('title'),
+                        article.get('url'),
+                        article.get('summary'),
+                        article.get('source')
+                    ))
+                
+                results['news_articles'] = len(news_articles)
+                new_values['news_articles'] = f"{len(news_articles)} articles added"
+        
+        # Log changes if any were made
+        if new_values:
+            change_descriptions = []
+            if 'address' in new_values:
+                change_descriptions.append(f"Address: AI-extracted")
+            if 'co_founders' in new_values:
+                change_descriptions.append(f"Co-founders: Added {', '.join(new_values['co_founders'])}")
+            if 'news_articles' in new_values:
+                change_descriptions.append(f"News: {new_values['news_articles']}")
+            
+            cur.execute("""
+                INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (
+                company_id,
+                changed_by,
+                '; '.join(change_descriptions),
+                psycopg2.extras.Json(old_values),
+                psycopg2.extras.Json(new_values)
+            ))
+        
+        conn.commit()
+        return jsonify({
+            'message': 'Company enriched successfully',
+            'results': results
+        }), 200
+        
+    except Exception as e:
+        logger.error(f"Error enriching company: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+@app.route('/api/companies/extract-from-url', methods=['POST'])
+def extract_from_url():
+    """Extract company profile from a website URL"""
+    try:
+        data = request.json
+        url = data.get('website_url')
+        company_name = data.get('name', '')
+        
+        if not url:
+            return jsonify({'error': 'Website URL is required'}), 400
+        
+        # Extract information from website
+        extracted_data = extract_from_website(url)
+        
+        if not extracted_data:
+            return jsonify({'error': 'Failed to extract information from website'}), 500
+        
+        # Use provided name if extraction didn't find one
+        if not extracted_data.get('description') and company_name:
+            # Try to get description using existing extractor
+            from description_extractor import get_description_from_url
+            description = get_description_from_url(url, company_name, 'Startup')
+            if description:
+                extracted_data['description'] = description
+        
+        return jsonify({
+            'message': 'Information extracted successfully',
+            'data': extracted_data
+        }), 200
+        
+    except Exception as e:
+        logger.error(f"Error extracting from URL: {e}")
+        return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
     debug_mode = os.environ.get('FLASK_DEBUG', 'False').lower() == 'true'
