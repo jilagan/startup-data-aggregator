@@ -6,7 +6,7 @@ from psycopg2.extras import RealDictCursor
 from datetime import datetime
 import logging
 from description_extractor import get_description_from_url
-from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info, extract_founders_from_news, extract_funding_from_news
+from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info, extract_founders_from_news, extract_funding_from_news, extract_investors_from_news
 
 app = Flask(__name__)
 CORS(app)
@@ -703,6 +703,46 @@ def enrich_company(company_id):
                     logger.error(f"Error extracting funding from news: {e}")
                     # Don't fail the entire request if this fails
                 
+                # Try to extract investors from news articles
+                try:
+                    investors_data = extract_investors_from_news(news_articles, company['name'])
+                    if investors_data and len(investors_data) > 0:
+                        investors_added = []
+                        for investor_info in investors_data:
+                            # Check if investor already exists
+                            cur.execute("SELECT id FROM companies WHERE name = %s AND entity_type IN ('VC', 'Angel')", 
+                                       (investor_info.get('name'),))
+                            existing = cur.fetchone()
+                            
+                            if existing:
+                                investor_id = existing['id']
+                            else:
+                                # Create new investor entity
+                                cur.execute("""
+                                    INSERT INTO companies (name, entity_type, description, source)
+                                    VALUES (%s, %s, %s, %s) RETURNING id
+                                """, (
+                                    investor_info.get('name'),
+                                    investor_info.get('entity_type', 'VC'),
+                                    investor_info.get('description'),
+                                    f"Extracted from {company['name']} news"
+                                ))
+                                investor_id = cur.fetchone()['id']
+                            
+                            # Link investor to company
+                            cur.execute("""
+                                INSERT INTO company_vcs (company_id, vc_id)
+                                VALUES (%s, %s) ON CONFLICT DO NOTHING
+                            """, (company_id, investor_id))
+                            investors_added.append(f"{investor_info.get('name')} ({investor_info.get('entity_type', 'VC')})")
+                        
+                        if investors_added:
+                            results['investors_from_news'] = investors_added
+                            new_values['investors_from_news'] = investors_added
+                except Exception as e:
+                    logger.error(f"Error extracting investors from news: {e}")
+                    # Don't fail the entire request if this fails
+                
             elif data_type == 'news':
                 return jsonify({'error': 'No news articles found'}), 404
         
@@ -727,6 +767,8 @@ def enrich_company(company_id):
                 change_descriptions.append(f"Valuation: AI-extracted from news (${new_values['valuation']:,})")
             if 'funding_rounds' in new_values:
                 change_descriptions.append(f"Funding rounds: Added {', '.join(new_values['funding_rounds'])}")
+            if 'investors_from_news' in new_values:
+                change_descriptions.append(f"Investors from news: Added {', '.join(new_values['investors_from_news'])}")
             
             cur.execute("""
                 INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
@@ -789,6 +831,162 @@ def extract_from_url():
     except Exception as e:
         logger.error(f"Error extracting from URL: {e}")
         return jsonify({'error': str(e)}), 500
+
+@app.route('/api/co-founders/<int:founder_id>', methods=['GET'])
+def get_co_founder(founder_id):
+    """Get a single co-founder's details"""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        cur.execute("""
+            SELECT cf.*, 
+                   json_agg(DISTINCT jsonb_build_object('id', c.id, 'name', c.name)) 
+                       FILTER (WHERE c.id IS NOT NULL) as companies
+            FROM co_founders cf
+            LEFT JOIN company_founders cfr ON cf.id = cfr.founder_id
+            LEFT JOIN companies c ON cfr.company_id = c.id
+            WHERE cf.id = %s
+            GROUP BY cf.id
+        """, (founder_id,))
+        
+        founder = cur.fetchone()
+        if not founder:
+            return jsonify({'error': 'Co-founder not found'}), 404
+        
+        return jsonify(founder)
+    except Exception as e:
+        logger.error(f"Error fetching co-founder: {e}")
+        return jsonify({'error': 'Failed to fetch co-founder'}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+@app.route('/api/co-founders/<int:founder_id>', methods=['PUT'])
+def update_co_founder(founder_id):
+    """Update co-founder information"""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get current data
+        cur.execute("SELECT * FROM co_founders WHERE id = %s", (founder_id,))
+        current = cur.fetchone()
+        if not current:
+            return jsonify({'error': 'Co-founder not found'}), 404
+        
+        data = request.json
+        changed_by = data.get('changed_by', 'User')
+        
+        # Track changes
+        old_values = {}
+        new_values = {}
+        change_descriptions = []
+        
+        # Update name if changed
+        if 'name' in data and data['name'] != current['name']:
+            old_values['name'] = current['name']
+            new_values['name'] = data['name']
+            change_descriptions.append(f"Name: '{current['name']}' → '{data['name']}'")
+        
+        # Update title if changed
+        if 'title' in data and data['title'] != current.get('title'):
+            old_values['title'] = current.get('title')
+            new_values['title'] = data['title']
+            change_descriptions.append(f"Title: '{current.get('title') or 'None'}' → '{data['title']}'")
+        
+        # Update bio if changed
+        if 'bio' in data and data['bio'] != current.get('bio'):
+            old_values['bio'] = current.get('bio')
+            new_values['bio'] = data['bio']
+            change_descriptions.append(f"Bio updated")
+        
+        if not new_values:
+            return jsonify({'message': 'No changes made'}), 200
+        
+        # Update co-founder
+        update_fields = []
+        update_values = []
+        
+        if 'name' in new_values:
+            update_fields.append("name = %s")
+            update_values.append(new_values['name'])
+        if 'title' in new_values:
+            update_fields.append("title = %s")
+            update_values.append(new_values['title'])
+        if 'bio' in new_values:
+            update_fields.append("bio = %s")
+            update_values.append(new_values['bio'])
+        
+        update_fields.append("updated_at = NOW()")
+        update_values.append(founder_id)
+        
+        cur.execute(f"""
+            UPDATE co_founders 
+            SET {', '.join(update_fields)}
+            WHERE id = %s
+        """, update_values)
+        
+        # Log changes
+        cur.execute("""
+            INSERT INTO co_founder_change_logs (co_founder_id, changed_by, change_description, old_values, new_values)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (
+            founder_id,
+            changed_by,
+            '; '.join(change_descriptions),
+            psycopg2.extras.Json(old_values),
+            psycopg2.extras.Json(new_values)
+        ))
+        
+        conn.commit()
+        return jsonify({
+            'message': 'Co-founder updated successfully',
+            'changes': change_descriptions
+        }), 200
+        
+    except Exception as e:
+        logger.error(f"Error updating co-founder: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+@app.route('/api/co-founders/<int:founder_id>/changes', methods=['GET'])
+def get_co_founder_changes(founder_id):
+    """Get change history for a co-founder"""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        cur.execute("""
+            SELECT * FROM co_founder_change_logs 
+            WHERE co_founder_id = %s 
+            ORDER BY changed_at DESC
+        """, (founder_id,))
+        
+        changes = cur.fetchall()
+        return jsonify(changes)
+    except Exception as e:
+        logger.error(f"Error fetching co-founder changes: {e}")
+        return jsonify({'error': 'Failed to fetch changes'}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
 
 if __name__ == '__main__':
     debug_mode = os.environ.get('FLASK_DEBUG', 'False').lower() == 'true'
