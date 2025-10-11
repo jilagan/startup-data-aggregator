@@ -26,10 +26,14 @@ def get_model():
     # Use Replit integration default
     return "gpt-4o-mini"
 
-def search_company(partial_name, context="Philippine startup"):
+def search_company(partial_name, context=""):
     """Search for company information using web search and return structured data"""
     
-    search_query = f"{partial_name} {context} company profile website location founders"
+    # Build search query without default location bias
+    search_query = f"{partial_name}"
+    if context:
+        search_query += f" {context}"
+    search_query += " company profile website location founders"
     
     print(f"Searching for: {search_query}")
     
@@ -1017,7 +1021,7 @@ def extract_from_wikipedia(wikipedia_url):
         print(f"Wikipedia extraction failed for {wikipedia_url}: {e}")
         return {}
 
-def auto_extract_company(partial_name, context="Philippine startup"):
+def auto_extract_company(partial_name, context=""):
     """Main function to auto-extract company information from partial name"""
     
     search_results = search_company(partial_name, context)
@@ -1125,3 +1129,142 @@ Example:
     except Exception as e:
         print(f"Failed to extract companies from article: {e}")
         return {"error": str(e)}
+
+def extract_address_from_website(url):
+    """Extract address by crawling About Us, Contact, and other relevant pages"""
+    import re
+    from urllib.parse import urljoin, urlparse
+    
+    is_valid, error_msg = validate_url_safe(url)
+    if not is_valid:
+        print(f"URL validation failed: {error_msg}")
+        return None
+    
+    try:
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        }
+        
+        # Get base domain for link validation
+        base_domain = urlparse(url).netloc
+        
+        # Pages to check (in priority order)
+        pages_to_check = []
+        
+        # First, get the homepage and find About/Contact links
+        print(f"Crawling {url} for address information...")
+        response = requests.get(url, headers=headers, timeout=10, allow_redirects=True)
+        
+        if response.status_code == 200:
+            soup = BeautifulSoup(response.text, 'html.parser')
+            
+            # Find all links on homepage
+            all_links = soup.find_all('a', href=True)
+            
+            # Keywords that indicate pages likely to have address info
+            address_keywords = [
+                'contact', 'about', 'about-us', 'aboutus', 'about_us',
+                'location', 'locations', 'address', 'find-us', 'findus',
+                'office', 'offices', 'reach-us', 'get-in-touch'
+            ]
+            
+            # Find relevant links
+            for link in all_links:
+                href = link.get('href', '').lower()
+                link_text = link.get_text().lower().strip()
+                
+                # Check if link or text matches address keywords
+                is_relevant = any(keyword in href or keyword in link_text for keyword in address_keywords)
+                
+                if is_relevant:
+                    # Build absolute URL
+                    full_url = urljoin(url, link['href'])
+                    
+                    # Only follow links on same domain (security)
+                    if urlparse(full_url).netloc == base_domain:
+                        # Validate the URL
+                        is_valid_link, _ = validate_url_safe(full_url)
+                        if is_valid_link and full_url not in pages_to_check:
+                            pages_to_check.append(full_url)
+        
+        # Also check common URL patterns directly
+        common_paths = ['/contact', '/about', '/about-us', '/contact-us', '/locations', '/about-us/']
+        for path in common_paths:
+            potential_url = urljoin(url, path)
+            if potential_url not in pages_to_check:
+                pages_to_check.insert(0, potential_url)  # Add to front (high priority)
+        
+        # Limit to top 5 pages to avoid excessive crawling
+        pages_to_check = pages_to_check[:5]
+        
+        print(f"Found {len(pages_to_check)} relevant pages to check: {pages_to_check}")
+        
+        # Crawl each page and extract address
+        all_text = ""
+        for page_url in pages_to_check:
+            try:
+                page_response = requests.get(page_url, headers=headers, timeout=10, allow_redirects=True)
+                if page_response.status_code == 200:
+                    page_soup = BeautifulSoup(page_response.text, 'html.parser')
+                    
+                    # Remove scripts and styles but keep footer
+                    for script in page_soup(["script", "style", "nav"]):
+                        script.decompose()
+                    
+                    page_text = page_soup.get_text()
+                    all_text += f"\n\n--- Content from {page_url} ---\n{page_text[:2000]}"
+                    print(f"✓ Crawled {page_url}")
+            except Exception as e:
+                print(f"✗ Failed to crawl {page_url}: {e}")
+        
+        if not all_text:
+            print("No content extracted from any page")
+            return None
+        
+        # Use AI to extract address from all collected text
+        client = get_client()
+        
+        prompt = f"""Extract the physical address from this website content (from About Us, Contact, and other pages):
+
+{all_text[:6000]}
+
+Return JSON with address information. Use null if not found:
+{{
+    "address": "Full physical address including street, city, state/province, country or null",
+    "city": "City name or null",
+    "country": "Country name or null"
+}}
+
+IMPORTANT: Look carefully for address information. It may be in contact sections, footers, or about pages. Return null only if truly not found."""
+
+        ai_response = client.chat.completions.create(
+            model=get_model(),
+            messages=[
+                {"role": "system", "content": "Extract address information from website content. Return valid JSON only."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.2
+        )
+        
+        content = ai_response.choices[0].message.content
+        if content:
+            content = content.strip()
+            if content.startswith("```"):
+                content = re.sub(r'^```json?\s*', '', content)
+                content = re.sub(r'\s*```$', '', content)
+            
+            result = json.loads(content)
+            
+            # Return result if we found an address
+            if result.get('address'):
+                print(f"✓ Address found: {result['address']}")
+                return result
+            else:
+                print("✗ No address found in extracted content")
+                return None
+        
+        return None
+        
+    except Exception as e:
+        print(f"Address extraction failed: {e}")
+        return None

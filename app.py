@@ -880,7 +880,12 @@ def enrich_company(company_id):
             # Fallback to web search if no website URL or no data found
             if not contact_data or not any(contact_data.get(f) for f in ['email', 'facebook_url', 'linkedin_url']):
                 from company_auto_extractor import search_web_for_company
-                web_data = search_web_for_company(company['name'], company.get('sector', ''))
+                web_data = search_web_for_company(
+                    company['name'], 
+                    sector=company.get('sector', ''),
+                    country=company.get('country', ''),
+                    entity_type=company.get('entity_type', '')
+                )
                 if web_data:
                     contact_data = web_data if contact_data is None else {**contact_data, **web_data}
             
@@ -926,7 +931,12 @@ def enrich_company(company_id):
             # Fallback to web search if no website URL or no data found
             if not website_data or (not website_data.get('address') and not website_data.get('co_founders')):
                 from company_auto_extractor import search_web_for_company
-                web_data = search_web_for_company(company['name'], company.get('sector', ''))
+                web_data = search_web_for_company(
+                    company['name'], 
+                    sector=company.get('sector', ''),
+                    country=company.get('country', ''),
+                    entity_type=company.get('entity_type', '')
+                )
                 if web_data:
                     website_data = web_data if website_data is None else {**website_data, **web_data}
             
@@ -934,18 +944,44 @@ def enrich_company(company_id):
             if website_data and website_data.get('error'):
                 return jsonify({'error': f'Website extraction failed: {website_data["error"]}'}), 400
             
-            # Extract address
+            # Extract address - use multi-page crawling for better results
             if data_type in ['address', 'all']:
-                if website_data and website_data.get('address'):
+                address_data = None
+                
+                # Try dedicated multi-page address extraction first (crawls About Us, Contact pages)
+                if company['website_url']:
+                    from company_auto_extractor import extract_address_from_website
+                    address_data = extract_address_from_website(company['website_url'])
+                
+                # Fallback to basic website extraction if multi-page failed
+                if not address_data and website_data and website_data.get('address'):
+                    address_data = {
+                        'address': website_data['address'],
+                        'city': website_data.get('city'),
+                        'country': website_data.get('country')
+                    }
+                
+                if address_data and address_data.get('address'):
                     old_values['address'] = company.get('address')
-                    new_values['address'] = website_data['address']
+                    new_values['address'] = address_data['address']
                     
                     # Save address with source citation
-                    address_source = website_data.get('address_source', 'Company Website')
+                    address_source = 'Company Website (Multi-page Crawl)'
                     cur.execute("UPDATE companies SET address = %s, address_source = %s WHERE id = %s", 
-                               (website_data['address'], address_source, company_id))
-                    results['address'] = website_data['address']
+                               (address_data['address'], address_source, company_id))
+                    results['address'] = address_data['address']
                     results['address_source'] = address_source
+                    
+                    # Also save city and country if extracted
+                    if address_data.get('city') and not company.get('city'):
+                        cur.execute("UPDATE companies SET city = %s WHERE id = %s", 
+                                   (address_data['city'], company_id))
+                        results['city'] = address_data['city']
+                    
+                    if address_data.get('country') and not company.get('country'):
+                        cur.execute("UPDATE companies SET country = %s WHERE id = %s", 
+                                   (address_data['country'], company_id))
+                        results['country'] = address_data['country']
                 
                 # If no full address but we can infer country from context, save that
                 if not results.get('address'):
