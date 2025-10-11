@@ -4,7 +4,17 @@
 A web application that aggregates startup data from legal sources, focusing on Philippine startups and their investors. The system tracks companies, VCs, Angels, co-founders, funding history, and provides a searchable interface with entity type classification.
 
 ## Recent Changes (October 11, 2025)
-### Investor Extraction & Co-founder Editing (Latest)
+### Wikipedia & Web Search Enhancement (Latest)
+- **Wikipedia Prioritization**: Web search now prioritizes Wikipedia results for structured company information
+- **Partial Location Data**: System now saves partial location data (country, state, or city) even without full address
+- **Partial Contact Info**: Contact fields (email, Facebook, LinkedIn) saved individually when available
+- **Co-founders from Wikipedia**: AI extracts founder names from Wikipedia infoboxes and company profiles
+- **Enhanced AI Prompts**: Better instructions for parsing Wikipedia content and structured data
+- **Comprehensive Web Search**: Searches up to 8 results, prioritizing Wikipedia sources with proper citations
+- **Edit Modal Web Search**: Added Search Web button to Edit page for enriching newly created companies
+- **Multi-investor Fix**: Fixed Kickstart Ventures portfolio to include all companies (Edamama, Pickup Coffee)
+
+### Investor Extraction & Co-founder Editing
 - **Investor Extraction from News**: AI automatically identifies VC and Angel investors mentioned in news articles
 - **Auto-create Investor Entities**: Creates new VC/Angel company records when investors are mentioned in news
 - **Automatic Relationship Linking**: Links extracted investors to startups via vc_portfolio junction table

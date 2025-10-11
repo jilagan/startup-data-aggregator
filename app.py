@@ -165,8 +165,9 @@ def add_company():
         
         cur.execute("""
             INSERT INTO companies (name, description, year_founded, sector, funding_stage, 
-                                   projected_valuation, website_url, source, country, city, region, entity_type)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                   projected_valuation, website_url, source, country, city, region, entity_type,
+                                   address, email, facebook_url, linkedin_url)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
         """, (
             data.get('name'),
@@ -180,7 +181,11 @@ def add_company():
             data.get('country'),
             data.get('city'),
             data.get('region'),
-            data.get('entity_type', 'Startup')
+            data.get('entity_type', 'Startup'),
+            data.get('address'),
+            data.get('email'),
+            data.get('facebook_url'),
+            data.get('linkedin_url')
         ))
         
         company_id = cur.fetchone()['id']
@@ -254,7 +259,8 @@ def update_company(company_id):
             return jsonify({'error': 'Company not found'}), 404
         
         updatable_fields = ['name', 'description', 'year_founded', 'sector', 'funding_stage', 
-                            'projected_valuation', 'website_url', 'country', 'city', 'region', 'entity_type']
+                            'projected_valuation', 'website_url', 'country', 'city', 'region', 'entity_type',
+                            'address', 'email', 'facebook_url', 'linkedin_url']
         
         old_values = {}
         new_values = {}
