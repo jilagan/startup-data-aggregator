@@ -62,8 +62,8 @@ def get_companies():
         params = []
         
         if sector:
-            query += " AND c.sector ILIKE %s"
-            params.append(f'%{sector}%')
+            query += " AND %s = ANY(c.sector)"
+            params.append(sector)
         
         if funding_stage:
             query += " AND c.funding_stage ILIKE %s"
@@ -163,6 +163,11 @@ def add_company():
         conn = get_db_connection()
         cur = conn.cursor(cursor_factory=RealDictCursor)
         
+        # Handle sector as array
+        sector_data = data.get('sector')
+        if sector_data and not isinstance(sector_data, list):
+            sector_data = [sector_data] if sector_data else None
+        
         cur.execute("""
             INSERT INTO companies (name, description, year_founded, sector, funding_stage, 
                                    projected_valuation, website_url, source, country, city, region, entity_type,
@@ -173,7 +178,7 @@ def add_company():
             data.get('name'),
             data.get('description'),
             data.get('year_founded'),
-            data.get('sector'),
+            sector_data,
             data.get('funding_stage'),
             data.get('projected_valuation'),
             data.get('website_url'),
@@ -272,15 +277,24 @@ def update_company(company_id):
         for field in updatable_fields:
             if field in data and data[field] != old_company.get(field):
                 old_values[field] = old_company.get(field)
-                new_values[field] = data[field]
+                new_value = data[field]
+                
+                # Handle sector as array
+                if field == 'sector' and new_value and not isinstance(new_value, list):
+                    new_value = [new_value] if new_value else None
+                
+                new_values[field] = new_value
                 update_parts.append(f"{field} = %s")
-                params.append(data[field])
+                params.append(new_value)
                 
                 field_display = field.replace('_', ' ').title()
                 if old_company.get(field):
-                    changes.append(f"{field_display}: '{old_company.get(field)}' → '{data[field]}'")
+                    old_val_str = ', '.join(old_company.get(field)) if isinstance(old_company.get(field), list) else str(old_company.get(field))
+                    new_val_str = ', '.join(new_value) if isinstance(new_value, list) else str(new_value)
+                    changes.append(f"{field_display}: '{old_val_str}' → '{new_val_str}'")
                 else:
-                    changes.append(f"{field_display}: Added '{data[field]}'")
+                    new_val_str = ', '.join(new_value) if isinstance(new_value, list) else str(new_value)
+                    changes.append(f"{field_display}: Added '{new_val_str}'")
         
         if update_parts:
             update_query = f"UPDATE companies SET {', '.join(update_parts)} WHERE id = %s"
