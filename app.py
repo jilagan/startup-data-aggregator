@@ -27,6 +27,27 @@ def safe_xml_escape(value):
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Source priority hierarchy (higher = more reliable)
+SOURCE_PRIORITY = {
+    'News': 1,
+    'Web Search': 2,
+    'Wikipedia': 3,
+    'Company Website': 4,
+    'Schema.org': 4,
+    'Manual': 5  # User-entered data has highest priority
+}
+
+def should_update_field(current_source, new_source):
+    """Check if field should be updated based on source priority"""
+    if not current_source:
+        return True  # Always update if no current source
+    
+    current_priority = SOURCE_PRIORITY.get(current_source, 0)
+    new_priority = SOURCE_PRIORITY.get(new_source, 0)
+    
+    # Only update if new source has equal or higher priority
+    return new_priority >= current_priority
+
 def get_db_connection():
     try:
         conn = psycopg2.connect(os.environ['DATABASE_URL'])
