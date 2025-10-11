@@ -884,15 +884,17 @@ def web_search_enrich(company_id):
                        (web_data['description'], company_id))
             results['description'] = web_data['description']
         
-        # Update address if found
-        if web_data.get('address') and not company.get('address'):
-            old_values['address'] = company.get('address')
-            new_values['address'] = web_data['address']
-            cur.execute("UPDATE companies SET address = %s WHERE id = %s", 
-                       (web_data['address'], company_id))
-            results['address'] = web_data['address']
+        # Update location fields (country, city) if found - accept partial data
+        location_fields = ['country', 'city', 'address']
+        for field in location_fields:
+            if web_data.get(field) and not company.get(field):
+                old_values[field] = company.get(field)
+                new_values[field] = web_data[field]
+                cur.execute(f"UPDATE companies SET {field} = %s WHERE id = %s", 
+                           (web_data[field], company_id))
+                results[field] = web_data[field]
         
-        # Update contact info if found
+        # Update contact info if found - accept partial data
         contact_fields = ['email', 'facebook_url', 'linkedin_url']
         for field in contact_fields:
             if web_data.get(field) and not company.get(field):
@@ -902,6 +904,40 @@ def web_search_enrich(company_id):
                            (web_data[field], company_id))
                 results[field] = web_data[field]
         
+        # Extract co-founders from web search results (Wikipedia, etc.)
+        if web_data.get('co_founders') and len(web_data['co_founders']) > 0:
+            founders_added = []
+            for founder_name in web_data['co_founders']:
+                if founder_name:
+                    # Check if co-founder already exists
+                    cur.execute("SELECT id FROM co_founders WHERE LOWER(name) = LOWER(%s)", (founder_name,))
+                    existing_founder = cur.fetchone()
+                    
+                    if existing_founder:
+                        founder_id = existing_founder['id']
+                    else:
+                        # Create new co-founder
+                        cur.execute("""
+                            INSERT INTO co_founders (name, source)
+                            VALUES (%s, %s)
+                            RETURNING id
+                        """, (founder_name, 'Web Search'))
+                        founder_id = cur.fetchone()['id']
+                    
+                    # Link co-founder to company (if not already linked)
+                    cur.execute("""
+                        INSERT INTO company_founders (company_id, founder_id)
+                        VALUES (%s, %s)
+                        ON CONFLICT DO NOTHING
+                    """, (company_id, founder_id))
+                    
+                    if cur.rowcount > 0:
+                        founders_added.append(founder_name)
+            
+            if founders_added:
+                results['co_founders'] = founders_added
+                new_values['co_founders'] = founders_added
+        
         # Log changes
         if new_values:
             change_descriptions = []
@@ -909,6 +945,10 @@ def web_search_enrich(company_id):
                 change_descriptions.append(f"Website: Found via web search")
             if 'description' in new_values:
                 change_descriptions.append(f"Description: Extracted from web")
+            if 'country' in new_values:
+                change_descriptions.append(f"Country: {new_values['country']}")
+            if 'city' in new_values:
+                change_descriptions.append(f"City: {new_values['city']}")
             if 'address' in new_values:
                 change_descriptions.append(f"Address: Found via web search")
             if 'email' in new_values:
@@ -917,6 +957,8 @@ def web_search_enrich(company_id):
                 change_descriptions.append(f"Facebook: Found via web search")
             if 'linkedin_url' in new_values:
                 change_descriptions.append(f"LinkedIn: Found via web search")
+            if 'co_founders' in new_values:
+                change_descriptions.append(f"Co-founders: Added {', '.join(new_values['co_founders'])} from web search")
             
             cur.execute("""
                 INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)

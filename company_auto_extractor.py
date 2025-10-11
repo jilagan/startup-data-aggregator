@@ -30,7 +30,7 @@ def search_company(partial_name, context="Philippine startup"):
             },
             params={
                 "q": search_query,
-                "count": 5
+                "count": 8
             },
             timeout=10
         )
@@ -38,15 +38,22 @@ def search_company(partial_name, context="Philippine startup"):
         if response.status_code == 200:
             results = response.json()
             search_results = []
+            wikipedia_results = []
             
-            for result in results.get("web", {}).get("results", [])[:3]:
-                search_results.append({
+            for result in results.get("web", {}).get("results", []):
+                result_data = {
                     "title": result.get("title"),
                     "url": result.get("url"),
                     "description": result.get("description")
-                })
+                }
+                
+                if 'wikipedia.org' in result.get("url", "").lower():
+                    wikipedia_results.append(result_data)
+                else:
+                    search_results.append(result_data)
             
-            return search_results
+            combined_results = wikipedia_results[:2] + search_results[:3]
+            return combined_results[:5]
     except Exception as e:
         print(f"Search failed: {e}")
     
@@ -60,7 +67,7 @@ def extract_company_profile(company_name, search_results):
         for r in search_results
     ])
     
-    prompt = f"""Extract company information for "{company_name}" from these search results:
+    prompt = f"""Extract company information for "{company_name}" from these search results (prioritize Wikipedia if available):
 
 {context}
 
@@ -70,15 +77,23 @@ Return a JSON object with:
     "description": "Brief 1-2 sentence description (<200 chars)",
     "website_url": "Official website URL",
     "sector": "Primary business sector (e.g., Fintech, E-commerce, HR Tech, etc.)",
-    "country": "Country",
-    "city": "City",
+    "country": "Country (extract even if only partial location info)",
+    "city": "City (extract even if state/province also available)",
     "address": "Full street address if available",
-    "co_founders": ["Founder 1 name", "Founder 2 name"],
+    "co_founders": ["Founder 1 full name", "Founder 2 full name"],
     "year_founded": 2020,
-    "entity_type": "Startup/VC/Angel"
+    "entity_type": "Startup/VC/Angel",
+    "email": "Contact email if found",
+    "facebook_url": "Facebook page URL if found",
+    "linkedin_url": "LinkedIn company page URL if found"
 }}
 
-Only include fields with confident information. Use null for unknown fields."""
+IMPORTANT:
+- For Wikipedia results: Look for infobox data, "Founded by" sections, and company details
+- Extract location data even if partial (country, state, or city alone is valuable)
+- Include co-founders/founders mentioned in any format
+- Only include fields with confident information. Use null for unknown fields.
+- Return ONLY the JSON object, no additional text."""
 
     try:
         client = get_client()
