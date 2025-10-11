@@ -773,42 +773,75 @@ def extract_description(company_id):
         if not company:
             return jsonify({'error': 'Company not found'}), 404
         
-        if not company['website_url']:
-            return jsonify({'error': 'No website URL available'}), 400
-        
         # Get mode from request (replace or append)
         mode = request.json.get('mode', 'replace') if request.json else 'replace'
         changed_by = request.json.get('changed_by', 'AI Auto-Extract') if request.json else 'AI Auto-Extract'
-        new_source = 'Company Website'  # This endpoint extracts from company website
         
-        # Check source priority - only update if new source has higher/equal priority
-        current_source = company.get('description_source')
-        if not should_update_field(current_source, new_source):
-            return jsonify({
-                'message': f'Skipped: Current description from "{current_source}" has higher priority than "{new_source}"',
-                'description': company.get('description')
-            }), 200
+        # Try multiple sources for description
+        extracted_description = None
+        new_source = None
         
-        # Extract description from website
-        extracted_description = get_description_from_url(
-            company['website_url'], 
-            company['name'], 
-            company['entity_type']
-        )
+        # 1. Try website first (if available)
+        if company['website_url']:
+            extracted_description = get_description_from_url(
+                company['website_url'], 
+                company['name'], 
+                company['entity_type']
+            )
+            if extracted_description:
+                new_source = 'Company Website'
+        
+        # 2. Fallback to web search if website failed
+        if not extracted_description:
+            from company_auto_extractor import search_web_for_company
+            web_data = search_web_for_company(
+                company['name'],
+                sector=company.get('sector', ''),
+                country=company.get('country', ''),
+                entity_type=company.get('entity_type', '')
+            )
+            if web_data and web_data.get('description'):
+                extracted_description = web_data['description']
+                new_source = web_data.get('description_source', 'Web Search')
+        
+        # 3. Fallback to news articles if still no description
+        if not extracted_description:
+            from company_auto_extractor import extract_company_news
+            news_data = extract_company_news(
+                company['name'],
+                country=company.get('country', ''),
+                entity_type=company.get('entity_type', '')
+            )
+            if news_data and news_data.get('description'):
+                extracted_description = news_data['description']
+                new_source = 'News'
         
         if not extracted_description:
-            return jsonify({'error': 'Failed to extract description from website'}), 500
+            return jsonify({'error': 'Failed to extract description from website, web search, or news'}), 500
+        
+        # Check source priority - only update if new source has higher/equal priority
+        # BUT: always allow update if description is empty, regardless of source priority
+        current_source = company.get('description_source')
+        current_description = company.get('description')
+        
+        if current_description and not should_update_field(current_source, new_source):
+            return jsonify({
+                'message': f'Skipped: Current description from "{current_source}" has higher priority than "{new_source}"',
+                'description': current_description
+            }), 200
         
         # Prepare final description based on mode
         old_description = company.get('description') or ''
+        source_label = new_source.lower() if new_source else 'unknown source'
+        
         if mode == 'append' and old_description:
             # Append with attribution
-            final_description = f"{old_description} | From website: {extracted_description}"
-            change_description = f"Description: Appended from website - '{extracted_description}'"
+            final_description = f"{old_description} | From {source_label}: {extracted_description}"
+            change_description = f"Description: Appended from {source_label} - '{extracted_description}'"
         else:
             # Replace (default behavior)
             final_description = extracted_description
-            change_description = f"Description: AI-extracted from website - '{extracted_description}'"
+            change_description = f"Description: AI-extracted from {source_label} - '{extracted_description}'"
         
         # Update company with final description and source
         cur.execute("""
