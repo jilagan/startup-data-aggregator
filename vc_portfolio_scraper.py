@@ -40,7 +40,7 @@ class VCPortfolioScraper:
                     {'name': 'Pickup Coffee', 'url': 'https://pickupcoffee.com', 'sector': 'F&B Tech'},
                     {'name': 'Prosperna', 'url': 'https://prosperna.com', 'sector': 'E-commerce'},
                     {'name': 'Colourette Cosmetics', 'url': 'https://colourette.ph', 'sector': 'E-commerce'},
-                    {'name': 'Toki', 'url': 'https://toki.ph', 'sector': 'Fintech'},
+                    {'name': 'Toki', 'url': 'https://toki.ph', 'sector': 'E-commerce'},
                 ]
             },
             'Kickstart Ventures': {
