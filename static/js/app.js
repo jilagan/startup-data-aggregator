@@ -194,6 +194,7 @@ async function showCompanyDetails(companyId) {
                 <h4>
                     📍 Address & Location
                     <button onclick="enrichCompany(${company.id}, 'address')" class="btn btn-enrich">🤖 Extract</button>
+                    <button onclick="showEditAddressModal(${company.id})" class="btn btn-edit" style="margin-left: 5px;">✏️ Edit</button>
                 </h4>
                 <p>${locationDisplay}</p>
                 ${company.address_source ? `<small style="color: #7f8c8d;">📍 Source: ${company.address_source}</small>` : ''}
@@ -206,6 +207,7 @@ async function showCompanyDetails(companyId) {
                 <h4>
                     📞 Contact Information
                     <button onclick="enrichCompany(${company.id}, 'contact')" class="btn btn-enrich">🤖 Extract</button>
+                    <button onclick="showEditContactModal(${company.id})" class="btn btn-edit" style="margin-left: 5px;">✏️ Edit</button>
                 </h4>
                 <p>
                     ${company.email ? `<strong>Email:</strong> <a href="mailto:${company.email}">${company.email}</a>${company.email_source ? ` <small style="color: #7f8c8d;">(${company.email_source})</small>` : ''}<br>` : ''}
@@ -1262,6 +1264,153 @@ document.querySelectorAll('.close-merge').forEach(btn => {
 
 document.getElementById('cancel-merge').addEventListener('click', () => {
     document.getElementById('merge-modal').style.display = 'none';
+});
+
+// Edit Address Functions
+async function showEditAddressModal(companyId) {
+    try {
+        const response = await fetch(`/api/companies/${companyId}`);
+        const company = await response.json();
+        
+        if (!response.ok) {
+            alert(`Error: ${company.error || 'Failed to load company'}`);
+            return;
+        }
+        
+        document.getElementById('address-company-id').value = company.id;
+        document.getElementById('edit-address').value = company.address || '';
+        document.getElementById('edit-city').value = company.city || '';
+        document.getElementById('edit-country').value = company.country || '';
+        
+        document.getElementById('edit-address-modal').style.display = 'block';
+    } catch (error) {
+        console.error('Error loading company:', error);
+        alert('Failed to load company information');
+    }
+}
+
+document.getElementById('edit-address-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const companyId = document.getElementById('address-company-id').value;
+    const data = {
+        address: document.getElementById('edit-address').value || null,
+        city: document.getElementById('edit-city').value || null,
+        country: document.getElementById('edit-country').value || null,
+        changed_by: 'User'
+    };
+    
+    try {
+        const response = await fetch(`/api/companies/${companyId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            alert('Address updated successfully');
+            document.getElementById('edit-address-modal').style.display = 'none';
+            showCompanyDetails(parseInt(companyId));
+            loadCompanies();
+        } else {
+            alert(`Error: ${result.error || 'Failed to update address'}`);
+        }
+    } catch (error) {
+        console.error('Error updating address:', error);
+        alert('Failed to update address');
+    }
+});
+
+// Close edit address modal
+document.querySelectorAll('.close-address').forEach(btn => {
+    btn.onclick = () => {
+        document.getElementById('edit-address-modal').style.display = 'none';
+    };
+});
+
+// Edit Contact Functions
+async function showEditContactModal(companyId) {
+    try {
+        const response = await fetch(`/api/companies/${companyId}`);
+        const company = await response.json();
+        
+        if (!response.ok) {
+            alert(`Error: ${company.error || 'Failed to load company'}`);
+            return;
+        }
+        
+        document.getElementById('contact-company-id').value = company.id;
+        document.getElementById('edit-email').value = company.email || '';
+        document.getElementById('edit-phone').value = company.phone || '';
+        document.getElementById('edit-facebook').value = company.facebook_url || '';
+        document.getElementById('edit-linkedin').value = company.linkedin_url || '';
+        
+        document.getElementById('edit-contact-modal').style.display = 'block';
+    } catch (error) {
+        console.error('Error loading company:', error);
+        alert('Failed to load company information');
+    }
+}
+
+document.getElementById('edit-contact-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const companyId = document.getElementById('contact-company-id').value;
+    const data = {
+        email: document.getElementById('edit-email').value || null,
+        phone: document.getElementById('edit-phone').value || null,
+        facebook_url: document.getElementById('edit-facebook').value || null,
+        linkedin_url: document.getElementById('edit-linkedin').value || null,
+        changed_by: 'User'
+    };
+    
+    try {
+        const response = await fetch(`/api/companies/${companyId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            alert('Contact information updated successfully');
+            document.getElementById('edit-contact-modal').style.display = 'none';
+            showCompanyDetails(parseInt(companyId));
+            loadCompanies();
+        } else {
+            alert(`Error: ${result.error || 'Failed to update contact information'}`);
+        }
+    } catch (error) {
+        console.error('Error updating contact:', error);
+        alert('Failed to update contact information');
+    }
+});
+
+// Close edit contact modal
+document.querySelectorAll('.close-contact').forEach(btn => {
+    btn.onclick = () => {
+        document.getElementById('edit-contact-modal').style.display = 'none';
+    };
+});
+
+// Close on outside click for all modals
+window.addEventListener('click', (e) => {
+    if (e.target.id === 'edit-founder-modal') {
+        e.target.style.display = 'none';
+    }
+    if (e.target.id === 'edit-address-modal') {
+        e.target.style.display = 'none';
+    }
+    if (e.target.id === 'edit-contact-modal') {
+        e.target.style.display = 'none';
+    }
 });
 
 loadStats();

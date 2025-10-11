@@ -4,7 +4,14 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, and Angel investors, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification. The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### Entity-Type Aware Labels: Partners vs Co-Founders (Latest)
+### Manual Edit Buttons for Address and Contact Info (Latest)
+- **New Edit Buttons**: Added "✏️ Edit" buttons to Address & Location and Contact Information sections
+- **Edit Modals**: Created user-friendly modal forms for editing address (street, city, country) and contact info (email, phone, Facebook, LinkedIn)
+- **Direct Updates**: Users can now manually edit location and contact details without re-extraction
+- **Change Tracking**: All manual edits are logged in change_logs with "User" attribution
+- **User Impact**: Quick manual corrections without waiting for AI extraction
+
+### Entity-Type Aware Labels: Partners vs Co-Founders
 - **Context-Aware UI**: Display "Partners" for VCs/Angels and "Co-Founders" for Startups
 - **Dynamic Titles**: Section headers and buttons automatically adjust based on entity type
 - **Edit Modal Update**: Edit founder modal title changes to "Edit Partner" for VCs/Angels
