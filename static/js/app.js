@@ -130,10 +130,17 @@ async function showCompanyDetails(companyId) {
             `;
         }
         
-        if (company.portfolio_companies && company.portfolio_companies.length > 0 && company.portfolio_companies[0].id) {
+        if (company.entity_type === 'VC' || company.entity_type === 'Angel') {
             detailsHTML += `
-                <div class="detail-section">
-                    <h4>Portfolio Companies</h4>
+                <div class="enrich-section">
+                    <h4>
+                        💼 Portfolio Companies
+                        ${company.website_url ? `<button onclick="refreshPortfolio(${company.id})" class="btn btn-enrich">🔄 Refresh</button>` : ''}
+                    </h4>
+            `;
+            
+            if (company.portfolio_companies && company.portfolio_companies.length > 0 && company.portfolio_companies[0].id) {
+                detailsHTML += `
                     <ul class="vc-list">
                         ${company.portfolio_companies.map(pc => `
                             <li>
@@ -144,8 +151,12 @@ async function showCompanyDetails(companyId) {
                             </li>
                         `).join('')}
                     </ul>
-                </div>
-            `;
+                `;
+            } else {
+                detailsHTML += '<p>No portfolio companies listed</p>';
+            }
+            
+            detailsHTML += '<small>Extracts portfolio from VC website and news articles using AI</small></div>';
         }
         
         // Funding Rounds Section
@@ -876,6 +887,45 @@ async function enrichCompany(companyId, dataType) {
         }
     } catch (error) {
         console.error('Error enriching company:', error);
+        alert('Network error: Unable to connect to server');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+    }
+}
+
+async function refreshPortfolio(companyId) {
+    const btn = event.target;
+    btn.disabled = true;
+    const originalText = btn.textContent;
+    btn.textContent = '⏳ Extracting...';
+    
+    try {
+        const response = await fetch(`/api/companies/${companyId}/extract_portfolio`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                changed_by: 'AI Portfolio Extraction'
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            const count = result.portfolio_companies_added || 0;
+            if (count > 0) {
+                alert(`✅ Successfully extracted ${count} portfolio ${count === 1 ? 'company' : 'companies'} from website and news!`);
+                showCompanyDetails(companyId);
+            } else {
+                alert('Portfolio extraction complete, but no new companies were found.');
+            }
+        } else {
+            alert(`Portfolio extraction failed: ${result.error || 'Unknown error'}`);
+        }
+    } catch (error) {
+        console.error('Error extracting portfolio:', error);
         alert('Network error: Unable to connect to server');
     } finally {
         btn.disabled = false;

@@ -413,6 +413,72 @@ Rules:
         print(f"Failed to extract investors from news: {e}")
         return []
 
+def extract_portfolio_companies_from_website(url, vc_name):
+    """Extract portfolio companies from VC website using AI"""
+    
+    is_valid, error_msg = validate_url_safe(url)
+    if not is_valid:
+        print(f"URL validation failed: {error_msg}")
+        return []
+    
+    try:
+        # Get website text, prioritizing portfolio/companies sections
+        website_text = extract_text_from_website(url, prioritize_section='portfolio')
+        
+        if not website_text:
+            return []
+        
+        # Limit text to avoid token limits
+        website_text = website_text[:8000]
+        
+        prompt = f"""Analyze this VC/investor website content for {vc_name} and extract portfolio companies.
+
+Website Content:
+{website_text}
+
+Return a JSON array of portfolio companies/startups. Only include companies explicitly listed as portfolio, investees, or companies funded by {vc_name}:
+[
+    {{
+        "name": "Sprout Solutions",
+        "description": "Brief description if available"
+    }}
+]
+
+Rules:
+- Only include actual portfolio companies/investees listed on the website
+- These should be companies that {vc_name} has invested in or funded
+- Look for portfolio sections, "our companies", "investments", etc.
+- Return empty array [] if no portfolio companies are found
+- Only include companies invested in by {vc_name}, not other VCs' portfolios"""
+
+        client = get_client()
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "You are a portfolio company identification expert. Extract portfolio company information from VC websites and return valid JSON only."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.3
+        )
+        
+        content = response.choices[0].message.content
+        if content:
+            content = content.strip()
+        else:
+            return []
+        
+        # Clean up JSON formatting
+        if content.startswith("```"):
+            content = re.sub(r'^```json?\s*', '', content)
+            content = re.sub(r'\s*```$', '', content)
+        
+        portfolio_companies = json.loads(content)
+        return portfolio_companies if isinstance(portfolio_companies, list) else []
+        
+    except Exception as e:
+        print(f"Failed to extract portfolio companies from website: {e}")
+        return []
+
 def extract_company_news(company_name, limit=5):
     """Extract recent news articles about a company"""
     

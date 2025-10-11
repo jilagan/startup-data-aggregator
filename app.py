@@ -6,7 +6,7 @@ from psycopg2.extras import RealDictCursor
 from datetime import datetime
 import logging
 from description_extractor import get_description_from_url
-from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info, extract_founders_from_news, extract_funding_from_news, extract_investors_from_news, extract_portfolio_companies_from_news
+from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info, extract_founders_from_news, extract_funding_from_news, extract_investors_from_news, extract_portfolio_companies_from_news, extract_portfolio_companies_from_website
 
 app = Flask(__name__)
 CORS(app)
@@ -901,13 +901,24 @@ def enrich_company(company_id):
                     logger.error(f"Error extracting investors from news: {e}")
                     # Don't fail the entire request if this fails
                 
-                # If this is a VC/Angel, extract portfolio companies from news articles
+                # If this is a VC/Angel, extract portfolio companies from news articles AND website
                 try:
                     if company.get('entity_type') in ('VC', 'Angel'):
-                        portfolio_data = extract_portfolio_companies_from_news(news_articles, company['name'])
-                        if portfolio_data and len(portfolio_data) > 0:
-                            portfolio_added = []
-                            for portfolio_info in portfolio_data:
+                        portfolio_added = []
+                        
+                        # Extract from news articles
+                        portfolio_data_news = extract_portfolio_companies_from_news(news_articles, company['name'])
+                        
+                        # Extract from website if available
+                        portfolio_data_website = []
+                        if company.get('website_url'):
+                            portfolio_data_website = extract_portfolio_companies_from_website(company['website_url'], company['name'])
+                        
+                        # Combine both sources
+                        all_portfolio_data = portfolio_data_news + portfolio_data_website
+                        
+                        if all_portfolio_data and len(all_portfolio_data) > 0:
+                            for portfolio_info in all_portfolio_data:
                                 # Check if portfolio company already exists
                                 cur.execute("SELECT id FROM companies WHERE name = %s", 
                                            (portfolio_info.get('name'),))
@@ -924,7 +935,7 @@ def enrich_company(company_id):
                                         portfolio_info.get('name'),
                                         'Startup',
                                         portfolio_info.get('description'),
-                                        f"Extracted from {company['name']} news"
+                                        f"Extracted from {company['name']} portfolio"
                                     ))
                                     portfolio_company_id = cur.fetchone()['id']
                                 
@@ -938,10 +949,11 @@ def enrich_company(company_id):
                                     portfolio_added.append(portfolio_info.get('name'))
                             
                             if portfolio_added:
-                                results['portfolio_companies_from_news'] = portfolio_added
-                                new_values['portfolio_companies_from_news'] = portfolio_added
+                                results['portfolio_companies'] = portfolio_added
+                                new_values['portfolio_companies'] = portfolio_added
+                                results['portfolio_source'] = f"News: {len(portfolio_data_news)}, Website: {len(portfolio_data_website)}"
                 except Exception as e:
-                    logger.error(f"Error extracting portfolio companies from news: {e}")
+                    logger.error(f"Error extracting portfolio companies: {e}")
                     # Don't fail the entire request if this fails
                 
             elif data_type == 'news':
@@ -992,6 +1004,111 @@ def enrich_company(company_id):
         
     except Exception as e:
         logger.error(f"Error enriching company: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+@app.route('/api/companies/<int:company_id>/extract_portfolio', methods=['POST'])
+def extract_portfolio(company_id):
+    """Extract portfolio companies from VC/Angel website and news"""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get company details
+        cur.execute("SELECT id, name, website_url, entity_type FROM companies WHERE id = %s", (company_id,))
+        company = cur.fetchone()
+        
+        if not company:
+            return jsonify({'error': 'Company not found'}), 404
+        
+        if company['entity_type'] not in ('VC', 'Angel'):
+            return jsonify({'error': 'Portfolio extraction is only available for VCs and Angels'}), 400
+        
+        if not company['website_url']:
+            return jsonify({'error': 'Website URL is required for portfolio extraction'}), 400
+        
+        changed_by = request.json.get('changed_by', 'AI Portfolio Extraction')
+        portfolio_added = []
+        
+        # Extract from website
+        portfolio_data_website = extract_portfolio_companies_from_website(company['website_url'], company['name'])
+        
+        # Get news articles for additional extraction
+        cur.execute("SELECT title, url, summary, source FROM news_articles WHERE company_id = %s", (company_id,))
+        news_articles = cur.fetchall()
+        
+        portfolio_data_news = []
+        if news_articles and len(news_articles) > 0:
+            portfolio_data_news = extract_portfolio_companies_from_news(news_articles, company['name'])
+        
+        # Combine both sources
+        all_portfolio_data = portfolio_data_website + portfolio_data_news
+        
+        if all_portfolio_data and len(all_portfolio_data) > 0:
+            for portfolio_info in all_portfolio_data:
+                # Check if portfolio company already exists
+                cur.execute("SELECT id FROM companies WHERE name = %s", 
+                           (portfolio_info.get('name'),))
+                existing = cur.fetchone()
+                
+                if existing:
+                    portfolio_company_id = existing['id']
+                else:
+                    # Create new startup entity
+                    cur.execute("""
+                        INSERT INTO companies (name, entity_type, description, source)
+                        VALUES (%s, %s, %s, %s) RETURNING id
+                    """, (
+                        portfolio_info.get('name'),
+                        'Startup',
+                        portfolio_info.get('description'),
+                        f"Extracted from {company['name']} portfolio"
+                    ))
+                    portfolio_company_id = cur.fetchone()['id']
+                
+                # Link portfolio company to VC/Angel
+                cur.execute("""
+                    INSERT INTO vc_portfolio (vc_id, startup_id)
+                    VALUES (%s, %s) ON CONFLICT DO NOTHING
+                """, (company_id, portfolio_company_id))
+                
+                if cur.rowcount > 0:
+                    portfolio_added.append(portfolio_info.get('name'))
+        
+        # Log the changes
+        if portfolio_added:
+            cur.execute("""
+                INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (
+                company_id,
+                changed_by,
+                f"Portfolio companies extracted: {', '.join(portfolio_added)} (Website: {len(portfolio_data_website)}, News: {len(portfolio_data_news)})",
+                psycopg2.extras.Json({}),
+                psycopg2.extras.Json({'portfolio_companies': portfolio_added})
+            ))
+        
+        conn.commit()
+        
+        return jsonify({
+            'message': 'Portfolio extraction complete',
+            'portfolio_companies_added': len(portfolio_added),
+            'source_breakdown': {
+                'website': len(portfolio_data_website),
+                'news': len(portfolio_data_news)
+            }
+        }), 200
+        
+    except Exception as e:
+        logger.error(f"Error extracting portfolio: {e}")
         if conn:
             conn.rollback()
         return jsonify({'error': str(e)}), 500

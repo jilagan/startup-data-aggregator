@@ -4,7 +4,13 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, and Angel investors, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification. The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### Merge Duplicate Relationships Fix (Latest)
+### Portfolio Refresh Button (Latest)
+- **New Feature**: Added "🔄 Refresh Portfolio" button for VCs/Angels
+- **UI Enhancement**: Portfolio section now always visible for VCs/Angels (even when empty)
+- **Backend Endpoint**: `/api/companies/<id>/extract_portfolio` extracts from BOTH website AND news
+- **User Impact**: VCs can now manually refresh their portfolio companies without extracting news
+
+### Merge Duplicate Relationships Fix
 - **Bug Fixed**: Merge failing with "duplicate key value violates unique constraint" error when merging companies
 - **Root Cause**: When merging duplicates that share same investors/founders/portfolio companies, the system tried to create duplicate relationships
 - **Solution**: Before transferring relationships, delete any from source that would duplicate target's existing relationships
