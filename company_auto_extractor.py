@@ -108,6 +108,57 @@ Only include fields with confident information. Use null for unknown fields."""
         print(f"AI extraction failed: {e}")
         return None
 
+def extract_founders_from_news(news_articles, company_name):
+    """Extract co-founder names from news articles using AI"""
+    
+    if not news_articles or len(news_articles) == 0:
+        return []
+    
+    # Combine news article text
+    news_text = "\n\n".join([
+        f"Title: {article.get('title', '')}\nSummary: {article.get('summary', '')}"
+        for article in news_articles[:10]  # Limit to first 10 articles to avoid token limits
+    ])
+    
+    prompt = f"""Analyze these news articles about {company_name} and extract the names of co-founders or founders mentioned.
+
+News Articles:
+{news_text}
+
+Return a JSON array of founder names only. If no founders are mentioned, return an empty array.
+Example: ["John Doe", "Jane Smith"]
+
+Only include actual names of people who are explicitly mentioned as founders or co-founders."""
+
+    try:
+        client = get_client()
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "You are a data extraction expert. Extract founder names from news articles and return valid JSON only."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.3
+        )
+        
+        content = response.choices[0].message.content
+        if content:
+            content = content.strip()
+        else:
+            return []
+        
+        # Clean up JSON formatting
+        if content.startswith("```"):
+            content = re.sub(r'^```json?\s*', '', content)
+            content = re.sub(r'\s*```$', '', content)
+        
+        founders = json.loads(content)
+        return founders if isinstance(founders, list) else []
+        
+    except Exception as e:
+        print(f"Failed to extract founders from news: {e}")
+        return []
+
 def extract_company_news(company_name, limit=5):
     """Extract recent news articles about a company"""
     

@@ -6,7 +6,7 @@ from psycopg2.extras import RealDictCursor
 from datetime import datetime
 import logging
 from description_extractor import get_description_from_url
-from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info
+from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info, extract_founders_from_news
 
 app = Flask(__name__)
 CORS(app)
@@ -611,6 +611,40 @@ def enrich_company(company_id):
                 
                 results['news_articles'] = len(news_articles)
                 new_values['news_articles'] = f"{len(news_articles)} articles added"
+                
+                # Try to extract founders from news articles
+                try:
+                    founder_names = extract_founders_from_news(news_articles, company['name'])
+                    if founder_names and len(founder_names) > 0:
+                        founders_from_news = []
+                        for founder_name in founder_names:
+                            # Check if founder already exists
+                            cur.execute("SELECT id FROM co_founders WHERE name = %s", (founder_name,))
+                            existing = cur.fetchone()
+                            
+                            if existing:
+                                founder_id = existing['id']
+                            else:
+                                cur.execute("""
+                                    INSERT INTO co_founders (name) 
+                                    VALUES (%s) RETURNING id
+                                """, (founder_name,))
+                                founder_id = cur.fetchone()['id']
+                            
+                            # Link founder to company
+                            cur.execute("""
+                                INSERT INTO company_founders (company_id, founder_id)
+                                VALUES (%s, %s) ON CONFLICT DO NOTHING
+                            """, (company_id, founder_id))
+                            founders_from_news.append(founder_name)
+                        
+                        if founders_from_news:
+                            results['co_founders_from_news'] = founders_from_news
+                            new_values['co_founders_from_news'] = founders_from_news
+                except Exception as e:
+                    logger.error(f"Error extracting founders from news: {e}")
+                    # Don't fail the entire request if this fails
+                
             elif data_type == 'news':
                 return jsonify({'error': 'No news articles found'}), 404
         
@@ -627,6 +661,8 @@ def enrich_company(company_id):
                 change_descriptions.append(f"Address: AI-extracted")
             if 'co_founders' in new_values:
                 change_descriptions.append(f"Co-founders: Added {', '.join(new_values['co_founders'])}")
+            if 'co_founders_from_news' in new_values:
+                change_descriptions.append(f"Co-founders from news: Added {', '.join(new_values['co_founders_from_news'])}")
             if 'news_articles' in new_values:
                 change_descriptions.append(f"News: {new_values['news_articles']}")
             
