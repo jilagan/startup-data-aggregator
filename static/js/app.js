@@ -193,7 +193,7 @@ async function showCompanyDetails(companyId) {
             <div class="enrich-section">
                 <h4>
                     📍 Address & Location
-                    ${company.website_url ? `<button onclick="enrichCompany(${company.id}, 'address')" class="btn btn-enrich">🤖 Extract</button>` : ''}
+                    <button onclick="enrichCompany(${company.id}, 'address')" class="btn btn-enrich">🤖 Extract</button>
                 </h4>
                 <p>${locationDisplay}</p>
                 ${locationParts.length === 0 ? '<small>Extract location from company website or web search</small>' : ''}
@@ -204,7 +204,7 @@ async function showCompanyDetails(companyId) {
             <div class="enrich-section">
                 <h4>
                     📞 Contact Information
-                    ${company.website_url ? `<button onclick="enrichCompany(${company.id}, 'contact')" class="btn btn-enrich">🤖 Extract</button>` : ''}
+                    <button onclick="enrichCompany(${company.id}, 'contact')" class="btn btn-enrich">🤖 Extract</button>
                 </h4>
                 <p>
                     ${company.email ? `<strong>Email:</strong> <a href="mailto:${company.email}">${company.email}</a><br>` : ''}
@@ -212,7 +212,7 @@ async function showCompanyDetails(companyId) {
                     ${company.linkedin_url ? `<strong>LinkedIn:</strong> <a href="${company.linkedin_url}" target="_blank">${company.linkedin_url}</a><br>` : ''}
                     ${!company.email && !company.facebook_url && !company.linkedin_url ? 'No contact information available' : ''}
                 </p>
-                ${!company.email && !company.facebook_url && !company.linkedin_url ? '<small>Extract contact info from company website using AI</small>' : ''}
+                ${!company.email && !company.facebook_url && !company.linkedin_url ? '<small>Extract contact info from company website or web search</small>' : ''}
             </div>
         `;
         
@@ -220,7 +220,7 @@ async function showCompanyDetails(companyId) {
             <div class="enrich-section">
                 <h4>
                     👥 Co-Founders
-                    ${company.website_url ? `<button onclick="enrichCompany(${company.id}, 'co_founders')" class="btn btn-enrich">🤖 Extract</button>` : ''}
+                    <button onclick="enrichCompany(${company.id}, 'co_founders')" class="btn btn-enrich">🤖 Extract</button>
                 </h4>
         `;
         
@@ -240,7 +240,7 @@ async function showCompanyDetails(companyId) {
                 </ul>
             `;
         } else {
-            detailsHTML += '<p>No co-founders listed</p><small>Extract founder information from company website using AI</small>';
+            detailsHTML += '<p>No co-founders listed</p><small>Extract founder information from company website or web search</small>';
         }
         
         detailsHTML += '</div>';
