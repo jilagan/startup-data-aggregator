@@ -4,7 +4,14 @@
 A web application that aggregates startup data from legal sources, focusing on Philippine startups and their investors. The system tracks companies, VCs, Angels, co-founders, funding history, and provides a searchable interface with entity type classification.
 
 ## Recent Changes (October 11, 2025)
-### Entity Merge Tool & Terminology Consistency (Latest)
+### Context-Based Location Inference (Latest)
+- **Smart Country Detection**: System now infers country from funding rounds and investor data
+- **Philippine Government Signals**: Detects "Philippine government" in funding rounds → automatically sets country to Philippines
+- **Investor Location**: Uses investor country to infer startup location (e.g., IdeaSpace VC → Philippines)
+- **Partial Data Display**: Shows country/city even without full street address
+- **Example**: Packworks shows "Philippines, Manila" based on government funding context
+
+### Entity Merge Tool & Terminology Consistency
 - **Merge Duplicate Companies**: New merge tool allows combining duplicate entities through UI
 - **Safe Data Transfer**: Merges transfer all relationships (funding rounds, VC portfolio, news, co-founders, change logs)
 - **Merge Preview**: Side-by-side comparison before merging with user confirmation

@@ -563,7 +563,46 @@ def enrich_company(company_id):
                     cur.execute("UPDATE companies SET address = %s WHERE id = %s", 
                                (website_data['address'], company_id))
                     results['address'] = website_data['address']
-                elif data_type == 'address':
+                
+                # If no address but we can infer country from context, save that
+                if not results.get('address'):
+                    # Check if we can infer location from investors or funding
+                    cur.execute("""
+                        SELECT fr.investors, c2.country as investor_country, c2.name as investor_name
+                        FROM funding_rounds fr
+                        LEFT JOIN vc_portfolio vp ON vp.startup_id = %s
+                        LEFT JOIN companies c2 ON c2.id = vp.vc_id
+                        WHERE fr.company_id = %s
+                    """, (company_id, company_id))
+                    
+                    funding_data = cur.fetchall()
+                    inferred_country = None
+                    inference_source = None
+                    
+                    for row in funding_data:
+                        # Check if funding mentions Philippine government
+                        if row.get('investors') and 'philippine' in row['investors'].lower():
+                            inferred_country = 'Philippines'
+                            inference_source = f"Philippine government funding"
+                            break
+                        # Check if investor is from Philippines
+                        if row.get('investor_country') and 'philippines' in row['investor_country'].lower():
+                            inferred_country = 'Philippines'
+                            inference_source = f"{row.get('investor_name', 'investor')} (Philippine VC)"
+                            break
+                    
+                    # Save inferred country if found and company doesn't have one
+                    if inferred_country:
+                        cur.execute("SELECT country FROM companies WHERE id = %s", (company_id,))
+                        current = cur.fetchone()
+                        if not current.get('country'):
+                            old_values['country'] = None
+                            new_values['country'] = inferred_country
+                            cur.execute("UPDATE companies SET country = %s WHERE id = %s", 
+                                       (inferred_country, company_id))
+                            results['country_inferred'] = f"{inferred_country} (inferred from {inference_source})"
+                
+                if data_type == 'address' and not results:
                     return jsonify({'error': 'No address information found on website'}), 404
             
             # Extract co-founders
