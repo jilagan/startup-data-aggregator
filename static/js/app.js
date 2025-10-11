@@ -183,8 +183,8 @@ async function showCompanyDetails(companyId) {
                 <ul class="news-list" style="list-style: none; padding: 0;">
                     ${company.news_articles.map(article => `
                         <li style="margin-bottom: 15px; padding: 10px; background: #f8f9fa; border-radius: 5px;">
-                            <strong><a href="${article.url}" target="_blank" style="color: #2c3e50; text-decoration: none;">${article.title}</a></strong>
-                            <br><small style="color: #7f8c8d;">Source: ${article.source}</small>
+                            <strong><a href="${article.url}" target="_blank" style="color: #3498db; text-decoration: underline; cursor: pointer;">${article.title}</a></strong>
+                            <br><small style="color: #7f8c8d;">Source: ${article.source} | <a href="${article.url}" target="_blank" style="color: #3498db; text-decoration: underline;">Read more →</a></small>
                             ${article.summary ? `<br><p style="margin: 5px 0 0 0; color: #34495e;">${article.summary}</p>` : ''}
                         </li>
                     `).join('')}
