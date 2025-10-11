@@ -4,7 +4,15 @@
 A web application that aggregates startup data from legal sources, focusing on Philippine startups and their investors. The system tracks companies, VCs, Angels, co-founders, funding history, and provides a searchable interface with entity type classification.
 
 ## Recent Changes (October 11, 2025)
-### Wikipedia & Web Search Enhancement (Latest)
+### Portfolio Company Extraction from VC News (Latest)
+- **Reverse Investor Extraction**: When fetching news for VCs/Angels, system now extracts mentioned portfolio companies
+- **Auto-create Portfolio Relationships**: Automatically links VCs to their portfolio companies when mentioned in news
+- **Startup Auto-creation**: Creates new startup entities if portfolio company doesn't exist in database
+- **Example**: Point72 Ventures news articles mention Sprout Solutions → automatic relationship creation
+- **Change Logging**: Tracks portfolio companies extracted from news with full audit trail
+- **Deduplication**: Prevents duplicate relationships using ON CONFLICT DO NOTHING
+
+### Wikipedia & Web Search Enhancement
 - **Wikipedia Prioritization**: Web search now prioritizes Wikipedia results for structured company information
 - **Partial Location Data**: System now saves partial location data (country, state, or city) even without full address
 - **Partial Contact Info**: Contact fields (email, Facebook, LinkedIn) saved individually when available
