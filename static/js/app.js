@@ -79,6 +79,7 @@ async function showCompanyDetails(companyId) {
                         ${company.sector ? `<strong>Sector:</strong> ${company.sector}<br>` : ''}
                         ${company.funding_stage ? `<strong>Funding Stage:</strong> ${company.funding_stage}<br>` : ''}
                         ${company.projected_valuation ? `<strong>Projected Valuation:</strong> $${company.projected_valuation}M<br>` : ''}
+                        ${company.country || company.city ? `<strong>Location:</strong> ${[company.city, company.region, company.country].filter(x => x).join(', ')}<br>` : ''}
                         ${company.website_url ? `<strong>Website:</strong> <a href="${company.website_url}" target="_blank">${company.website_url}</a><br>` : ''}
                         ${company.source ? `<strong>Source:</strong> ${company.source}` : ''}
                     </p>

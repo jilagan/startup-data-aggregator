@@ -133,8 +133,8 @@ def add_company():
         
         cur.execute("""
             INSERT INTO companies (name, description, year_founded, sector, funding_stage, 
-                                   projected_valuation, website_url, source)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                                   projected_valuation, website_url, source, country, city, region)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
         """, (
             data.get('name'),
@@ -144,7 +144,10 @@ def add_company():
             data.get('funding_stage'),
             data.get('projected_valuation'),
             data.get('website_url'),
-            data.get('source', 'manual')
+            data.get('source', 'manual'),
+            data.get('country'),
+            data.get('city'),
+            data.get('region')
         ))
         
         company_id = cur.fetchone()['id']

@@ -51,6 +51,7 @@ class StartupScraper:
             return None
         
         funding_info = self.extract_funding_info(title, description)
+        location_info = self.extract_location(title, description)
         
         company_data = {
             'name': company_name,
@@ -59,7 +60,10 @@ class StartupScraper:
             'source': 'TechCrunch',
             'sector': self.extract_sector(description),
             'funding_stage': funding_info.get('stage'),
-            'funding_amount': funding_info.get('amount')
+            'funding_amount': funding_info.get('amount'),
+            'country': location_info.get('country'),
+            'city': location_info.get('city'),
+            'region': location_info.get('region')
         }
         
         return company_data
@@ -126,6 +130,56 @@ class StartupScraper:
         
         return 'Other'
     
+    def extract_location(self, title, description):
+        location = {'country': None, 'city': None, 'region': None}
+        text = (title + ' ' + description).lower()
+        
+        # US cities
+        us_cities = {
+            'san francisco': ('USA', 'San Francisco', 'California'),
+            'new york': ('USA', 'New York', 'New York'),
+            'boston': ('USA', 'Boston', 'Massachusetts'),
+            'seattle': ('USA', 'Seattle', 'Washington'),
+            'austin': ('USA', 'Austin', 'Texas'),
+            'los angeles': ('USA', 'Los Angeles', 'California'),
+            'chicago': ('USA', 'Chicago', 'Illinois'),
+            'miami': ('USA', 'Miami', 'Florida'),
+        }
+        
+        # International cities
+        international = {
+            'london': ('UK', 'London', 'England'),
+            'singapore': ('Singapore', 'Singapore', 'Singapore'),
+            'berlin': ('Germany', 'Berlin', 'Berlin'),
+            'paris': ('France', 'Paris', 'Île-de-France'),
+            'amsterdam': ('Netherlands', 'Amsterdam', 'North Holland'),
+            'bangalore': ('India', 'Bangalore', 'Karnataka'),
+            'beijing': ('China', 'Beijing', 'Beijing'),
+            'tokyo': ('Japan', 'Tokyo', 'Tokyo'),
+            'toronto': ('Canada', 'Toronto', 'Ontario'),
+        }
+        
+        all_locations = {**us_cities, **international}
+        
+        for city_key, (country, city, region) in all_locations.items():
+            if city_key in text:
+                location['country'] = country
+                location['city'] = city
+                location['region'] = region
+                break
+        
+        # Fallback to country patterns if no city found
+        if not location['country']:
+            if 'based in' in text or 'headquartered in' in text:
+                if 'us' in text or 'united states' in text or 'california' in text:
+                    location['country'] = 'USA'
+                elif 'uk' in text or 'britain' in text:
+                    location['country'] = 'UK'
+                elif 'india' in text:
+                    location['country'] = 'India'
+        
+        return location
+    
     def save_company(self, company_data):
         self.cur.execute("""
             SELECT id FROM companies WHERE name = %s
@@ -136,8 +190,8 @@ class StartupScraper:
             return
         
         self.cur.execute("""
-            INSERT INTO companies (name, description, sector, funding_stage, website_url, source)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            INSERT INTO companies (name, description, sector, funding_stage, website_url, source, country, city, region)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
         """, (
             company_data['name'],
@@ -145,7 +199,10 @@ class StartupScraper:
             company_data['sector'],
             company_data['funding_stage'],
             company_data['website_url'],
-            company_data['source']
+            company_data['source'],
+            company_data.get('country'),
+            company_data.get('city'),
+            company_data.get('region')
         ))
         
         company_id = self.cur.fetchone()[0]
