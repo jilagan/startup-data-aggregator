@@ -2,7 +2,8 @@ let companies = [];
 let currentFilters = {
     search: '',
     sector: '',
-    funding_stage: ''
+    funding_stage: '',
+    entity_type: ''
 };
 
 async function loadStats() {
@@ -11,6 +12,8 @@ async function loadStats() {
         const stats = await response.json();
         
         document.getElementById('total-companies').textContent = stats.total_companies;
+        document.getElementById('total-vcs').textContent = stats.total_vcs;
+        document.getElementById('total-angels').textContent = stats.total_angels;
         document.getElementById('total-sectors').textContent = stats.total_sectors;
     } catch (error) {
         console.error('Error loading stats:', error);
@@ -23,6 +26,7 @@ async function loadCompanies() {
         if (currentFilters.search) params.append('search', currentFilters.search);
         if (currentFilters.sector) params.append('sector', currentFilters.sector);
         if (currentFilters.funding_stage) params.append('funding_stage', currentFilters.funding_stage);
+        if (currentFilters.entity_type) params.append('entity_type', currentFilters.entity_type);
         
         const response = await fetch(`/api/companies?${params}`);
         companies = await response.json();
@@ -48,10 +52,12 @@ function renderCompanies() {
             <h3>${company.name}</h3>
             <p>${company.description ? company.description.substring(0, 150) + '...' : 'No description available'}</p>
             <div class="company-meta">
+                ${company.entity_type ? `<span class="badge badge-entity-type">${company.entity_type}</span>` : ''}
                 ${company.sector ? `<span class="badge badge-sector">${company.sector}</span>` : ''}
                 ${company.funding_stage ? `<span class="badge badge-funding">${company.funding_stage}</span>` : ''}
                 ${company.year_founded ? `<span class="badge badge-year">Founded ${company.year_founded}</span>` : ''}
                 ${company.source ? `<span class="badge badge-source">Source: ${company.source}</span>` : ''}
+                ${company.website_url ? `<a href="${company.website_url}" target="_blank" onclick="event.stopPropagation()" class="badge badge-link">🔗 Website</a>` : ''}
             </div>
         </div>
     `).join('');
@@ -141,6 +147,11 @@ document.getElementById('sector-filter').addEventListener('change', (e) => {
 
 document.getElementById('funding-filter').addEventListener('change', (e) => {
     currentFilters.funding_stage = e.target.value;
+    loadCompanies();
+});
+
+document.getElementById('entity-type-filter').addEventListener('change', (e) => {
+    currentFilters.entity_type = e.target.value;
     loadCompanies();
 });
 

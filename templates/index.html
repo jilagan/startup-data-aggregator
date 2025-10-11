@@ -16,7 +16,15 @@
         <div class="stats-bar" id="stats">
             <div class="stat-item">
                 <span class="stat-value" id="total-companies">0</span>
-                <span class="stat-label">Total Companies</span>
+                <span class="stat-label">Startups</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-value" id="total-vcs">0</span>
+                <span class="stat-label">VCs</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-value" id="total-angels">0</span>
+                <span class="stat-label">Angels</span>
             </div>
             <div class="stat-item">
                 <span class="stat-value" id="total-sectors">0</span>
@@ -29,6 +37,12 @@
                 <input type="text" id="search" placeholder="Search companies...">
             </div>
             <div class="filters">
+                <select id="entity-type-filter">
+                    <option value="">All Types</option>
+                    <option value="Startup">Startups</option>
+                    <option value="VC">VCs</option>
+                    <option value="Angel">Angels</option>
+                </select>
                 <select id="sector-filter">
                     <option value="">All Sectors</option>
                     <option value="AI">AI</option>

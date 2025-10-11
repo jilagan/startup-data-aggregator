@@ -37,6 +37,7 @@ def get_companies():
         
         sector = request.args.get('sector')
         funding_stage = request.args.get('funding_stage')
+        entity_type = request.args.get('entity_type')
         search = request.args.get('search')
         
         query = """
@@ -61,6 +62,10 @@ def get_companies():
         if funding_stage:
             query += " AND c.funding_stage ILIKE %s"
             params.append(f'%{funding_stage}%')
+        
+        if entity_type:
+            query += " AND c.entity_type = %s"
+            params.append(entity_type)
         
         if search:
             query += " AND (c.name ILIKE %s OR c.description ILIKE %s)"
@@ -133,8 +138,8 @@ def add_company():
         
         cur.execute("""
             INSERT INTO companies (name, description, year_founded, sector, funding_stage, 
-                                   projected_valuation, website_url, source, country, city, region)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                   projected_valuation, website_url, source, country, city, region, entity_type)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
         """, (
             data.get('name'),
@@ -147,7 +152,8 @@ def add_company():
             data.get('source', 'manual'),
             data.get('country'),
             data.get('city'),
-            data.get('region')
+            data.get('region'),
+            data.get('entity_type', 'Startup')
         ))
         
         company_id = cur.fetchone()['id']
@@ -202,23 +208,31 @@ def get_stats():
         conn = get_db_connection()
         cur = conn.cursor(cursor_factory=RealDictCursor)
         
-        cur.execute("SELECT COUNT(*) as total_companies FROM companies")
+        cur.execute("SELECT COUNT(*) as total_companies FROM companies WHERE entity_type = 'Startup'")
         total_companies = cur.fetchone()['total_companies']
         
-        cur.execute("SELECT COUNT(DISTINCT sector) as total_sectors FROM companies WHERE sector IS NOT NULL")
+        cur.execute("SELECT COUNT(DISTINCT sector) as total_sectors FROM companies WHERE sector IS NOT NULL AND entity_type = 'Startup'")
         total_sectors = cur.fetchone()['total_sectors']
         
-        cur.execute("SELECT sector, COUNT(*) as count FROM companies WHERE sector IS NOT NULL GROUP BY sector ORDER BY count DESC LIMIT 5")
+        cur.execute("SELECT sector, COUNT(*) as count FROM companies WHERE sector IS NOT NULL AND entity_type = 'Startup' GROUP BY sector ORDER BY count DESC LIMIT 5")
         top_sectors = cur.fetchall()
         
-        cur.execute("SELECT funding_stage, COUNT(*) as count FROM companies WHERE funding_stage IS NOT NULL GROUP BY funding_stage ORDER BY count DESC")
+        cur.execute("SELECT funding_stage, COUNT(*) as count FROM companies WHERE funding_stage IS NOT NULL AND entity_type = 'Startup' GROUP BY funding_stage ORDER BY count DESC")
         funding_stages = cur.fetchall()
+        
+        cur.execute("SELECT COUNT(*) as total_vcs FROM companies WHERE entity_type = 'VC'")
+        total_vcs = cur.fetchone()['total_vcs']
+        
+        cur.execute("SELECT COUNT(*) as total_angels FROM companies WHERE entity_type = 'Angel'")
+        total_angels = cur.fetchone()['total_angels']
         
         return jsonify({
             'total_companies': total_companies,
             'total_sectors': total_sectors,
             'top_sectors': top_sectors,
-            'funding_stages': funding_stages
+            'funding_stages': funding_stages,
+            'total_vcs': total_vcs,
+            'total_angels': total_angels
         })
     except Exception as e:
         logger.error(f"Error fetching stats: {e}")

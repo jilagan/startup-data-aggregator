@@ -202,6 +202,24 @@ header p {
     font-size: 0.75rem;
 }
 
+.badge-entity-type {
+    background: #fce4ec;
+    color: #c2185b;
+    font-weight: 600;
+}
+
+.badge-link {
+    background: #e0f2f1;
+    color: #00695c;
+    text-decoration: none;
+    transition: all 0.2s;
+}
+
+.badge-link:hover {
+    background: #00695c;
+    color: white;
+}
+
 .loading {
     text-align: center;
     padding: 40px;
