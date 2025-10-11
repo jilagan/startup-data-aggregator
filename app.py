@@ -1040,6 +1040,8 @@ def extract_portfolio(company_id):
         
         # Extract from website
         portfolio_data_website = extract_portfolio_companies_from_website(company['website_url'], company['name'])
+        logger.info(f"Portfolio extraction from website for {company['name']}: {len(portfolio_data_website)} companies found")
+        logger.info(f"Website portfolio data: {portfolio_data_website}")
         
         # Get news articles for additional extraction
         cur.execute("SELECT title, url, summary, source FROM news_articles WHERE company_id = %s", (company_id,))
@@ -1048,9 +1050,14 @@ def extract_portfolio(company_id):
         portfolio_data_news = []
         if news_articles and len(news_articles) > 0:
             portfolio_data_news = extract_portfolio_companies_from_news(news_articles, company['name'])
+            logger.info(f"Portfolio extraction from news for {company['name']}: {len(portfolio_data_news)} companies found")
+            logger.info(f"News portfolio data: {portfolio_data_news}")
+        else:
+            logger.info(f"No news articles found for {company['name']}")
         
         # Combine both sources
         all_portfolio_data = portfolio_data_website + portfolio_data_news
+        logger.info(f"Total portfolio companies to process: {len(all_portfolio_data)}")
         
         if all_portfolio_data and len(all_portfolio_data) > 0:
             for portfolio_info in all_portfolio_data:

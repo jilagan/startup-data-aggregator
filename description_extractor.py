@@ -48,8 +48,18 @@ def extract_text_from_website(url, prioritize_section=None):
             if contact_section:
                 text_content.insert(0, contact_section.get_text(separator=' ', strip=True))
         
+        # If looking for "Portfolio" section, prioritize it
+        elif prioritize_section == 'portfolio':
+            portfolio_section = soup.find(lambda tag: tag.name in ['section', 'div', 'article', 'main'] and 
+                                         tag.get_text() and
+                                         any(keyword in tag.get_text().lower() for keyword in ['portfolio', 'our companies', 'our investments', 'investees', 'our portfolio', 'companies we back', 'backed companies']))
+            if portfolio_section:
+                # Get the full portfolio section text
+                portfolio_text = portfolio_section.get_text(separator=' ', strip=True)
+                text_content.insert(0, portfolio_text)
+        
         # Try to find main content areas
-        main_content = soup.find('main') or soup.find('article') or soup.find(class_=['content', 'main-content', 'about'])
+        main_content = soup.find('main') or soup.find('article') or soup.find(class_=['content', 'main-content', 'about', 'portfolio'])
         
         if main_content:
             text_content.append(main_content.get_text(separator=' ', strip=True))

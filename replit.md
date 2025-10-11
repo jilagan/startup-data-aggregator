@@ -9,6 +9,7 @@ This project is a web application designed to aggregate and manage data for star
 - **UI Enhancement**: Portfolio section now always visible for VCs/Angels (even when empty)
 - **Backend Endpoint**: `/api/companies/<id>/extract_portfolio` extracts from BOTH website AND news
 - **User Impact**: VCs can now manually refresh their portfolio companies without extracting news
+- **Important Limitation**: Many modern VC websites (like Kickstart) load portfolios dynamically with JavaScript - static scraping can't access this data. The system relies primarily on news articles for portfolio extraction, which is more reliable.
 
 ### Merge Duplicate Relationships Fix
 - **Bug Fixed**: Merge failing with "duplicate key value violates unique constraint" error when merging companies
