@@ -470,15 +470,19 @@ def add_company():
         if sector_data and not isinstance(sector_data, list):
             sector_data = [sector_data] if sector_data else None
         
+        # Set description_source to 'Manual' if description is provided
+        description_source = 'Manual' if data.get('description') else None
+        
         cur.execute("""
-            INSERT INTO companies (name, description, year_founded, sector, funding_stage, 
+            INSERT INTO companies (name, description, description_source, year_founded, sector, funding_stage, 
                                    projected_valuation, website_url, source, country, city, region, entity_type,
                                    address, email, facebook_url, linkedin_url)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
         """, (
             data.get('name'),
             data.get('description'),
+            description_source,
             data.get('year_founded'),
             sector_data,
             data.get('funding_stage'),
@@ -593,6 +597,11 @@ def update_company(company_id):
                 new_values[field] = new_value
                 update_parts.append(f"{field} = %s")
                 params.append(new_value)
+                
+                # Track source for description changes (manual edits have highest priority)
+                if field == 'description':
+                    update_parts.append("description_source = %s")
+                    params.append('Manual')
                 
                 field_display = field.replace('_', ' ').title()
                 if old_company.get(field):
@@ -1418,13 +1427,16 @@ def extract_portfolio(company_id):
                     portfolio_company_id = existing['id']
                 else:
                     # Create new startup entity
+                    description = portfolio_info.get('description')
+                    description_source = 'Company Website' if description else None
                     cur.execute("""
-                        INSERT INTO companies (name, entity_type, description, source)
-                        VALUES (%s, %s, %s, %s) RETURNING id
+                        INSERT INTO companies (name, entity_type, description, description_source, source)
+                        VALUES (%s, %s, %s, %s, %s) RETURNING id
                     """, (
                         portfolio_info.get('name'),
                         'Startup',
-                        portfolio_info.get('description'),
+                        description,
+                        description_source,
                         f"Extracted from {company['name']} portfolio"
                     ))
                     portfolio_company_id = cur.fetchone()['id']
