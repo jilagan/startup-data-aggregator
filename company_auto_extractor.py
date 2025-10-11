@@ -226,6 +226,68 @@ Important:
         print(f"Failed to extract funding from news: {e}")
         return {}
 
+def extract_investors_from_news(news_articles, company_name):
+    """Extract investor/funder names and types from news articles using AI"""
+    
+    if not news_articles or len(news_articles) == 0:
+        return []
+    
+    # Combine news article text
+    news_text = "\n\n".join([
+        f"Title: {article.get('title', '')}\nSummary: {article.get('summary', '')}"
+        for article in news_articles[:10]  # Limit to first 10 articles to avoid token limits
+    ])
+    
+    prompt = f"""Analyze these news articles about {company_name} and extract information about investors, VCs, and funding partners mentioned.
+
+News Articles:
+{news_text}
+
+Return a JSON array of investors with their details. Only include investors explicitly mentioned as having invested in or funded {company_name}:
+[
+    {{
+        "name": "Foxmont Capital Partners",
+        "entity_type": "VC",  // Must be "VC" or "Angel" 
+        "description": "Brief description if available"
+    }}
+]
+
+Rules:
+- Only include actual investors/funders mentioned in the articles
+- entity_type must be "VC" for venture capital firms or "Angel" for individual angel investors
+- Use "VC" if unsure between VC and Angel
+- Return empty array [] if no investors are mentioned
+- Only include investors who invested in {company_name}, not other companies"""
+
+    try:
+        client = get_client()
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "You are an investor identification expert. Extract investor information from news articles and return valid JSON only."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.3
+        )
+        
+        content = response.choices[0].message.content
+        if content:
+            content = content.strip()
+        else:
+            return []
+        
+        # Clean up JSON formatting
+        if content.startswith("```"):
+            content = re.sub(r'^```json?\s*', '', content)
+            content = re.sub(r'\s*```$', '', content)
+        
+        investors = json.loads(content)
+        return investors if isinstance(investors, list) else []
+        
+    except Exception as e:
+        print(f"Failed to extract investors from news: {e}")
+        return []
+
 def extract_company_news(company_name, limit=5):
     """Extract recent news articles about a company"""
     
