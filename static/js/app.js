@@ -1453,3 +1453,123 @@ window.addEventListener('click', (e) => {
 
 loadStats();
 loadCompanies();
+
+// Article extraction modal handlers
+document.getElementById('extract-article-btn').addEventListener('click', () => {
+    document.getElementById('article-extract-modal').style.display = 'block';
+    document.getElementById('article-url').value = '';
+    document.getElementById('article-extraction-status').innerHTML = '';
+    document.getElementById('article-results').innerHTML = '';
+});
+
+document.querySelectorAll('.close-article').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.getElementById('article-extract-modal').style.display = 'none';
+    });
+});
+
+document.getElementById('article-extract-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const articleUrl = document.getElementById('article-url').value;
+    const autoCreate = document.getElementById('auto-create-companies').checked;
+    const statusDiv = document.getElementById('article-extraction-status');
+    const resultsDiv = document.getElementById('article-results');
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    
+    submitBtn.disabled = true;
+    statusDiv.innerHTML = '<p>🤖 Extracting companies from article... Please wait...</p>';
+    resultsDiv.innerHTML = '';
+    
+    try {
+        const response = await fetch('/api/extract-from-article', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                article_url: articleUrl,
+                auto_create: autoCreate,
+                changed_by: 'Article Extraction'
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (!response.ok) {
+            statusDiv.innerHTML = `<p style="color: red;">❌ Error: ${result.error}</p>`;
+            return;
+        }
+        
+        const companies = result.companies || result.companies_found || [];
+        
+        if (companies.length === 0) {
+            statusDiv.innerHTML = '<p style="color: orange;">⚠️ No companies found in this article.</p>';
+            return;
+        }
+        
+        // Display success message
+        if (autoCreate) {
+            statusDiv.innerHTML = `
+                <p style="color: #4caf50;">✅ Article processed successfully!</p>
+                <p><strong>Total found:</strong> ${result.total_found}</p>
+                <p><strong>Created:</strong> ${result.created || 0}</p>
+                <p><strong>Skipped (already exist):</strong> ${result.skipped || 0}</p>
+            `;
+        } else {
+            statusDiv.innerHTML = `
+                <p style="color: #4caf50;">✅ Extraction complete!</p>
+                <p><strong>Total found:</strong> ${result.total_found}</p>
+            `;
+        }
+        
+        // Display results table
+        resultsDiv.innerHTML = `
+            <h4 style="margin-top: 20px;">Companies Found:</h4>
+            <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+                <thead>
+                    <tr style="background: #f5f5f5; border-bottom: 2px solid #ddd;">
+                        <th style="padding: 10px; text-align: left;">Company Name</th>
+                        <th style="padding: 10px; text-align: left;">Type</th>
+                        <th style="padding: 10px; text-align: left;">Role</th>
+                        ${autoCreate ? '<th style="padding: 10px; text-align: left;">Status</th>' : ''}
+                    </tr>
+                </thead>
+                <tbody>
+                    ${companies.map((company, idx) => {
+                        const created = result.created_companies?.find(c => c.name === company.name);
+                        const skipped = result.skipped_companies?.find(c => c.name === company.name);
+                        
+                        return `
+                            <tr style="border-bottom: 1px solid #eee;">
+                                <td style="padding: 10px;">
+                                    ${created ? `<a href="#" onclick="viewCompany(${created.id}); return false;" style="color: #2196F3; text-decoration: none;">${company.name}</a>` : company.name}
+                                </td>
+                                <td style="padding: 10px;">
+                                    <span class="entity-badge entity-${(company.entity_type || 'Startup').toLowerCase()}">${company.entity_type || 'Startup'}</span>
+                                </td>
+                                <td style="padding: 10px;">${company.role_in_article || 'mentioned'}</td>
+                                ${autoCreate ? `<td style="padding: 10px;">${
+                                    created ? '<span style="color: #4caf50;">✓ Created</span>' : 
+                                    skipped ? `<span style="color: orange;">⚠ ${skipped.reason}</span>` : ''
+                                }</td>` : ''}
+                            </tr>
+                        `;
+                    }).join('')}
+                </tbody>
+            </table>
+        `;
+        
+        // Reload companies if any were created
+        if (autoCreate && result.created > 0) {
+            loadCompanies();
+            loadStats();
+        }
+        
+    } catch (error) {
+        console.error('Error extracting from article:', error);
+        statusDiv.innerHTML = `<p style="color: red;">❌ Error: ${error.message}</p>`;
+    } finally {
+        submitBtn.disabled = false;
+    }
+});

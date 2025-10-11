@@ -73,6 +73,7 @@
             <div class="admin-buttons">
                 <button class="btn btn-admin" id="add-vc-btn">+ Add VC/Angel to Crawl</button>
                 <button class="btn btn-admin" id="extract-descriptions-btn">🤖 Auto-Extract Missing Descriptions</button>
+                <button class="btn btn-admin" id="extract-article-btn">📰 Extract Companies from Article</button>
             </div>
         </div>
 
@@ -396,6 +397,35 @@
                     <div class="form-actions">
                         <button type="submit" class="btn btn-primary">Save Changes</button>
                         <button type="button" class="btn btn-secondary close-contact">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="article-extract-modal" class="modal">
+            <div class="modal-content">
+                <span class="close-article">&times;</span>
+                <h2>📰 Extract Companies from Article</h2>
+                <p style="color: #666; margin-bottom: 20px;">Extract and identify companies (VCs, Angels, Startups, Government) mentioned in a news article or blog post.</p>
+                <form id="article-extract-form">
+                    <div class="form-group">
+                        <label>Article URL *</label>
+                        <input type="url" id="article-url" placeholder="https://techcrunch.com/..." required>
+                    </div>
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 8px;">
+                            <input type="checkbox" id="auto-create-companies" checked>
+                            <span>Automatically create companies in database</span>
+                        </label>
+                        <small style="color: #666; display: block; margin-top: 5px;">
+                            If checked, new companies will be created automatically. Otherwise, only shows what was found.
+                        </small>
+                    </div>
+                    <div id="article-extraction-status" style="margin: 20px 0;"></div>
+                    <div id="article-results" style="margin: 20px 0; max-height: 400px; overflow-y: auto;"></div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Extract Companies</button>
+                        <button type="button" class="btn btn-secondary close-article">Cancel</button>
                     </div>
                 </form>
             </div>
