@@ -6,7 +6,7 @@ from psycopg2.extras import RealDictCursor
 from datetime import datetime
 import logging
 from description_extractor import get_description_from_url
-from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info, extract_founders_from_news, extract_funding_from_news, extract_investors_from_news, extract_portfolio_companies_from_news, extract_portfolio_companies_from_website
+from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info, extract_founders_from_news, extract_funding_from_news, extract_investors_from_news, extract_portfolio_companies_from_news, extract_portfolio_companies_from_website, extract_sector_from_news
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
@@ -845,14 +845,33 @@ def enrich_company(company_id):
                 if web_data:
                     contact_data = web_data if contact_data is None else {**contact_data, **web_data}
             
-            contact_fields = ['email', 'facebook_url', 'linkedin_url']
+            contact_fields = ['email', 'facebook_url', 'linkedin_url', 'phone']
             for field in contact_fields:
                 if contact_data and contact_data.get(field) and not company.get(field):
                     old_values[field] = company.get(field)
                     new_values[field] = contact_data[field]
-                    cur.execute(f"UPDATE companies SET {field} = %s WHERE id = %s", 
-                               (contact_data[field], company_id))
-                    results[field] = contact_data[field]
+                    
+                    # Map field names to source columns
+                    source_field_map = {
+                        'email': 'email_source',
+                        'facebook_url': 'facebook_source',
+                        'linkedin_url': 'linkedin_source',
+                        'phone': 'phone_source'
+                    }
+                    source_field = source_field_map.get(field)
+                    source_value = contact_data.get(f'{field}_source', 'Company Website')
+                    
+                    # Update both value and source (only if source field exists)
+                    if source_field:
+                        cur.execute(f"UPDATE companies SET {field} = %s, {source_field} = %s WHERE id = %s", 
+                                   (contact_data[field], source_value, company_id))
+                        results[field] = contact_data[field]
+                        results[f'{field}_source'] = source_value
+                    else:
+                        # Fallback for fields without source tracking
+                        cur.execute(f"UPDATE companies SET {field} = %s WHERE id = %s", 
+                                   (contact_data[field], company_id))
+                        results[field] = contact_data[field]
             
             if data_type == 'contact' and not results:
                 return jsonify({'error': 'No contact information found on website'}), 404
@@ -882,9 +901,12 @@ def enrich_company(company_id):
                     old_values['address'] = company.get('address')
                     new_values['address'] = website_data['address']
                     
-                    cur.execute("UPDATE companies SET address = %s WHERE id = %s", 
-                               (website_data['address'], company_id))
+                    # Save address with source citation
+                    address_source = website_data.get('address_source', 'Company Website')
+                    cur.execute("UPDATE companies SET address = %s, address_source = %s WHERE id = %s", 
+                               (website_data['address'], address_source, company_id))
                     results['address'] = website_data['address']
+                    results['address_source'] = address_source
                 
                 # If no full address but we can infer country from context, save that
                 if not results.get('address'):
@@ -1174,6 +1196,26 @@ def enrich_company(company_id):
                     logger.error(f"Error extracting investors from news: {e}")
                     # Don't fail the entire request if this fails
                 
+                # Try to extract sector tags from news articles
+                try:
+                    # Only extract sectors if company doesn't already have them
+                    if not company.get('sector') or (isinstance(company.get('sector'), list) and len(company.get('sector')) == 0):
+                        sector_tags = extract_sector_from_news(news_articles, company['name'])
+                        if sector_tags and len(sector_tags) > 0:
+                            cur.execute("""
+                                UPDATE companies 
+                                SET sector = %s 
+                                WHERE id = %s
+                            """, (sector_tags, company_id))
+                            
+                            results['sectors_from_news'] = sector_tags
+                            old_values['sector'] = company.get('sector')
+                            new_values['sector'] = sector_tags
+                            logger.info(f"Extracted sectors from news for {company['name']}: {sector_tags}")
+                except Exception as e:
+                    logger.error(f"Error extracting sectors from news: {e}")
+                    # Don't fail the entire request if this fails
+                
                 # If this is a VC/Angel, extract portfolio companies from news articles AND website
                 try:
                     if company.get('entity_type') in ('VC', 'Angel'):
@@ -1257,6 +1299,9 @@ def enrich_company(company_id):
                 change_descriptions.append(f"Investors from news: Added {', '.join(new_values['investors_from_news'])}")
             if 'portfolio_companies_from_news' in new_values:
                 change_descriptions.append(f"Portfolio companies from news: Added {', '.join(new_values['portfolio_companies_from_news'])}")
+            if 'sector' in new_values:
+                sectors_str = ', '.join(new_values['sector']) if isinstance(new_values['sector'], list) else str(new_values['sector'])
+                change_descriptions.append(f"Sectors: AI-extracted from news ({sectors_str})")
             
             cur.execute("""
                 INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)

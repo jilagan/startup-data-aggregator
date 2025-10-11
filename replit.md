@@ -4,7 +4,25 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, and Angel investors, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification. The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### Extract Buttons Now Work Without Website URL (Latest)
+### Sector Extraction from News Articles (Latest)
+- **New AI Extraction**: Added `extract_sector_from_news()` function to identify industry/sector tags from news articles
+- **Automatic Tagging**: When news is extracted, AI now analyzes articles and extracts sector tags (e.g., "HR Tech", "Fintech", "AI/ML")
+- **Smart Updates**: Only extracts sectors for companies that don't already have tags
+- **Standard Terminology**: Uses industry-standard sector names for consistency
+- **Maximum 3 Sectors**: Limits to 3 most relevant sectors per company
+- **Change Tracking**: Sector extraction logged in change_logs with "AI-extracted from news" attribution
+- **User Impact**: Companies like Betterteem automatically get "HR Tech, AI/ML" tags from news mentioning "HR tech startup"
+
+### Enhanced Data Extraction with Multiple Sources & Citations
+- **Wikipedia Integration**: Prioritizes Wikipedia results in web search, extracts structured infobox data (headquarters, founders, founded year)
+- **Schema.org Extraction**: Automatically extracts JSON-LD structured data from websites for address, email, phone
+- **Source Citations**: All extracted data now shows its source (Wikipedia Infobox, Schema.org JSON-LD, Web Search, etc.)
+- **UI Display**: Address and contact information now display source citations inline (e.g., "email@company.com (Schema.org JSON-LD)")
+- **Database Schema**: Added source tracking columns: `email_source`, `address_source`, `facebook_source`, `linkedin_source`
+- **Better Coverage**: Searches 10 results instead of 5, includes more Philippine cities (Quezon City, Cebu) in address patterns
+- **Sources Used**: Company website → Wikipedia → Schema.org → Web search snippets (in priority order)
+
+### Extract Buttons Now Work Without Website URL
 - **UX Enhancement**: Extract buttons for Address, Contact, and Co-Founders now always visible
 - **Web Search Fallback**: When no website URL exists, system automatically uses web search to find data
 - **Consistent Behavior**: Matches News extraction which already worked without website URL

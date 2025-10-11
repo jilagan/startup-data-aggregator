@@ -351,6 +351,70 @@ Rules:
         print(f"Failed to extract portfolio companies from news: {e}")
         return []
 
+def extract_sector_from_news(news_articles, company_name):
+    """Extract sector/industry tags from news articles using AI"""
+    
+    if not news_articles or len(news_articles) == 0:
+        return []
+    
+    # Combine news article text
+    news_text = "\n\n".join([
+        f"Title: {article.get('title', '')}\nSummary: {article.get('summary', '')}"
+        for article in news_articles[:10]  # Limit to first 10 articles to avoid token limits
+    ])
+    
+    prompt = f"""Analyze these news articles about {company_name} and extract the sector/industry tags mentioned.
+
+News Articles:
+{news_text}
+
+Return a JSON array of sector tags that describe the company's industry. Common sectors include:
+- Fintech, HR Tech, Edtech, Healthtech, Agritech, E-commerce, SaaS, B2B SaaS
+- Food & Beverage, Logistics, Proptech, Insurtech, Marketing Tech, Retail Tech
+- AI/ML, Blockchain, Cybersecurity, Gaming, Social Media, etc.
+
+Return format:
+[
+    "HR Tech",
+    "AI/ML"
+]
+
+Rules:
+- Only include sectors explicitly mentioned or strongly implied in the articles
+- Use standard sector terminology (e.g., "HR Tech" not "Human Resources Technology")
+- Maximum 3 sectors
+- Return empty array [] if no clear sector is mentioned
+- If articles say "HR tech startup" or "fintech company", extract those exact sectors"""
+
+    try:
+        client = get_client()
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "You are a sector classification expert. Extract industry/sector tags from news articles and return valid JSON only."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.3
+        )
+        
+        content = response.choices[0].message.content
+        if content:
+            content = content.strip()
+        else:
+            return []
+        
+        # Clean up JSON formatting
+        if content.startswith("```"):
+            content = re.sub(r'^```json?\s*', '', content)
+            content = re.sub(r'\s*```$', '', content)
+        
+        sectors = json.loads(content)
+        return sectors if isinstance(sectors, list) else []
+        
+    except Exception as e:
+        print(f"Failed to extract sectors from news: {e}")
+        return []
+
 def extract_investors_from_news(news_articles, company_name):
     """Extract investor/funder names and types from news articles using AI"""
     
@@ -651,8 +715,51 @@ IMPORTANT: Only include actual founder names in co_founders array. If no founder
     
     return {}
 
+def extract_structured_data_from_website(url):
+    """Extract Schema.org/JSON-LD structured data from website"""
+    try:
+        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
+        response = requests.get(url, headers=headers, timeout=10)
+        response.raise_for_status()
+        
+        soup = BeautifulSoup(response.text, 'html.parser')
+        structured_data = {}
+        
+        # Extract JSON-LD structured data
+        json_ld_scripts = soup.find_all('script', type='application/ld+json')
+        for script in json_ld_scripts:
+            try:
+                data = json.loads(script.string)
+                # Handle both single objects and arrays
+                items = [data] if isinstance(data, dict) else data
+                
+                for item in items:
+                    if item.get('@type') in ['Organization', 'LocalBusiness', 'Corporation']:
+                        if item.get('address'):
+                            addr = item['address']
+                            if isinstance(addr, dict):
+                                parts = [addr.get('streetAddress'), addr.get('addressLocality'), 
+                                        addr.get('addressRegion'), addr.get('addressCountry')]
+                                structured_data['address'] = ', '.join(filter(None, parts))
+                                structured_data['address_source'] = 'Schema.org JSON-LD'
+                        
+                        if item.get('email'):
+                            structured_data['email'] = item['email']
+                            structured_data['email_source'] = 'Schema.org JSON-LD'
+                        
+                        if item.get('telephone'):
+                            structured_data['phone'] = item['telephone']
+                            structured_data['phone_source'] = 'Schema.org JSON-LD'
+            except:
+                continue
+        
+        return structured_data
+    except Exception as e:
+        print(f"Structured data extraction failed for {url}: {e}")
+        return {}
+
 def search_web_for_company(company_name, sector=''):
-    """Search the web for company information and extract key details"""
+    """Search the web for company information and extract key details, prioritizing Wikipedia"""
     import os
     import requests
     import re
@@ -677,7 +784,7 @@ def search_web_for_company(company_name, sector=''):
         
         response = requests.get(
             'https://api.search.brave.com/res/v1/web/search',
-            params={'q': search_query, 'count': 5},
+            params={'q': search_query, 'count': 10},  # Increased from 5 to 10 for better coverage
             headers=headers,
             timeout=10
         )
@@ -692,11 +799,25 @@ def search_web_for_company(company_name, sector=''):
         if not results:
             return None
         
+        # Prioritize Wikipedia results
+        wikipedia_results = [r for r in results if 'wikipedia.org' in r.get('url', '').lower()]
+        other_results = [r for r in results if 'wikipedia.org' not in r.get('url', '').lower()]
+        prioritized_results = wikipedia_results + other_results
+        
         # Extract information from search results
         extracted_data = {}
         
+        # Try to extract from Wikipedia first (structured infobox data)
+        for wiki_result in wikipedia_results[:1]:  # Just the first Wikipedia result
+            wiki_url = wiki_result.get('url', '')
+            if wiki_url:
+                wiki_data = extract_from_wikipedia(wiki_url)
+                if wiki_data:
+                    extracted_data.update(wiki_data)
+                    break
+        
         # Find website URL (look for official domain in first few results)
-        for result in results[:3]:
+        for result in prioritized_results[:5]:
             url = result.get('url', '')
             title = result.get('title', '')
             description = result.get('description', '')
@@ -707,7 +828,15 @@ def search_web_for_company(company_name, sector=''):
                     # Extract base URL
                     import urllib.parse
                     parsed = urllib.parse.urlparse(url)
-                    extracted_data['website_url'] = f"{parsed.scheme}://{parsed.netloc}/"
+                    website_url = f"{parsed.scheme}://{parsed.netloc}/"
+                    extracted_data['website_url'] = website_url
+                    extracted_data['website_source'] = 'Web Search'
+                    
+                    # Try to extract structured data from the website
+                    structured_data = extract_structured_data_from_website(website_url)
+                    for key, value in structured_data.items():
+                        if value and not extracted_data.get(key.replace('_source', '')):
+                            extracted_data[key] = value
             
             # Extract description from search results
             if description and not extracted_data.get('description'):
@@ -715,32 +844,84 @@ def search_web_for_company(company_name, sector=''):
                 clean_desc = re.sub(r'<[^>]+>', '', description)
                 if len(clean_desc) > 50:
                     extracted_data['description'] = clean_desc[:200].strip()
+                    extracted_data['description_source'] = f'Web Search ({url})'
         
         # Look for contact info in snippets
-        all_text = ' '.join([r.get('description', '') for r in results])
+        all_text = ' '.join([r.get('description', '') for r in prioritized_results])
         
-        # Extract email
-        email_match = re.search(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b', all_text)
-        if email_match:
-            extracted_data['email'] = email_match.group(0)
+        # Extract email (with source tracking)
+        if not extracted_data.get('email'):
+            email_match = re.search(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b', all_text)
+            if email_match:
+                extracted_data['email'] = email_match.group(0)
+                extracted_data['email_source'] = 'Web Search Snippets'
         
-        # Extract address (look for common patterns)
-        address_keywords = ['address:', 'located at', 'office at', 'headquarters']
-        for keyword in address_keywords:
-            if keyword in all_text.lower():
-                idx = all_text.lower().index(keyword)
-                potential_address = all_text[idx:idx+200]
-                # Basic address extraction
-                address_match = re.search(r'[A-Za-z0-9\s,.-]{20,100}(?:Philippines|Manila|Makati|BGC)', potential_address)
-                if address_match:
-                    extracted_data['address'] = address_match.group(0).strip()
-                    break
+        # Extract address (look for common patterns with source tracking)
+        if not extracted_data.get('address'):
+            address_keywords = ['address:', 'located at', 'office at', 'headquarters', 'based in']
+            for keyword in address_keywords:
+                if keyword in all_text.lower():
+                    idx = all_text.lower().index(keyword)
+                    potential_address = all_text[idx:idx+200]
+                    # Basic address extraction
+                    address_match = re.search(r'[A-Za-z0-9\s,.-]{20,100}(?:Philippines|Manila|Makati|BGC|Quezon City|Cebu)', potential_address)
+                    if address_match:
+                        extracted_data['address'] = address_match.group(0).strip()
+                        extracted_data['address_source'] = 'Web Search Snippets'
+                        break
         
         return extracted_data if extracted_data else None
         
     except Exception as e:
         print(f"Error in web search: {e}")
         return None
+
+def extract_from_wikipedia(wikipedia_url):
+    """Extract structured data from Wikipedia infobox"""
+    try:
+        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
+        response = requests.get(wikipedia_url, headers=headers, timeout=10)
+        response.raise_for_status()
+        
+        soup = BeautifulSoup(response.text, 'html.parser')
+        wiki_data = {}
+        
+        # Find infobox
+        infobox = soup.find('table', class_='infobox')
+        if infobox:
+            rows = infobox.find_all('tr')
+            for row in rows:
+                header = row.find('th')
+                data = row.find('td')
+                
+                if header and data:
+                    header_text = header.get_text().strip().lower()
+                    data_text = data.get_text().strip()
+                    
+                    # Extract headquarters/location
+                    if any(keyword in header_text for keyword in ['headquarters', 'location', 'based in']):
+                        wiki_data['address'] = data_text
+                        wiki_data['address_source'] = 'Wikipedia Infobox'
+                    
+                    # Extract founded/year
+                    elif 'founded' in header_text:
+                        # Extract year from founded date
+                        year_match = re.search(r'\b(19|20)\d{2}\b', data_text)
+                        if year_match:
+                            wiki_data['year_founded'] = int(year_match.group(0))
+                            wiki_data['year_source'] = 'Wikipedia Infobox'
+                    
+                    # Extract founder(s)
+                    elif 'founder' in header_text:
+                        # Parse founder names
+                        founders = [name.strip() for name in re.split(r'[,\n]', data_text)]
+                        wiki_data['co_founders'] = [f for f in founders if f and len(f) < 50]
+                        wiki_data['founders_source'] = 'Wikipedia Infobox'
+        
+        return wiki_data
+    except Exception as e:
+        print(f"Wikipedia extraction failed for {wikipedia_url}: {e}")
+        return {}
 
 def auto_extract_company(partial_name, context="Philippine startup"):
     """Main function to auto-extract company information from partial name"""

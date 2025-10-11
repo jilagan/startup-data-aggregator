@@ -196,7 +196,8 @@ async function showCompanyDetails(companyId) {
                     <button onclick="enrichCompany(${company.id}, 'address')" class="btn btn-enrich">🤖 Extract</button>
                 </h4>
                 <p>${locationDisplay}</p>
-                ${locationParts.length === 0 ? '<small>Extract location from company website or web search</small>' : ''}
+                ${company.address_source ? `<small style="color: #7f8c8d;">📍 Source: ${company.address_source}</small>` : ''}
+                ${locationParts.length === 0 ? '<small>Extract location from company website, Wikipedia, or web search</small>' : ''}
             </div>
         `;
         
@@ -207,19 +208,23 @@ async function showCompanyDetails(companyId) {
                     <button onclick="enrichCompany(${company.id}, 'contact')" class="btn btn-enrich">🤖 Extract</button>
                 </h4>
                 <p>
-                    ${company.email ? `<strong>Email:</strong> <a href="mailto:${company.email}">${company.email}</a><br>` : ''}
-                    ${company.facebook_url ? `<strong>Facebook:</strong> <a href="${company.facebook_url}" target="_blank">${company.facebook_url}</a><br>` : ''}
-                    ${company.linkedin_url ? `<strong>LinkedIn:</strong> <a href="${company.linkedin_url}" target="_blank">${company.linkedin_url}</a><br>` : ''}
-                    ${!company.email && !company.facebook_url && !company.linkedin_url ? 'No contact information available' : ''}
+                    ${company.email ? `<strong>Email:</strong> <a href="mailto:${company.email}">${company.email}</a>${company.email_source ? ` <small style="color: #7f8c8d;">(${company.email_source})</small>` : ''}<br>` : ''}
+                    ${company.phone ? `<strong>Phone:</strong> <a href="tel:${company.phone}">${company.phone}</a>${company.phone_source ? ` <small style="color: #7f8c8d;">(${company.phone_source})</small>` : ''}<br>` : ''}
+                    ${company.facebook_url ? `<strong>Facebook:</strong> <a href="${company.facebook_url}" target="_blank">${company.facebook_url}</a>${company.facebook_source ? ` <small style="color: #7f8c8d;">(${company.facebook_source})</small>` : ''}<br>` : ''}
+                    ${company.linkedin_url ? `<strong>LinkedIn:</strong> <a href="${company.linkedin_url}" target="_blank">${company.linkedin_url}</a>${company.linkedin_source ? ` <small style="color: #7f8c8d;">(${company.linkedin_source})</small>` : ''}<br>` : ''}
+                    ${!company.email && !company.phone && !company.facebook_url && !company.linkedin_url ? 'No contact information available' : ''}
                 </p>
-                ${!company.email && !company.facebook_url && !company.linkedin_url ? '<small>Extract contact info from company website or web search</small>' : ''}
+                ${!company.email && !company.phone && !company.facebook_url && !company.linkedin_url ? '<small>Extract contact info from company website, Schema.org, Wikipedia, or web search</small>' : ''}
             </div>
         `;
+        
+        const founderLabel = (company.entity_type === 'VC' || company.entity_type === 'Angel') ? 'Partners' : 'Co-Founders';
+        const founderLabelLower = founderLabel.toLowerCase();
         
         detailsHTML += `
             <div class="enrich-section">
                 <h4>
-                    👥 Co-Founders
+                    👥 ${founderLabel}
                     <button onclick="enrichCompany(${company.id}, 'co_founders')" class="btn btn-enrich">🤖 Extract</button>
                 </h4>
         `;
@@ -240,7 +245,7 @@ async function showCompanyDetails(companyId) {
                 </ul>
             `;
         } else {
-            detailsHTML += '<p>No co-founders listed</p><small>Extract founder information from company website or web search</small>';
+            detailsHTML += `<p>No ${founderLabelLower} listed</p><small>Extract ${founderLabelLower} information from company website or web search</small>`;
         }
         
         detailsHTML += '</div>';
