@@ -4,7 +4,28 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, Angel investors, and Government funding agencies, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification (Startup, VC, Angel, Government). The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### Removed Philippine Bias from Web Search & News Extraction (Latest)
+### Multi-Page Crawling for Address & Contact Extraction (Latest)
+- **Intelligent Web Crawling**: System now crawls multiple pages (About Us, Contact, Locations) to find information
+- **Smart Link Discovery**: Automatically finds and follows relevant links on company websites
+- **Security**: SSRF-safe validation - only follows same-domain links
+- **Crawl Limit**: Checks top 5 most relevant pages to avoid excessive requests
+- **Comprehensive Extraction**: Searches for address, email, phone, Facebook, LinkedIn across multiple pages
+- **Source Citation**: Tracks extraction as "Company Website (Multi-page Crawl)" for transparency
+- **Fallback Strategy**: Multi-page crawl → Single-page extraction → Web search (three-layer approach)
+- **Functions Added**: `extract_address_from_website()` and `extract_contact_from_website()`
+
+### Article Extraction Feature
+- **New Feature**: Extract companies (VCs, Angels, Startups, Government) from news article URLs
+- **AI-Powered**: GPT-4o automatically identifies company entity types and roles
+- **UI Integration**: "📰 Extract Companies from Article" button in Admin Tools section
+- **Entity Classification**: Accurately distinguishes between VC, Angel, Startup, and Government entities
+- **Role Detection**: Identifies role in article (investor, portfolio_company, mentioned, partnership)
+- **Duplicate Protection**: Automatically skips companies that already exist in database
+- **Citation Tracking**: Full provenance tracking - logs article URL, role, and source in change_logs
+- **Batch Creation**: Can create multiple companies from a single article (tested: 13 companies from one TechCrunch article)
+- **API Endpoint**: POST `/api/extract-from-article` with optional `auto_create` flag
+
+### Removed Philippine Bias from Web Search & News Extraction
 - **Critical Fix**: Removed hardcoded "Philippines" from all web search queries
 - **Context-Aware Searches**: Web search now uses company's actual country, entity_type, and sector for context
 - **No Default Location**: System no longer assumes Philippine companies unless explicitly stated

@@ -869,16 +869,24 @@ def enrich_company(company_id):
         old_values = {}
         new_values = {}
         
-        # Extract contact info if requested
+        # Extract contact info if requested - use multi-page crawling
         if data_type in ['contact', 'all']:
             contact_data = None
             
-            # Try website first if available
+            # Try dedicated multi-page contact extraction first (crawls About Us, Contact pages)
             if company['website_url']:
-                contact_data = extract_contact_info(company['website_url'])
+                from company_auto_extractor import extract_contact_from_website
+                contact_data = extract_contact_from_website(company['website_url'])
             
-            # Fallback to web search if no website URL or no data found
-            if not contact_data or not any(contact_data.get(f) for f in ['email', 'facebook_url', 'linkedin_url']):
+            # Fallback to basic single-page extraction if multi-page failed
+            if not contact_data or not any(contact_data.get(f) for f in ['email', 'facebook_url', 'linkedin_url', 'phone']):
+                if company['website_url']:
+                    basic_contact = extract_contact_info(company['website_url'])
+                    if basic_contact:
+                        contact_data = basic_contact if contact_data is None else {**contact_data, **basic_contact}
+            
+            # Fallback to web search if still no data found
+            if not contact_data or not any(contact_data.get(f) for f in ['email', 'facebook_url', 'linkedin_url', 'phone']):
                 from company_auto_extractor import search_web_for_company
                 web_data = search_web_for_company(
                     company['name'], 
@@ -903,7 +911,7 @@ def enrich_company(company_id):
                         'phone': 'phone_source'
                     }
                     source_field = source_field_map.get(field)
-                    source_value = contact_data.get(f'{field}_source', 'Company Website')
+                    source_value = contact_data.get(f'{field}_source', 'Company Website (Multi-page Crawl)')
                     
                     # Update both value and source (only if source field exists)
                     if source_field:

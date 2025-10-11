@@ -1268,3 +1268,143 @@ IMPORTANT: Look carefully for address information. It may be in contact sections
     except Exception as e:
         print(f"Address extraction failed: {e}")
         return None
+
+def extract_contact_from_website(url):
+    """Extract contact information by crawling About Us, Contact, and other relevant pages"""
+    import re
+    from urllib.parse import urljoin, urlparse
+    
+    is_valid, error_msg = validate_url_safe(url)
+    if not is_valid:
+        print(f"URL validation failed: {error_msg}")
+        return None
+    
+    try:
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        }
+        
+        # Get base domain for link validation
+        base_domain = urlparse(url).netloc
+        
+        # Pages to check (in priority order)
+        pages_to_check = []
+        
+        # First, get the homepage and find Contact/About links
+        print(f"Crawling {url} for contact information...")
+        response = requests.get(url, headers=headers, timeout=10, allow_redirects=True)
+        
+        if response.status_code == 200:
+            soup = BeautifulSoup(response.text, 'html.parser')
+            
+            # Find all links on homepage
+            all_links = soup.find_all('a', href=True)
+            
+            # Keywords that indicate pages likely to have contact info
+            contact_keywords = [
+                'contact', 'about', 'about-us', 'aboutus', 'about_us',
+                'reach-us', 'get-in-touch', 'connect', 'team',
+                'office', 'offices', 'location', 'locations'
+            ]
+            
+            # Find relevant links
+            for link in all_links:
+                href = link.get('href', '').lower()
+                link_text = link.get_text().lower().strip()
+                
+                # Check if link or text matches contact keywords
+                is_relevant = any(keyword in href or keyword in link_text for keyword in contact_keywords)
+                
+                if is_relevant:
+                    # Build absolute URL
+                    full_url = urljoin(url, link['href'])
+                    
+                    # Only follow links on same domain (security)
+                    if urlparse(full_url).netloc == base_domain:
+                        # Validate the URL
+                        is_valid_link, _ = validate_url_safe(full_url)
+                        if is_valid_link and full_url not in pages_to_check:
+                            pages_to_check.append(full_url)
+        
+        # Also check common URL patterns directly
+        common_paths = ['/contact', '/about', '/about-us', '/contact-us', '/team', '/about-us/']
+        for path in common_paths:
+            potential_url = urljoin(url, path)
+            if potential_url not in pages_to_check:
+                pages_to_check.insert(0, potential_url)  # Add to front (high priority)
+        
+        # Limit to top 5 pages to avoid excessive crawling
+        pages_to_check = pages_to_check[:5]
+        
+        print(f"Found {len(pages_to_check)} relevant pages to check: {pages_to_check}")
+        
+        # Crawl each page and extract contact info
+        all_text = ""
+        for page_url in pages_to_check:
+            try:
+                page_response = requests.get(page_url, headers=headers, timeout=10, allow_redirects=True)
+                if page_response.status_code == 200:
+                    page_soup = BeautifulSoup(page_response.text, 'html.parser')
+                    
+                    # Remove scripts and styles but keep footer
+                    for script in page_soup(["script", "style", "nav"]):
+                        script.decompose()
+                    
+                    page_text = page_soup.get_text()
+                    all_text += f"\n\n--- Content from {page_url} ---\n{page_text[:2000]}"
+                    print(f"✓ Crawled {page_url}")
+            except Exception as e:
+                print(f"✗ Failed to crawl {page_url}: {e}")
+        
+        if not all_text:
+            print("No content extracted from any page")
+            return None
+        
+        # Use AI to extract contact info from all collected text
+        client = get_client()
+        
+        prompt = f"""Extract contact information from this website content (from About Us, Contact, and other pages):
+
+{all_text[:6000]}
+
+Return JSON with contact information. Use null if not found:
+{{
+    "email": "Contact email address or null",
+    "phone": "Phone number or null",
+    "facebook_url": "Facebook page URL or null",
+    "linkedin_url": "LinkedIn company page URL or null"
+}}
+
+IMPORTANT: Look carefully for contact information. It may be in contact sections, footers, or about pages. Extract the official company email (not personal emails). Return null only if truly not found."""
+
+        ai_response = client.chat.completions.create(
+            model=get_model(),
+            messages=[
+                {"role": "system", "content": "Extract contact information from website content. Return valid JSON only."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.2
+        )
+        
+        content = ai_response.choices[0].message.content
+        if content:
+            content = content.strip()
+            if content.startswith("```"):
+                content = re.sub(r'^```json?\s*', '', content)
+                content = re.sub(r'\s*```$', '', content)
+            
+            result = json.loads(content)
+            
+            # Return result if we found any contact info
+            if any(result.get(field) for field in ['email', 'phone', 'facebook_url', 'linkedin_url']):
+                print(f"✓ Contact info found: {list(k for k,v in result.items() if v)}")
+                return result
+            else:
+                print("✗ No contact information found in extracted content")
+                return None
+        
+        return None
+        
+    except Exception as e:
+        print(f"Contact extraction failed: {e}")
+        return None
