@@ -4,7 +4,14 @@
 A web application that aggregates startup data from legal sources, focusing on Philippine startups and their investors. The system tracks companies, VCs, Angels, co-founders, funding history, and provides a searchable interface with entity type classification.
 
 ## Recent Changes (October 11, 2025)
-### Company Enrichment & Auto-Extraction Features (Latest)
+### Description Re-Extraction & Append Mode (Latest)
+- **Always-visible Extract button**: Description extraction button now shows even when description exists
+- **Replace or Append mode**: User chooses whether to replace existing description or append with "From website:" attribution
+- **Confirmation dialog**: Prevents accidental overwrites by asking user intent before extraction
+- **Enhanced change tracking**: Logs clearly indicate whether description was replaced or appended
+- **Full audit trail**: All extraction modes tracked in change_logs with before/after values
+
+### Company Enrichment & Auto-Extraction Features
 - **Smart extraction from website URLs**: "Extract from URL" button in Add Company form auto-fills description using AI
 - **Company detail enrichment**: Extract address, co-founders, and news articles from company websites
 - **Database enhancements**: Added `address` field to companies table; created `news_articles` table

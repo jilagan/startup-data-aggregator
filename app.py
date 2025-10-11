@@ -6,7 +6,7 @@ from psycopg2.extras import RealDictCursor
 from datetime import datetime
 import logging
 from description_extractor import get_description_from_url
-from company_auto_extractor import extract_from_website, extract_company_news
+from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info
 
 app = Flask(__name__)
 CORS(app)
@@ -423,8 +423,8 @@ def extract_description(company_id):
         conn = get_db_connection()
         cur = conn.cursor(cursor_factory=RealDictCursor)
         
-        # Get company details
-        cur.execute("SELECT id, name, entity_type, website_url FROM companies WHERE id = %s", (company_id,))
+        # Get company details including current description
+        cur.execute("SELECT id, name, entity_type, website_url, description FROM companies WHERE id = %s", (company_id,))
         company = cur.fetchone()
         
         if not company:
@@ -433,40 +433,55 @@ def extract_description(company_id):
         if not company['website_url']:
             return jsonify({'error': 'No website URL available'}), 400
         
+        # Get mode from request (replace or append)
+        mode = request.json.get('mode', 'replace') if request.json else 'replace'
+        changed_by = request.json.get('changed_by', 'AI Auto-Extract') if request.json else 'AI Auto-Extract'
+        
         # Extract description from website
-        description = get_description_from_url(
+        extracted_description = get_description_from_url(
             company['website_url'], 
             company['name'], 
             company['entity_type']
         )
         
-        if not description:
+        if not extracted_description:
             return jsonify({'error': 'Failed to extract description from website'}), 500
         
-        # Update company with extracted description
+        # Prepare final description based on mode
+        old_description = company.get('description') or ''
+        if mode == 'append' and old_description:
+            # Append with attribution
+            final_description = f"{old_description} | From website: {extracted_description}"
+            change_description = f"Description: Appended from website - '{extracted_description}'"
+        else:
+            # Replace (default behavior)
+            final_description = extracted_description
+            change_description = f"Description: AI-extracted from website - '{extracted_description}'"
+        
+        # Update company with final description
         cur.execute("""
             UPDATE companies 
             SET description = %s, updated_at = NOW() 
             WHERE id = %s
-        """, (description, company_id))
+        """, (final_description, company_id))
         
-        # Log the change
-        changed_by = request.json.get('changed_by', 'AI Auto-Extract') if request.json else 'AI Auto-Extract'
+        # Log the change with mode information
         cur.execute("""
             INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
             VALUES (%s, %s, %s, %s, %s)
         """, (
             company_id, 
             changed_by,
-            f"Description: AI-extracted from website",
-            psycopg2.extras.Json({'description': None}),
-            psycopg2.extras.Json({'description': description})
+            change_description,
+            psycopg2.extras.Json({'description': old_description or None}),
+            psycopg2.extras.Json({'description': final_description})
         ))
         
         conn.commit()
+        action_text = 'replaced' if mode == 'replace' else 'appended'
         return jsonify({
-            'message': 'Description extracted successfully',
-            'description': description
+            'message': f'Description {action_text} successfully',
+            'description': final_description
         }), 200
     except Exception as e:
         logger.error(f"Error extracting description: {e}")
@@ -489,18 +504,34 @@ def enrich_company(company_id):
         cur = conn.cursor(cursor_factory=RealDictCursor)
         
         # Get company details
-        cur.execute("SELECT id, name, website_url, address, description FROM companies WHERE id = %s", (company_id,))
+        cur.execute("SELECT id, name, website_url, address, description, email, facebook_url, linkedin_url FROM companies WHERE id = %s", (company_id,))
         company = cur.fetchone()
         
         if not company:
             return jsonify({'error': 'Company not found'}), 404
         
-        data_type = request.json.get('data_type')  # 'address', 'co_founders', 'news', or 'all'
+        data_type = request.json.get('data_type')  # 'address', 'co_founders', 'news', 'contact', or 'all'
         changed_by = request.json.get('changed_by', 'AI Auto-Extract')
         
         results = {}
         old_values = {}
         new_values = {}
+        
+        # Extract contact info if requested
+        if company['website_url'] and data_type in ['contact', 'all']:
+            contact_data = extract_contact_info(company['website_url'])
+            
+            contact_fields = ['email', 'facebook_url', 'linkedin_url']
+            for field in contact_fields:
+                if contact_data.get(field) and not company.get(field):
+                    old_values[field] = company.get(field)
+                    new_values[field] = contact_data[field]
+                    cur.execute(f"UPDATE companies SET {field} = %s WHERE id = %s", 
+                               (contact_data[field], company_id))
+                    results[field] = contact_data[field]
+            
+            if data_type == 'contact' and not results:
+                return jsonify({'error': 'No contact information found on website'}), 404
         
         # Extract from website if URL available
         if company['website_url'] and data_type in ['address', 'co_founders', 'all']:
@@ -583,6 +614,12 @@ def enrich_company(company_id):
         # Log changes if any were made
         if new_values:
             change_descriptions = []
+            if 'email' in new_values:
+                change_descriptions.append(f"Email: AI-extracted")
+            if 'facebook_url' in new_values:
+                change_descriptions.append(f"Facebook: AI-extracted")
+            if 'linkedin_url' in new_values:
+                change_descriptions.append(f"LinkedIn: AI-extracted")
             if 'address' in new_values:
                 change_descriptions.append(f"Address: AI-extracted")
             if 'co_founders' in new_values:

@@ -5,6 +5,7 @@ from bs4 import BeautifulSoup
 import json
 import re
 from url_validator import validate_url_safe
+from description_extractor import extract_text_from_website
 
 def get_client():
     """Get OpenAI client (lazy initialization)"""
@@ -150,6 +151,54 @@ def extract_company_news(company_name, limit=5):
         return {"error": str(e)}
     
     return []
+
+def extract_contact_info(url):
+    """Extract email, Facebook, and LinkedIn URLs from company website contact section"""
+    
+    is_valid, error_msg = validate_url_safe(url)
+    if not is_valid:
+        print(f"URL validation failed: {error_msg}")
+        return {}
+    
+    try:
+        # Get website text prioritizing contact sections
+        website_text = extract_text_from_website(url, prioritize_section='contact')
+        
+        if not website_text:
+            return {}
+        
+        # Extract email using regex
+        email_pattern = r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b'
+        emails = re.findall(email_pattern, website_text)
+        email = emails[0] if emails else None
+        
+        # Extract Facebook URL
+        facebook_pattern = r'(?:https?://)?(?:www\.)?facebook\.com/[A-Za-z0-9._-]+'
+        facebook_matches = re.findall(facebook_pattern, website_text, re.IGNORECASE)
+        facebook_url = facebook_matches[0] if facebook_matches else None
+        if facebook_url and not facebook_url.startswith('http'):
+            facebook_url = 'https://' + facebook_url
+        
+        # Extract LinkedIn URL  
+        linkedin_pattern = r'(?:https?://)?(?:www\.)?linkedin\.com/(?:company|in)/[A-Za-z0-9._-]+'
+        linkedin_matches = re.findall(linkedin_pattern, website_text, re.IGNORECASE)
+        linkedin_url = linkedin_matches[0] if linkedin_matches else None
+        if linkedin_url and not linkedin_url.startswith('http'):
+            linkedin_url = 'https://' + linkedin_url
+        
+        result = {}
+        if email:
+            result['email'] = email
+        if facebook_url:
+            result['facebook_url'] = facebook_url
+        if linkedin_url:
+            result['linkedin_url'] = linkedin_url
+            
+        return result
+        
+    except Exception as e:
+        print(f"Contact info extraction failed: {e}")
+        return {}
 
 def extract_from_website(url):
     """Extract additional information by crawling company website"""

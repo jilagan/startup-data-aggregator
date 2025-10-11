@@ -76,10 +76,10 @@ async function showCompanyDetails(companyId) {
             <div class="enrich-section">
                 <h4>
                     📝 Description
-                    ${company.website_url && !company.description ? `<button onclick="extractDescription(${company.id})" class="btn btn-enrich">🤖 Extract</button>` : ''}
+                    ${company.website_url ? `<button onclick="extractDescription(${company.id}, '${company.description ? company.description.replace(/'/g, "\\'") : ''}')" class="btn btn-enrich">🤖 Extract</button>` : ''}
                 </h4>
                 <p>${company.description || 'No description available'}</p>
-                ${!company.description && company.website_url ? '<small>Extract description from company website using AI</small>' : ''}
+                ${company.website_url ? '<small>Extract or update description from company website using AI</small>' : ''}
             </div>
         `;
         
@@ -124,6 +124,22 @@ async function showCompanyDetails(companyId) {
                 </h4>
                 <p>${company.address || 'No address available'}</p>
                 ${!company.address ? '<small>Extract address from company website using AI</small>' : ''}
+            </div>
+        `;
+        
+        detailsHTML += `
+            <div class="enrich-section">
+                <h4>
+                    📞 Contact Information
+                    ${company.website_url ? `<button onclick="enrichCompany(${company.id}, 'contact')" class="btn btn-enrich">🤖 Extract</button>` : ''}
+                </h4>
+                <p>
+                    ${company.email ? `<strong>Email:</strong> <a href="mailto:${company.email}">${company.email}</a><br>` : ''}
+                    ${company.facebook_url ? `<strong>Facebook:</strong> <a href="${company.facebook_url}" target="_blank">${company.facebook_url}</a><br>` : ''}
+                    ${company.linkedin_url ? `<strong>LinkedIn:</strong> <a href="${company.linkedin_url}" target="_blank">${company.linkedin_url}</a><br>` : ''}
+                    ${!company.email && !company.facebook_url && !company.linkedin_url ? 'No contact information available' : ''}
+                </p>
+                ${!company.email && !company.facebook_url && !company.linkedin_url ? '<small>Extract contact info from company website using AI</small>' : ''}
             </div>
         `;
         
@@ -626,6 +642,9 @@ async function enrichCompany(companyId, dataType) {
         if (response.ok) {
             let successMsg = 'Successfully extracted: ';
             const extracted = [];
+            if (result.results.email) extracted.push(`Email: ${result.results.email}`);
+            if (result.results.facebook_url) extracted.push(`Facebook: ${result.results.facebook_url}`);
+            if (result.results.linkedin_url) extracted.push(`LinkedIn: ${result.results.linkedin_url}`);
             if (result.results.address) extracted.push(`Address: ${result.results.address}`);
             if (result.results.co_founders) extracted.push(`Co-founders: ${result.results.co_founders.join(', ')}`);
             if (result.results.news_articles) extracted.push(`${result.results.news_articles} news articles`);
@@ -648,8 +667,56 @@ async function enrichCompany(companyId, dataType) {
     }
 }
 
-async function extractDescription(companyId) {
+async function extractDescription(companyId, existingDescription) {
     const btn = event.target;
+    
+    // If description exists, show modal to choose mode
+    let mode = 'replace';
+    if (existingDescription && existingDescription.trim()) {
+        // Show custom modal with three options
+        const choice = await new Promise((resolve) => {
+            const modal = document.createElement('div');
+            modal.className = 'modal';
+            modal.innerHTML = `
+                <div class="modal-content" style="max-width: 500px;">
+                    <h3>Extract Description</h3>
+                    <p>This company already has a description:</p>
+                    <p style="background: #f0f0f0; padding: 10px; border-radius: 5px; font-style: italic;">
+                        "${existingDescription.substring(0, 150)}${existingDescription.length > 150 ? '...' : ''}"
+                    </p>
+                    <p>What would you like to do?</p>
+                    <div style="display: flex; gap: 10px; margin-top: 20px;">
+                        <button class="btn" onclick="this.closest('.modal').dispatchEvent(new CustomEvent('choice', {detail: 'replace'}))" 
+                                style="background: #e74c3c; flex: 1;">🔄 Replace</button>
+                        <button class="btn" onclick="this.closest('.modal').dispatchEvent(new CustomEvent('choice', {detail: 'append'}))" 
+                                style="background: #3498db; flex: 1;">➕ Append</button>
+                        <button class="btn" onclick="this.closest('.modal').dispatchEvent(new CustomEvent('choice', {detail: 'cancel'}))" 
+                                style="background: #95a5a6; flex: 1;">❌ Cancel</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.style.display = 'block';
+            
+            // Handle backdrop click to cancel
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.dispatchEvent(new CustomEvent('choice', {detail: 'cancel'}));
+                }
+            });
+            
+            modal.addEventListener('choice', (e) => {
+                document.body.removeChild(modal);
+                resolve(e.detail);
+            });
+        });
+        
+        if (choice === 'cancel') {
+            return; // User cancelled, don't proceed
+        }
+        mode = choice;
+    }
+    
     btn.disabled = true;
     const originalText = btn.textContent;
     btn.textContent = '⏳ Extracting...';
@@ -661,14 +728,16 @@ async function extractDescription(companyId) {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                changed_by: 'AI Auto-Extract'
+                changed_by: 'AI Auto-Extract',
+                mode: mode
             })
         });
         
         const result = await response.json();
         
         if (response.ok) {
-            alert(`Successfully extracted description: ${result.description}`);
+            const actionText = mode === 'replace' ? 'replaced with' : 'appended with';
+            alert(`Successfully ${actionText} extracted description:\n${result.description}`);
             showCompanyDetails(companyId);
             loadCompanies();
         } else {

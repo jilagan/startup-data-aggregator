@@ -14,8 +14,8 @@ openai_client = OpenAI(
     base_url=AI_INTEGRATIONS_OPENAI_BASE_URL
 )
 
-def extract_text_from_website(url):
-    """Extract text content from a website URL."""
+def extract_text_from_website(url, prioritize_section=None):
+    """Extract text content from a website URL, optionally prioritizing specific sections."""
     try:
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
@@ -32,6 +32,22 @@ def extract_text_from_website(url):
         # Get text from common content areas
         text_content = []
         
+        # If looking for "About Us" section, prioritize it
+        if prioritize_section == 'about':
+            about_section = soup.find(lambda tag: tag.name in ['section', 'div', 'article'] and 
+                                      tag.get_text() and
+                                      any(keyword in tag.get_text().lower() for keyword in ['about us', 'about', 'who we are', 'our story', 'our mission']))
+            if about_section:
+                text_content.insert(0, about_section.get_text(separator=' ', strip=True))
+        
+        # If looking for "Contact Us" section, prioritize it
+        elif prioritize_section == 'contact':
+            contact_section = soup.find(lambda tag: tag.name in ['section', 'div', 'article', 'footer'] and 
+                                        tag.get_text() and
+                                        any(keyword in tag.get_text().lower() for keyword in ['contact us', 'contact', 'get in touch', 'reach us', 'find us']))
+            if contact_section:
+                text_content.insert(0, contact_section.get_text(separator=' ', strip=True))
+        
         # Try to find main content areas
         main_content = soup.find('main') or soup.find('article') or soup.find(class_=['content', 'main-content', 'about'])
         
@@ -41,7 +57,7 @@ def extract_text_from_website(url):
             # Fallback to body
             text_content.append(soup.body.get_text(separator=' ', strip=True) if soup.body else '')
         
-        # Get meta description
+        # Get meta description (always useful)
         meta_desc = soup.find('meta', attrs={'name': 'description'})
         if meta_desc and meta_desc.get('content'):
             text_content.insert(0, meta_desc['content'])
@@ -110,8 +126,8 @@ Respond with ONLY the description text, nothing else."""
 
 def get_description_from_url(url, company_name, entity_type='Startup'):
     """Complete pipeline: fetch website, extract text, use LLM to get description."""
-    # Extract text from website
-    website_text = extract_text_from_website(url)
+    # Extract text from website, prioritizing "About Us" sections
+    website_text = extract_text_from_website(url, prioritize_section='about')
     if not website_text:
         return None
     
