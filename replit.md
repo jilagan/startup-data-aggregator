@@ -4,7 +4,15 @@
 A web application that aggregates startup data from legal sources, focusing on Philippine startups and their investors. The system tracks companies, VCs, Angels, co-founders, funding history, and provides a searchable interface with entity type classification.
 
 ## Recent Changes (October 11, 2025)
-### Portfolio Company Extraction from VC News (Latest)
+### Entity Merge Tool & Terminology Consistency (Latest)
+- **Merge Duplicate Companies**: New merge tool allows combining duplicate entities through UI
+- **Safe Data Transfer**: Merges transfer all relationships (funding rounds, VC portfolio, news, co-founders, change logs)
+- **Merge Preview**: Side-by-side comparison before merging with user confirmation
+- **Terminology Fix**: Standardized all dropdowns to use "VC" and "Angel" consistently (removed "Venture Capital" variant)
+- **Change Tracking**: All merges logged in change_logs with full audit trail
+- **API Endpoint**: POST /api/companies/merge handles merge operations with transaction safety
+
+### Portfolio Company Extraction from VC News
 - **Reverse Investor Extraction**: When fetching news for VCs/Angels, system now extracts mentioned portfolio companies
 - **Auto-create Portfolio Relationships**: Automatically links VCs to their portfolio companies when mentioned in news
 - **Startup Auto-creation**: Creates new startup entities if portfolio company doesn't exist in database
