@@ -165,14 +165,24 @@ async function showCompanyDetails(companyId) {
             `;
         }
         
+        // Build location display from available data
+        let locationParts = [];
+        if (company.address) locationParts.push(company.address);
+        if (company.city) locationParts.push(company.city);
+        if (company.country) locationParts.push(company.country);
+        
+        const locationDisplay = locationParts.length > 0 
+            ? locationParts.join(', ')
+            : 'No location information available';
+        
         detailsHTML += `
             <div class="enrich-section">
                 <h4>
                     📍 Address & Location
                     ${company.website_url ? `<button onclick="enrichCompany(${company.id}, 'address')" class="btn btn-enrich">🤖 Extract</button>` : ''}
                 </h4>
-                <p>${company.address || 'No address available'}</p>
-                ${!company.address ? '<small>Extract address from company website using AI</small>' : ''}
+                <p>${locationDisplay}</p>
+                ${locationParts.length === 0 ? '<small>Extract location from company website or web search</small>' : ''}
             </div>
         `;
         

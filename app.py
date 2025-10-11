@@ -564,7 +564,7 @@ def enrich_company(company_id):
                                (website_data['address'], company_id))
                     results['address'] = website_data['address']
                 
-                # If no address but we can infer country from context, save that
+                # If no full address but we can infer country from context, save that
                 if not results.get('address'):
                     # Check if we can infer location from investors or funding
                     cur.execute("""
@@ -600,10 +600,25 @@ def enrich_company(company_id):
                             new_values['country'] = inferred_country
                             cur.execute("UPDATE companies SET country = %s WHERE id = %s", 
                                        (inferred_country, company_id))
-                            results['country_inferred'] = f"{inferred_country} (inferred from {inference_source})"
+                            results['country'] = f"{inferred_country} (inferred from {inference_source})"
                 
+                # Only return error if we have no location data at all
                 if data_type == 'address' and not results:
-                    return jsonify({'error': 'No address information found on website'}), 404
+                    # Check if company already has some location data
+                    cur.execute("SELECT country, city FROM companies WHERE id = %s", (company_id,))
+                    existing = cur.fetchone()
+                    if existing.get('country') or existing.get('city'):
+                        location_parts = []
+                        if existing.get('city'):
+                            location_parts.append(existing['city'])
+                        if existing.get('country'):
+                            location_parts.append(existing['country'])
+                        return jsonify({
+                            'message': f"Location already available: {', '.join(location_parts)}",
+                            'existing_location': {'country': existing.get('country'), 'city': existing.get('city')}
+                        }), 200
+                    else:
+                        return jsonify({'error': 'No address information found on website'}), 404
             
             # Extract co-founders
             if data_type in ['co_founders', 'all']:
