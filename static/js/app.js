@@ -239,7 +239,7 @@ async function showCompanyDetails(companyId) {
                             ${founder.bio ? `<br><small>${founder.bio}</small>` : ''}
                             ${founder.source ? `<br><small style="color: #7f8c8d;">📍 Source: ${founder.source}</small>` : ''}
                             <button onclick="deleteFounder(${founder.id}, ${company.id}, '${founder.name.replace(/'/g, "\\'")}')" class="btn btn-delete" style="float: right; margin-top: -5px; margin-left: 5px; background-color: #e74c3c;">🗑️ Delete</button>
-                            <button onclick="showEditFounderModal(${founder.id})" class="btn btn-edit" style="float: right; margin-top: -5px;">✏️ Edit</button>
+                            <button onclick="showEditFounderModal(${founder.id}, '${company.entity_type}')" class="btn btn-edit" style="float: right; margin-top: -5px;">✏️ Edit</button>
                         </li>
                     `).join('')}
                 </ul>
@@ -1027,7 +1027,7 @@ async function extractDescription(companyId, existingDescription) {
 }
 
 // Edit Co-Founder Functions
-async function showEditFounderModal(founderId) {
+async function showEditFounderModal(founderId, entityType = 'Startup') {
     try {
         const response = await fetch(`/api/co-founders/${founderId}`);
         const founder = await response.json();
@@ -1035,6 +1035,13 @@ async function showEditFounderModal(founderId) {
         if (!response.ok) {
             alert(`Error: ${founder.error || 'Failed to load co-founder'}`);
             return;
+        }
+        
+        // Update modal title based on entity type
+        const label = (entityType === 'VC' || entityType === 'Angel') ? 'Partner' : 'Co-Founder';
+        const modalTitle = document.querySelector('#edit-founder-modal h2');
+        if (modalTitle) {
+            modalTitle.textContent = `✏️ Edit ${label}`;
         }
         
         document.getElementById('founder-id').value = founder.id;
