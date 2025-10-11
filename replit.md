@@ -1,39 +1,77 @@
 # Startup Data Aggregator
 
 ## Overview
-A web application that aggregates startup data from legal sources (primarily TechCrunch RSS feeds) and provides a searchable interface to browse companies, founders, and funding information.
+A web application that aggregates startup data from legal sources, focusing on Philippine startups and their investors. The system tracks companies, VCs, Angels, co-founders, funding history, and provides a searchable interface with entity type classification.
 
 ## Recent Changes (October 11, 2025)
-- Initial project setup
+### Entity Type Classification System
+- Added `entity_type` column to companies table (values: 'Startup', 'VC', 'Angel')
+- Created unified table structure for Startups, VCs, and Angels
+- Updated API with entity_type filtering capability
+- Enhanced frontend with entity type filter dropdown and badges
+- Stats dashboard now shows separate counts for Startups, VCs, and Angels
+
+### Philippine Startup Data Collection
+- Built VC portfolio scraper targeting major Philippine VCs and Angels
+- Successfully scraped 50 Philippine startups from VC portfolios with website URLs
+- Added 5 major Philippine VCs/Angels as separate entities:
+  - Foxmont Capital Partners (VC)
+  - Kickstart Ventures (VC)
+  - Manila Angel Investors Network (Angel)
+  - ICCP SBI Venture Partners (VC)
+  - Kaya Founders (VC)
+- Current database: 59 Startups, 4 VCs, 1 Angel across 14 sectors
+
+### Initial Setup
 - Created PostgreSQL database with schema for companies, co-founders, and funding rounds
 - Built Flask backend API with filtering and search capabilities
 - Implemented TechCrunch RSS feed scraper
 - Created responsive frontend with search/filter functionality
 - Added manual data entry interface for admin use
+- Added location tracking (country, city, region) with automatic extraction
 
 ## Project Architecture
 
 ### Backend (Flask)
 - `app.py`: Main Flask application with REST API endpoints
-  - `/api/companies`: GET (with filters), POST (add new)
+  - `/api/companies`: GET (with filters: sector, funding_stage, entity_type), POST (add new)
   - `/api/companies/<id>`: GET company details
-  - `/api/stats`: Dashboard statistics
+  - `/api/stats`: Dashboard statistics (startups, VCs, angels, sectors)
 - `scraper.py`: TechCrunch RSS feed scraper
+- `vc_portfolio_scraper.py`: Philippine VC portfolio scraper
 
 ### Frontend
 - `templates/index.html`: Main application interface
-- `static/css/style.css`: Responsive styling
+- `static/css/style.css`: Responsive styling with entity type badges
 - `static/js/app.js`: Client-side logic for filtering and display
 
 ### Database Schema
-- **companies**: Main company data
+- **companies**: Unified table for Startups, VCs, and Angels
+  - entity_type field distinguishes between Startup/VC/Angel
+  - Includes website_url, sector, location, source attribution
 - **co_founders**: Founder information
 - **company_founders**: Junction table linking companies and founders
 - **funding_rounds**: Funding history for each company
 
 ## Data Sources
-- TechCrunch RSS feeds (legal, with attribution)
-- Manual entry for data from other sources
+- **Philippine VC Portfolios**: Foxmont, Kickstart, MAIN, ICCP SBI, Kaya Founders
+- **TechCrunch RSS feeds**: Legal, with attribution
+- **Manual entry**: For data from other sources
+
+## Philippine Startup Ecosystem Focus
+The application now focuses on the Philippine startup ecosystem by:
+1. Identifying VCs and Angels active in the Philippines
+2. Extracting their portfolio companies with website URLs
+3. Tracking investor relationships through source attribution
+4. Providing entity type classification to distinguish investors from startups
+
+## Key Features
+- Entity type filtering (Startups, VCs, Angels)
+- Sector and funding stage filtering
+- Website URL tracking for all entities
+- Source attribution for data compliance
+- Location tracking (country, city, region)
+- Interactive dashboard with stats breakdown
 
 ## User Preferences
 None specified yet.
