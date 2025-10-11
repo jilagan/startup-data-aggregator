@@ -253,24 +253,41 @@ Only include actual names of people who are explicitly mentioned as {role_term} 
         
         founders = json.loads(content)
         
-        # Fallback: If AI returns empty and entity is Startup, try regex for CEO mentions
+        # Fallback: If AI returns empty, try regex for founder/CEO mentions in titles
         if (not founders or len(founders) == 0) and entity_type not in ['VC', 'Angel']:
-            # Match: "CompanyName CEO FirstName LastName" (stop at lowercase word)
-            ceo_pattern = rf'{re.escape(company_name)}\s+CEO\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){{0,2}})(?=\s+[a-z]|\s*[,.]|\s*$)'
-            alt_pattern = r'CEO\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})(?=\s+[a-z]|\s*[,.]|\s*$)'
+            # Extract core company name parts for fuzzy matching (e.g., "Soolok" from "Soolok Properties, Inc.")
+            core_company_parts = re.sub(r'\b(Inc|LLC|Ltd|Corp|Co|Properties|Group|Ventures)\b\.?', '', company_name, flags=re.IGNORECASE)
+            core_company_parts = [p.strip() for p in core_company_parts.replace(',', ' ').split() if len(p.strip()) >= 3]
+            
+            founder_patterns = [
+                # "Bryan Kier - Co-Founder at Soolok" (requires exact company name match)
+                r'([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})\s*[-–—]\s*(?:Co-?)?Founder\s+(?:at|of)\s+' + re.escape(company_name),
+                # "John Doe, Founder of CompanyName" (requires exact company name match)
+                r'([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})\s*,\s*(?:Co-?)?Founder\s+(?:at|of)\s+' + re.escape(company_name),
+                # "CompanyName CEO John Doe" (requires exact company name match)
+                rf'{re.escape(company_name)}\s+CEO\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){{0,2}})',
+                # "John Doe - CEO at CompanyName" (requires exact company name match)
+                r'([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})\s*[-–—]\s*CEO\s+(?:at|of)\s+' + re.escape(company_name),
+            ]
             
             for article in news_articles:
                 text = article.get('title', '') + ' ' + article.get('summary', '')
                 # Strip HTML tags
                 text = re.sub(r'<[^>]+>', '', text)
                 
-                match = re.search(ceo_pattern, text)
-                if not match:
-                    match = re.search(alt_pattern, text)
-                
-                if match:
-                    ceo_name = match.group(1).strip()
-                    return [ceo_name]
+                for pattern in founder_patterns:
+                    match = re.search(pattern, text, re.IGNORECASE)
+                    if match:
+                        founder_name = match.group(1).strip()
+                        # Validate it's a real name (has at least first and last name)
+                        if len(founder_name.split()) >= 2:
+                            # Additional validation: ensure company name is actually in the text
+                            # Check if ANY core company part appears in the text (case-insensitive)
+                            text_lower = text.lower()
+                            company_mentioned = any(part.lower() in text_lower for part in core_company_parts)
+                            
+                            if company_mentioned:
+                                return [founder_name]
         
         return founders if isinstance(founders, list) else []
         
@@ -919,12 +936,51 @@ def search_web_for_company(company_name, sector='', country='', entity_type=''):
             title = result.get('title', '')
             description = result.get('description', '')
             
-            # Check if this looks like an official website
-            if any(keyword in url.lower() for keyword in [company_name.lower().replace(' ', ''), 'official']):
+            # Parse URL to get domain
+            import urllib.parse
+            parsed = urllib.parse.urlparse(url)
+            domain = parsed.netloc.lower()
+            
+            # Skip known social media, news, and aggregator domains
+            excluded_domains = [
+                'linkedin.com', 'facebook.com', 'instagram.com', 'twitter.com', 'x.com',
+                'crunchbase.com', 'pitchbook.com', 'rocketreach.co', 'tracxn.com',
+                'techcrunch.com', 'techinasia.com', 'inquirer.net', 'rappler.com',
+                'wikipedia.org', 'bloomberg.com', 'reuters.com', 'forbes.com'
+            ]
+            
+            # Check if domain is excluded (exact match or subdomain)
+            is_excluded = any(domain == excluded or domain.endswith('.' + excluded) for excluded in excluded_domains)
+            
+            if is_excluded:
+                continue  # Skip this result
+            
+            # Extract potential domain keywords from company name
+            # Remove common suffixes and get core name
+            core_name = company_name.lower()
+            for suffix in [' inc.', ' inc', ' ltd.', ' ltd', ' llc', ' corp.', ' corp', ' properties', ' ventures', ' capital', ' group', ',']:
+                core_name = core_name.replace(suffix, '')
+            core_name = core_name.strip()
+            
+            # Get first word and first two words for matching
+            words = core_name.split()
+            first_word = words[0] if words else ''
+            first_two_words = ''.join(words[:2]) if len(words) >= 2 else first_word
+            
+            # Check if this looks like an official website - ONLY check the DOMAIN, not the full URL
+            # Match if: (1) first word in DOMAIN, (2) first two words in DOMAIN, (3) full name with no spaces in DOMAIN, (4) 'official' in DOMAIN
+            # All matches require minimum length to avoid false positives (e.g., "ABC Inc" shouldn't match "abcnews.go.com")
+            core_name_no_spaces = core_name.replace(' ', '')
+            
+            is_match = any([
+                first_word and first_word in domain and len(first_word) >= 4,  # First word in domain (min 4 chars)
+                first_two_words and first_two_words in domain and len(first_two_words) >= 6,  # First two words in domain (min 6 chars)
+                core_name_no_spaces and core_name_no_spaces in domain and len(core_name_no_spaces) >= 4,  # Full name without spaces (min 4 chars)
+                'official' in domain  # Explicit 'official' keyword in domain
+            ])
+            
+            if is_match:
                 if not extracted_data.get('website_url'):
-                    # Extract base URL
-                    import urllib.parse
-                    parsed = urllib.parse.urlparse(url)
                     website_url = f"{parsed.scheme}://{parsed.netloc}/"
                     extracted_data['website_url'] = website_url
                     extracted_data['website_source'] = 'Web Search'

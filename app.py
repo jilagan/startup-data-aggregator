@@ -1202,8 +1202,89 @@ def enrich_company(company_id):
                         # Return empty array if no founders found
                         results['co_founders'] = []
                 else:
-                    # Return empty array if no founders extracted
+                    # Return empty array if no founders extracted from website
                     results['co_founders'] = []
+                
+                # If no founders found from website, try extracting from existing news articles
+                if not results.get('co_founders') or len(results.get('co_founders', [])) == 0:
+                    # Fetch existing news articles from database
+                    cur.execute("""
+                        SELECT title, url, summary 
+                        FROM news_articles 
+                        WHERE company_id = %s 
+                        ORDER BY published_date DESC 
+                        LIMIT 10
+                    """, (company_id,))
+                    
+                    existing_news = cur.fetchall()
+                    if existing_news and len(existing_news) > 0:
+                        # Convert to list of dicts for extraction function
+                        news_articles_list = [
+                            {
+                                'title': article['title'],
+                                'url': article['url'],
+                                'summary': article.get('summary', '')
+                            }
+                            for article in existing_news
+                        ]
+                        
+                        # Try to extract founders from news
+                        try:
+                            founder_names = extract_founders_from_news(
+                                news_articles_list, 
+                                company['name'], 
+                                company.get('entity_type', 'Startup')
+                            )
+                            
+                            if founder_names and len(founder_names) > 0:
+                                founders_from_news = []
+                                for founder_name in founder_names:
+                                    # Validate founder name
+                                    if not is_valid_founder_name(founder_name):
+                                        logger.info(f"Skipping invalid founder name from news: {founder_name}")
+                                        continue
+                                    
+                                    # Check if founder already exists
+                                    cur.execute("SELECT id FROM co_founders WHERE name = %s", (founder_name,))
+                                    existing = cur.fetchone()
+                                    
+                                    if existing:
+                                        founder_id = existing['id']
+                                        
+                                        # Check if this founder was explicitly deleted from THIS company
+                                        cur.execute("""
+                                            SELECT 1 FROM co_founder_change_logs 
+                                            WHERE co_founder_id = %s 
+                                            AND change_description = %s
+                                            ORDER BY changed_at DESC LIMIT 1
+                                        """, (founder_id, f'Deleted co-founder: {founder_name} from company_id: {company_id}'))
+                                        
+                                        was_deleted = cur.fetchone()
+                                        if was_deleted:
+                                            logger.info(f"Skipping re-extraction of deleted founder: {founder_name} for company {company_id}")
+                                            continue
+                                    else:
+                                        cur.execute("""
+                                            INSERT INTO co_founders (name, source) 
+                                            VALUES (%s, %s) RETURNING id
+                                        """, (founder_name, f'Extracted from {company["name"]} news articles'))
+                                        founder_id = cur.fetchone()['id']
+                                    
+                                    # Link founder to company
+                                    cur.execute("""
+                                        INSERT INTO company_founders (company_id, founder_id)
+                                        VALUES (%s, %s) ON CONFLICT DO NOTHING
+                                    """, (company_id, founder_id))
+                                    
+                                    if cur.rowcount > 0:
+                                        founders_from_news.append(founder_name)
+                                
+                                if founders_from_news:
+                                    results['co_founders'] = founders_from_news
+                                    new_values['co_founders'] = founders_from_news
+                        except Exception as e:
+                            logger.error(f"Error extracting founders from existing news: {e}")
+                            # Don't fail the entire request
         
         # Extract news articles with company context (NO PHILIPPINE BIAS!)
         if data_type in ['news', 'all']:
