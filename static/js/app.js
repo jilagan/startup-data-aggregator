@@ -231,6 +231,7 @@ async function showCompanyDetails(companyId) {
                             <strong>${founder.name}</strong>
                             ${founder.title ? ` - ${founder.title}` : ''}
                             ${founder.bio ? `<br><small>${founder.bio}</small>` : ''}
+                            ${founder.source ? `<br><small style="color: #7f8c8d;">📍 Source: ${founder.source}</small>` : ''}
                             <button onclick="showEditFounderModal(${founder.id})" class="btn btn-edit" style="float: right; margin-top: -5px;">✏️ Edit</button>
                         </li>
                     `).join('')}

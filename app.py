@@ -106,7 +106,7 @@ def get_companies():
         
         query = """
             SELECT c.*, 
-                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', cf.id, 'name', cf.name, 'title', cf.title)) 
+                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', cf.id, 'name', cf.name, 'title', cf.title, 'source', cf.source)) 
                        FILTER (WHERE cf.id IS NOT NULL), '[]'::json) as founders,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('round_name', fr.round_name, 'amount', fr.amount, 
                        'currency', fr.currency, 'round_date', fr.round_date, 'investors', fr.investors)) 
@@ -719,9 +719,9 @@ def enrich_company(company_id):
                             founder_id = existing['id']
                         else:
                             cur.execute("""
-                                INSERT INTO co_founders (name) 
-                                VALUES (%s) RETURNING id
-                            """, (founder_name,))
+                                INSERT INTO co_founders (name, source) 
+                                VALUES (%s, %s) RETURNING id
+                            """, (founder_name, f'Extracted from {company["name"]} website'))
                             founder_id = cur.fetchone()['id']
                         
                         # Link founder to company
@@ -785,9 +785,9 @@ def enrich_company(company_id):
                                 founder_id = existing['id']
                             else:
                                 cur.execute("""
-                                    INSERT INTO co_founders (name) 
-                                    VALUES (%s) RETURNING id
-                                """, (founder_name,))
+                                    INSERT INTO co_founders (name, source) 
+                                    VALUES (%s, %s) RETURNING id
+                                """, (founder_name, f'Extracted from {company["name"]} news articles'))
                                 founder_id = cur.fetchone()['id']
                             
                             # Link founder to company

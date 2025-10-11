@@ -4,7 +4,14 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, and Angel investors, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification. The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### Portfolio Refresh Button & News Extraction Improvement (Latest)
+### Founder Source Tracking (Latest)
+- **New Feature**: Co-founders now show their extraction source (website, news articles, web search)
+- **Database Update**: Added `source` column to `co_founders` table
+- **UI Display**: Source displayed as "📍 Source: Extracted from [company] news articles" below each founder
+- **User Impact**: Can now verify founder accuracy by seeing where the data came from
+- **Important Note**: Existing founders extracted before this update have no source. Re-extract news to get source-tracked founders.
+
+### Portfolio Refresh Button & News Extraction Improvement
 - **New Feature**: Added "🔄 Refresh Portfolio" button for VCs/Angels
 - **UI Enhancement**: Portfolio section now always visible for VCs/Angels (even when empty)
 - **Backend Endpoint**: `/api/companies/<id>/extract_portfolio` extracts from BOTH website AND news
