@@ -839,6 +839,113 @@ def extract_from_url():
         logger.error(f"Error extracting from URL: {e}")
         return jsonify({'error': str(e)}), 500
 
+@app.route('/api/companies/<int:company_id>/web-search', methods=['POST'])
+def web_search_enrich(company_id):
+    """Search web for company information and enrich the database"""
+    conn = None
+    cur = None
+    try:
+        data = request.json
+        changed_by = data.get('changed_by', 'Web Search')
+        
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get company info
+        cur.execute("SELECT * FROM companies WHERE id = %s", (company_id,))
+        company = cur.fetchone()
+        if not company:
+            return jsonify({'error': 'Company not found'}), 404
+        
+        # Search for company information
+        from company_auto_extractor import search_web_for_company
+        web_data = search_web_for_company(company['name'], company.get('sector', ''))
+        
+        if not web_data:
+            return jsonify({'error': 'No information found via web search'}), 404
+        
+        results = {}
+        old_values = {}
+        new_values = {}
+        
+        # Update website URL if found
+        if web_data.get('website_url') and not company.get('website_url'):
+            old_values['website_url'] = company.get('website_url')
+            new_values['website_url'] = web_data['website_url']
+            cur.execute("UPDATE companies SET website_url = %s WHERE id = %s", 
+                       (web_data['website_url'], company_id))
+            results['website_url'] = web_data['website_url']
+        
+        # Update description if found
+        if web_data.get('description') and not company.get('description'):
+            old_values['description'] = company.get('description')
+            new_values['description'] = web_data['description']
+            cur.execute("UPDATE companies SET description = %s WHERE id = %s", 
+                       (web_data['description'], company_id))
+            results['description'] = web_data['description']
+        
+        # Update address if found
+        if web_data.get('address') and not company.get('address'):
+            old_values['address'] = company.get('address')
+            new_values['address'] = web_data['address']
+            cur.execute("UPDATE companies SET address = %s WHERE id = %s", 
+                       (web_data['address'], company_id))
+            results['address'] = web_data['address']
+        
+        # Update contact info if found
+        contact_fields = ['email', 'facebook_url', 'linkedin_url']
+        for field in contact_fields:
+            if web_data.get(field) and not company.get(field):
+                old_values[field] = company.get(field)
+                new_values[field] = web_data[field]
+                cur.execute(f"UPDATE companies SET {field} = %s WHERE id = %s", 
+                           (web_data[field], company_id))
+                results[field] = web_data[field]
+        
+        # Log changes
+        if new_values:
+            change_descriptions = []
+            if 'website_url' in new_values:
+                change_descriptions.append(f"Website: Found via web search")
+            if 'description' in new_values:
+                change_descriptions.append(f"Description: Extracted from web")
+            if 'address' in new_values:
+                change_descriptions.append(f"Address: Found via web search")
+            if 'email' in new_values:
+                change_descriptions.append(f"Email: Found via web search")
+            if 'facebook_url' in new_values:
+                change_descriptions.append(f"Facebook: Found via web search")
+            if 'linkedin_url' in new_values:
+                change_descriptions.append(f"LinkedIn: Found via web search")
+            
+            cur.execute("""
+                INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (
+                company_id,
+                changed_by,
+                '; '.join(change_descriptions),
+                psycopg2.extras.Json(old_values),
+                psycopg2.extras.Json(new_values)
+            ))
+        
+        conn.commit()
+        return jsonify({
+            'message': 'Web search completed successfully',
+            'results': results
+        }), 200
+        
+    except Exception as e:
+        logger.error(f"Error in web search enrichment: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 @app.route('/api/co-founders/<int:founder_id>', methods=['GET'])
 def get_co_founder(founder_id):
     """Get a single co-founder's details"""

@@ -461,6 +461,97 @@ Return JSON with any available information:
     
     return {}
 
+def search_web_for_company(company_name, sector=''):
+    """Search the web for company information and extract key details"""
+    import os
+    import requests
+    import re
+    
+    try:
+        # Build search query
+        search_query = f"{company_name} Philippines official website"
+        if sector:
+            search_query += f" {sector}"
+        
+        # Perform web search using Brave Search API
+        api_key = os.environ.get('BRAVE_SEARCH_API_KEY')
+        if not api_key:
+            print("BRAVE_SEARCH_API_KEY not configured")
+            return None
+        
+        # Search for company info
+        headers = {
+            'Accept': 'application/json',
+            'X-Subscription-Token': api_key
+        }
+        
+        response = requests.get(
+            'https://api.search.brave.com/res/v1/web/search',
+            params={'q': search_query, 'count': 5},
+            headers=headers,
+            timeout=10
+        )
+        
+        if response.status_code != 200:
+            print(f"Web search failed: {response.status_code}")
+            return None
+        
+        data = response.json()
+        results = data.get('web', {}).get('results', [])
+        
+        if not results:
+            return None
+        
+        # Extract information from search results
+        extracted_data = {}
+        
+        # Find website URL (look for official domain in first few results)
+        for result in results[:3]:
+            url = result.get('url', '')
+            title = result.get('title', '')
+            description = result.get('description', '')
+            
+            # Check if this looks like an official website
+            if any(keyword in url.lower() for keyword in [company_name.lower().replace(' ', ''), 'official']):
+                if not extracted_data.get('website_url'):
+                    # Extract base URL
+                    import urllib.parse
+                    parsed = urllib.parse.urlparse(url)
+                    extracted_data['website_url'] = f"{parsed.scheme}://{parsed.netloc}/"
+            
+            # Extract description from search results
+            if description and not extracted_data.get('description'):
+                # Clean up description
+                clean_desc = re.sub(r'<[^>]+>', '', description)
+                if len(clean_desc) > 50:
+                    extracted_data['description'] = clean_desc[:200].strip()
+        
+        # Look for contact info in snippets
+        all_text = ' '.join([r.get('description', '') for r in results])
+        
+        # Extract email
+        email_match = re.search(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b', all_text)
+        if email_match:
+            extracted_data['email'] = email_match.group(0)
+        
+        # Extract address (look for common patterns)
+        address_keywords = ['address:', 'located at', 'office at', 'headquarters']
+        for keyword in address_keywords:
+            if keyword in all_text.lower():
+                idx = all_text.lower().index(keyword)
+                potential_address = all_text[idx:idx+200]
+                # Basic address extraction
+                address_match = re.search(r'[A-Za-z0-9\s,.-]{20,100}(?:Philippines|Manila|Makati|BGC)', potential_address)
+                if address_match:
+                    extracted_data['address'] = address_match.group(0).strip()
+                    break
+        
+        return extracted_data if extracted_data else None
+        
+    except Exception as e:
+        print(f"Error in web search: {e}")
+        return None
+
 def auto_extract_company(partial_name, context="Philippine startup"):
     """Main function to auto-extract company information from partial name"""
     
