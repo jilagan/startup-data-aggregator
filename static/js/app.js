@@ -75,6 +75,7 @@ async function showCompanyDetails(companyId) {
             <h2>${company.name}
                 <button onclick="showEditModal(${company.id})" class="btn btn-edit" style="float: right; margin-left: 10px;">✏️ Edit</button>
                 <button onclick="showMergeModal(${company.id}, '${company.name.replace(/'/g, "\\'")}')" class="btn btn-edit" style="float: right; margin-left: 10px; background: #e67e22;">🔗 Merge</button>
+                <button onclick="deleteCompany(${company.id}, '${company.name.replace(/'/g, "\\'")}')" class="btn btn-delete" style="float: right; margin-left: 10px; background: #e74c3c;">🗑️ Delete</button>
                 <a href="/api/companies/${company.id}/export-pdf" download class="btn btn-edit" style="float: right; background: #27ae60; color: white; text-decoration: none;">📄 Export PDF</a>
             </h2>
             ${!company.website_url ? `
@@ -1183,6 +1184,59 @@ async function deleteAllFounders(companyId, founderLabel) {
     } catch (error) {
         console.error('Error deleting all co-founders:', error);
         alert('Failed to delete all co-founders');
+    }
+}
+
+// Delete Company Function
+async function deleteCompany(companyId, companyName) {
+    const confirmMessage = `⚠️ WARNING: This will permanently delete "${companyName}" and ALL related data including:
+    
+• Co-founders/Partners
+• Funding rounds
+• Investor relationships
+• News articles
+• Change logs
+
+This action CANNOT be undone!
+
+Are you absolutely sure you want to delete this company?`;
+    
+    if (!confirm(confirmMessage)) {
+        return;
+    }
+    
+    // Double confirmation for safety
+    const doubleConfirm = prompt(`To confirm deletion, please type the company name exactly: "${companyName}"`);
+    
+    if (doubleConfirm !== companyName) {
+        alert('Deletion cancelled - company name did not match.');
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/companies/${companyId}`, {
+            method: 'DELETE',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                changed_by: 'User'
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            alert(`✅ ${result.message}\n\n${result.summary}`);
+            // Close the modal and refresh the company list
+            document.getElementById('company-details').innerHTML = '';
+            loadCompanies();
+        } else {
+            alert(`❌ Error: ${result.error || 'Failed to delete company'}`);
+        }
+    } catch (error) {
+        console.error('Error deleting company:', error);
+        alert('❌ Failed to delete company. Please try again.');
     }
 }
 

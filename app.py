@@ -2527,6 +2527,91 @@ def merge_companies():
         if conn:
             conn.close()
 
+@app.route('/api/companies/<int:company_id>', methods=['DELETE'])
+def delete_company(company_id):
+    """Delete a company and all related data"""
+    conn = None
+    cur = None
+    try:
+        data = request.get_json(silent=True) or {}
+        changed_by = data.get('changed_by', 'System')
+        
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get company info before deletion
+        cur.execute("SELECT name, entity_type FROM companies WHERE id = %s", (company_id,))
+        company = cur.fetchone()
+        
+        if not company:
+            return jsonify({'error': 'Company not found'}), 404
+        
+        # Track what's being deleted
+        deletions = []
+        
+        # Count related data
+        cur.execute("SELECT COUNT(*) as count FROM company_founders WHERE company_id = %s", (company_id,))
+        founder_count = cur.fetchone()['count']
+        if founder_count > 0:
+            deletions.append(f"{founder_count} co-founder link(s)")
+        
+        cur.execute("SELECT COUNT(*) as count FROM funding_rounds WHERE company_id = %s", (company_id,))
+        funding_count = cur.fetchone()['count']
+        if funding_count > 0:
+            deletions.append(f"{funding_count} funding round(s)")
+        
+        cur.execute("SELECT COUNT(*) as count FROM vc_portfolio WHERE startup_id = %s OR vc_id = %s", (company_id, company_id))
+        portfolio_count = cur.fetchone()['count']
+        if portfolio_count > 0:
+            deletions.append(f"{portfolio_count} investor relationship(s)")
+        
+        cur.execute("SELECT COUNT(*) as count FROM news_articles WHERE company_id = %s", (company_id,))
+        news_count = cur.fetchone()['count']
+        if news_count > 0:
+            deletions.append(f"{news_count} news article(s)")
+        
+        cur.execute("SELECT COUNT(*) as count FROM change_logs WHERE company_id = %s", (company_id,))
+        log_count = cur.fetchone()['count']
+        if log_count > 0:
+            deletions.append(f"{log_count} change log(s)")
+        
+        # Delete all related data
+        cur.execute("DELETE FROM company_founders WHERE company_id = %s", (company_id,))
+        cur.execute("DELETE FROM funding_rounds WHERE company_id = %s", (company_id,))
+        cur.execute("DELETE FROM vc_portfolio WHERE startup_id = %s OR vc_id = %s", (company_id, company_id))
+        cur.execute("DELETE FROM news_articles WHERE company_id = %s", (company_id,))
+        cur.execute("DELETE FROM change_logs WHERE company_id = %s", (company_id,))
+        cur.execute("DELETE FROM co_founder_change_logs WHERE change_description LIKE %s", (f'%company_id: {company_id}%',))
+        
+        # Delete the company itself
+        cur.execute("DELETE FROM companies WHERE id = %s", (company_id,))
+        
+        conn.commit()
+        
+        deletion_summary = f"Deleted: {', '.join(deletions)}" if deletions else "No related data"
+        
+        return jsonify({
+            'message': f"Successfully deleted '{company['name']}' ({company['entity_type']})",
+            'deleted': {
+                'company_id': company_id,
+                'company_name': company['name'],
+                'entity_type': company['entity_type'],
+                'related_data': deletions
+            },
+            'summary': deletion_summary
+        }), 200
+        
+    except Exception as e:
+        logger.error(f"Error deleting company: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 if __name__ == '__main__':
     debug_mode = os.environ.get('FLASK_DEBUG', 'False').lower() == 'true'
     app.run(host='0.0.0.0', port=5000, debug=debug_mode)

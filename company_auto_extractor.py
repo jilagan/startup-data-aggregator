@@ -762,7 +762,8 @@ def extract_from_website(url):
             chunks = (phrase.strip() for line in lines for phrase in line.split("  "))
             text = ' '.join(chunk for chunk in chunks if chunk)
             
-            text = text[:4000]
+            # Increased from 4000 to 8000 to capture footer addresses (addresses often at end of page)
+            text = text[:8000]
             
             prompt = f"""Extract company information from this website text (including footer content):
 
