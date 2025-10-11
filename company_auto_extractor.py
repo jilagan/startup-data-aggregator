@@ -911,13 +911,14 @@ def search_web_for_company(company_name, sector=''):
         
         # Extract address (look for common patterns with source tracking)
         if not extracted_data.get('address'):
-            address_keywords = ['address:', 'located at', 'office at', 'headquarters', 'based in']
+            address_keywords = ['address:', 'located at', 'office at', 'headquarters', 'based in', 'headquartered in']
             for keyword in address_keywords:
                 if keyword in all_text.lower():
                     idx = all_text.lower().index(keyword)
-                    potential_address = all_text[idx:idx+200]
-                    # Basic address extraction
-                    address_match = re.search(r'[A-Za-z0-9\s,.-]{20,100}(?:Philippines|Manila|Makati|BGC|Quezon City|Cebu)', potential_address)
+                    potential_address = all_text[idx+len(keyword):idx+250]
+                    # Extract address - look for street/city/country patterns
+                    # Match patterns like "123 Main St, City, Country" or "City, Country"
+                    address_match = re.search(r'[A-Za-z0-9\s,.-]{15,150}(?:USA|UK|Singapore|India|Indonesia|Vietnam|Thailand|Malaysia|Philippines|Australia|Canada|Germany|France|Japan|China|Korea)', potential_address, re.IGNORECASE)
                     if address_match:
                         extracted_data['address'] = address_match.group(0).strip()
                         extracted_data['address_source'] = 'Web Search Snippets'

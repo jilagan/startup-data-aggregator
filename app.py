@@ -962,16 +962,41 @@ def enrich_company(company_id):
                     inferred_country = None
                     inference_source = None
                     
+                    # Common countries/regions to check for in investor names or funding text
+                    country_patterns = {
+                        'Philippines': ['philippine', 'manila', 'cebu'],
+                        'Singapore': ['singapore', 'singaporean'],
+                        'Indonesia': ['indonesia', 'indonesian', 'jakarta'],
+                        'Vietnam': ['vietnam', 'vietnamese', 'hanoi', 'ho chi minh'],
+                        'Thailand': ['thailand', 'thai', 'bangkok'],
+                        'Malaysia': ['malaysia', 'malaysian', 'kuala lumpur'],
+                        'India': ['india', 'indian', 'bangalore', 'mumbai'],
+                        'USA': ['america', 'us ', 'usa', 'silicon valley', 'california', 'new york'],
+                        'UK': ['uk', 'britain', 'british', 'london'],
+                        'Australia': ['australia', 'australian', 'sydney'],
+                        'Japan': ['japan', 'japanese', 'tokyo'],
+                        'China': ['china', 'chinese', 'beijing', 'shanghai'],
+                        'Korea': ['korea', 'korean', 'seoul'],
+                    }
+                    
                     for row in funding_data:
-                        # Check if funding mentions Philippine government
-                        if row.get('investors') and 'philippine' in row['investors'].lower():
-                            inferred_country = 'Philippines'
-                            inference_source = f"Philippine government funding"
+                        # Check investor's country first (most reliable)
+                        if row.get('investor_country'):
+                            inferred_country = row['investor_country']
+                            inference_source = f"{row.get('investor_name', 'investor')} location"
                             break
-                        # Check if investor is from Philippines
-                        if row.get('investor_country') and 'philippines' in row['investor_country'].lower():
-                            inferred_country = 'Philippines'
-                            inference_source = f"{row.get('investor_name', 'investor')} (Philippine VC)"
+                        
+                        # Check if investor name or funding mentions any country
+                        investor_text = (row.get('investors') or '') + ' ' + (row.get('investor_name') or '')
+                        investor_text_lower = investor_text.lower()
+                        
+                        for country, patterns in country_patterns.items():
+                            if any(pattern in investor_text_lower for pattern in patterns):
+                                inferred_country = country
+                                inference_source = f"Funding from {row.get('investor_name', 'investor')}"
+                                break
+                        
+                        if inferred_country:
                             break
                     
                     # Save inferred country if found and company doesn't have one
