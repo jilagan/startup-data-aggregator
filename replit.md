@@ -4,7 +4,18 @@
 A web application that aggregates startup data from legal sources, focusing on Philippine startups and their investors. The system tracks companies, VCs, Angels, co-founders, funding history, and provides a searchable interface with entity type classification.
 
 ## Recent Changes (October 11, 2025)
-### Context-Based Location Inference (Latest)
+### Multi-Sector Support & Data Validation (Latest)
+- **Multi-Sector Tags**: Companies can now have multiple sectors (e.g., "B2B SaaS, Fintech, Retail Tech")
+- **Database Schema**: Converted sector from varchar to text[] array for multi-tag support
+- **Frontend Multi-Select**: Both Add and Edit forms now support multiple sector selection
+- **Sector Display**: Company details and portfolio views show all sectors joined with commas
+- **Array Filtering**: PostgreSQL array contains operator (@>) used for sector-based filtering
+- **Template Text Validation**: Fixed AI extraction bug that saved prompt template text as actual co-founder data
+- **Founder Name Validation**: Added `is_valid_founder_name()` function to filter out placeholder text like "Founder names if mentioned"
+- **Data Cleanup**: Removed invalid template text from database; validated all founder insertion points
+- **AI Prompt Enhancement**: Updated extraction prompts to use empty arrays instead of text examples
+
+### Context-Based Location Inference
 - **Smart Country Detection**: System now infers country from funding rounds and investor data
 - **Philippine Government Signals**: Detects "Philippine government" in funding rounds → automatically sets country to Philippines
 - **Investor Location**: Uses investor country to infer startup location (e.g., IdeaSpace VC → Philippines)

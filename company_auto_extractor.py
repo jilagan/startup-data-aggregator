@@ -501,13 +501,15 @@ def extract_from_website(url):
 
 {text}
 
-Return JSON with any available information:
+Return JSON with any available information. Use null or empty arrays if information is not found:
 {{
-    "description": "Brief company description",
-    "address": "Physical address if mentioned",
-    "co_founders": ["Founder names if mentioned"],
+    "description": "Brief company description or null",
+    "address": "Physical address or null",
+    "co_founders": [],
     "year_founded": null
-}}"""
+}}
+
+IMPORTANT: Only include actual founder names in co_founders array. If no founders are mentioned, return an empty array []."""
 
             client = get_client()
             response = client.chat.completions.create(

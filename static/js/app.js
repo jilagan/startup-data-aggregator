@@ -53,7 +53,9 @@ function renderCompanies() {
             <p>${company.description ? company.description.substring(0, 150) + '...' : 'No description available'}</p>
             <div class="company-meta">
                 ${company.entity_type ? `<span class="badge badge-entity-type">${company.entity_type}</span>` : ''}
-                ${company.sector ? `<span class="badge badge-sector">${company.sector}</span>` : ''}
+                ${company.sector ? (Array.isArray(company.sector) 
+                    ? company.sector.map(s => `<span class="badge badge-sector">${s}</span>`).join(' ')
+                    : `<span class="badge badge-sector">${company.sector}</span>`) : ''}
                 ${company.funding_stage ? `<span class="badge badge-funding">${company.funding_stage}</span>` : ''}
                 ${company.year_founded ? `<span class="badge badge-year">Founded ${company.year_founded}</span>` : ''}
                 ${company.vcs && company.vcs.length > 0 && company.vcs[0].id ? 
@@ -102,7 +104,7 @@ async function showCompanyDetails(companyId) {
                     <p>
                         ${company.entity_type ? `<strong>Type:</strong> ${company.entity_type}<br>` : ''}
                         ${company.year_founded ? `<strong>Founded:</strong> ${company.year_founded}<br>` : ''}
-                        ${company.sector ? `<strong>Sector:</strong> ${company.sector}<br>` : ''}
+                        ${company.sector ? `<strong>Sector:</strong> ${Array.isArray(company.sector) ? company.sector.join(', ') : company.sector}<br>` : ''}
                         ${company.funding_stage ? `<strong>Funding Stage:</strong> ${company.funding_stage}<br>` : ''}
                         ${company.projected_valuation ? `<strong>Projected Valuation:</strong> $${Number(company.projected_valuation).toLocaleString()}<br>` : ''}
                         ${company.country || company.city ? `<strong>Location:</strong> ${[company.city, company.region, company.country].filter(x => x).join(', ')}<br>` : ''}
@@ -136,7 +138,7 @@ async function showCompanyDetails(companyId) {
                         ${company.portfolio_companies.map(pc => `
                             <li>
                                 <strong>🚀 <a href="#" onclick="showCompanyDetails(${pc.id}); return false;" style="color: inherit; text-decoration: underline;">${pc.name}</a></strong>
-                                ${pc.sector ? ` - ${pc.sector}` : ''}
+                                ${pc.sector ? ` - ${Array.isArray(pc.sector) ? pc.sector.join(', ') : pc.sector}` : ''}
                                 ${pc.description ? `<br><small>${pc.description.substring(0, 100)}${pc.description.length > 100 ? '...' : ''}</small>` : ''}
                                 ${pc.website_url ? `<br><a href="${pc.website_url}" target="_blank">${pc.website_url}</a>` : ''}
                             </li>
@@ -339,11 +341,15 @@ document.getElementById('cancel-add').addEventListener('click', () => {
 document.getElementById('add-company-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     
+    // Get selected sectors as array
+    const sectorSelect = document.getElementById('company-sector');
+    const selectedSectors = Array.from(sectorSelect.selectedOptions).map(opt => opt.value);
+    
     const companyData = {
         name: document.getElementById('company-name').value,
         description: document.getElementById('company-description').value,
         year_founded: document.getElementById('company-year').value ? parseInt(document.getElementById('company-year').value) : null,
-        sector: document.getElementById('company-sector').value,
+        sector: selectedSectors.length > 0 ? selectedSectors : null,
         funding_stage: document.getElementById('company-funding').value,
         website_url: document.getElementById('company-url').value
     };
@@ -396,7 +402,14 @@ async function showEditModal(companyId) {
         document.getElementById('edit-company-name').value = company.name || '';
         document.getElementById('edit-company-description').value = company.description || '';
         document.getElementById('edit-company-year').value = company.year_founded || '';
-        document.getElementById('edit-company-sector').value = company.sector || '';
+        
+        // Handle multiple sector selection
+        const sectorSelect = document.getElementById('edit-company-sector');
+        const companySectors = Array.isArray(company.sector) ? company.sector : (company.sector ? [company.sector] : []);
+        Array.from(sectorSelect.options).forEach(option => {
+            option.selected = companySectors.includes(option.value);
+        });
+        
         document.getElementById('edit-company-funding').value = company.funding_stage || '';
         document.getElementById('edit-company-url').value = company.website_url || '';
         document.getElementById('edit-company-country').value = company.country || '';
@@ -445,11 +458,15 @@ document.getElementById('edit-company-form').addEventListener('submit', async (e
     const investorSelect = document.getElementById('edit-company-investors');
     const selectedInvestors = Array.from(investorSelect.selectedOptions).map(opt => parseInt(opt.value));
     
+    // Get selected sectors as array
+    const sectorSelect = document.getElementById('edit-company-sector');
+    const selectedSectors = Array.from(sectorSelect.selectedOptions).map(opt => opt.value);
+    
     const companyData = {
         name: document.getElementById('edit-company-name').value,
         description: document.getElementById('edit-company-description').value,
         year_founded: document.getElementById('edit-company-year').value ? parseInt(document.getElementById('edit-company-year').value) : null,
-        sector: document.getElementById('edit-company-sector').value,
+        sector: selectedSectors.length > 0 ? selectedSectors : null,
         funding_stage: document.getElementById('edit-company-funding').value,
         website_url: document.getElementById('edit-company-url').value,
         country: document.getElementById('edit-company-country').value,

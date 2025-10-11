@@ -25,6 +25,37 @@ def get_db_connection():
         logger.error(f"Database connection error: {e}")
         raise
 
+def is_valid_founder_name(name):
+    """Validate that founder name is not template text or placeholder"""
+    if not name or not isinstance(name, str):
+        return False
+    
+    name_lower = name.lower().strip()
+    
+    # Filter out template text and placeholders
+    invalid_patterns = [
+        'founder names if mentioned',
+        'if mentioned',
+        'founder name',
+        'co-founder',
+        'placeholder',
+        'unknown',
+        'n/a',
+        'null',
+        'none'
+    ]
+    
+    # Check if name matches any invalid pattern
+    for pattern in invalid_patterns:
+        if pattern in name_lower:
+            return False
+    
+    # Must have at least 2 characters and not be all special characters
+    if len(name.strip()) < 2:
+        return False
+    
+    return True
+
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -197,6 +228,11 @@ def add_company():
         
         if 'founders' in data and data['founders']:
             for founder in data['founders']:
+                # Validate founder name (filter out template text)
+                if not is_valid_founder_name(founder.get('name')):
+                    logger.info(f"Skipping invalid founder name in manual entry: {founder.get('name')}")
+                    continue
+                
                 cur.execute("""
                     INSERT INTO co_founders (name, title, bio)
                     VALUES (%s, %s, %s)
@@ -639,6 +675,11 @@ def enrich_company(company_id):
                 if website_data.get('co_founders'):
                     founders_added = []
                     for founder_name in website_data['co_founders']:
+                        # Validate founder name (filter out template text)
+                        if not is_valid_founder_name(founder_name):
+                            logger.info(f"Skipping invalid founder name: {founder_name}")
+                            continue
+                        
                         # Check if founder already exists
                         cur.execute("SELECT id FROM co_founders WHERE name = %s", (founder_name,))
                         existing = cur.fetchone()
@@ -700,6 +741,11 @@ def enrich_company(company_id):
                     if founder_names and len(founder_names) > 0:
                         founders_from_news = []
                         for founder_name in founder_names:
+                            # Validate founder name (filter out template text)
+                            if not is_valid_founder_name(founder_name):
+                                logger.info(f"Skipping invalid founder name from news: {founder_name}")
+                                continue
+                            
                             # Check if founder already exists
                             cur.execute("SELECT id FROM co_founders WHERE name = %s", (founder_name,))
                             existing = cur.fetchone()
@@ -1027,6 +1073,11 @@ def web_search_enrich(company_id):
         if web_data.get('co_founders') and len(web_data['co_founders']) > 0:
             founders_added = []
             for founder_name in web_data['co_founders']:
+                # Validate founder name (filter out template text)
+                if not is_valid_founder_name(founder_name):
+                    logger.info(f"Skipping invalid founder name from web search: {founder_name}")
+                    continue
+                
                 if founder_name:
                     # Check if co-founder already exists
                     cur.execute("SELECT id FROM co_founders WHERE LOWER(name) = LOWER(%s)", (founder_name,))
