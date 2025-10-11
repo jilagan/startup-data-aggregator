@@ -4,6 +4,16 @@
 A web application that aggregates startup data from legal sources, focusing on Philippine startups and their investors. The system tracks companies, VCs, Angels, co-founders, funding history, and provides a searchable interface with entity type classification.
 
 ## Recent Changes (October 11, 2025)
+### AI-Powered Description Extraction (Latest)
+- Added Gobi-Core, WaveMaker Partners, and Endeavor Catalyst to VC database (now 7 VCs total)
+- Built VC/Angel submission form for easy addition of new investors to crawl
+- Implemented AI description extraction using Replit's OpenAI integration (gpt-4o-mini)
+- Web scraping pipeline extracts text from company websites using BeautifulSoup
+- LLM generates concise professional descriptions (1-2 sentences, <200 chars)
+- Batch auto-extraction processes all companies missing descriptions
+- All AI extractions logged in change_logs with "AI Auto-Extract" attribution
+- Admin Tools UI section with purple gradient design for VC submission and description extraction
+
 ### Edit Functionality with Change Tracking
 - Implemented full edit modal with investor management
 - Added automatic change logs tracking all field changes with before/after values
