@@ -1544,6 +1544,122 @@ def extract_from_url():
         logger.error(f"Error extracting from URL: {e}")
         return jsonify({'error': str(e)}), 500
 
+@app.route('/api/extract-from-article', methods=['POST'])
+def extract_from_article():
+    """Extract companies from an article URL and optionally create them in database"""
+    conn = None
+    cur = None
+    try:
+        data = request.json
+        article_url = data.get('article_url')
+        auto_create = data.get('auto_create', False)
+        changed_by = data.get('changed_by', 'Article Extraction')
+        
+        if not article_url:
+            return jsonify({'error': 'Article URL is required'}), 400
+        
+        # Extract companies from article
+        from company_auto_extractor import extract_companies_from_article
+        extraction_result = extract_companies_from_article(article_url)
+        
+        if 'error' in extraction_result:
+            return jsonify({'error': extraction_result['error']}), 500
+        
+        companies_found = extraction_result.get('companies', [])
+        
+        # If auto_create is enabled, create companies in database
+        if auto_create and companies_found:
+            conn = get_db_connection()
+            cur = conn.cursor(cursor_factory=RealDictCursor)
+            
+            created_companies = []
+            skipped_companies = []
+            
+            for company_data in companies_found:
+                company_name = company_data.get('name')
+                entity_type = company_data.get('entity_type', 'Startup')
+                description = company_data.get('description')
+                
+                if not company_name:
+                    continue
+                
+                # Check if company already exists
+                cur.execute("SELECT id, name FROM companies WHERE LOWER(name) = LOWER(%s)", (company_name,))
+                existing = cur.fetchone()
+                
+                if existing:
+                    skipped_companies.append({
+                        'name': company_name,
+                        'id': existing['id'],
+                        'reason': 'Already exists'
+                    })
+                    continue
+                
+                # Create new company
+                cur.execute("""
+                    INSERT INTO companies (name, entity_type, description, description_source)
+                    VALUES (%s, %s, %s, %s)
+                    RETURNING id, name, entity_type
+                """, (company_name, entity_type, description, 'Article Extraction'))
+                
+                new_company = cur.fetchone()
+                
+                # Log the creation
+                cur.execute("""
+                    INSERT INTO change_logs (company_id, field_name, old_value, new_value, changed_by, change_data)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                """, (
+                    new_company['id'],
+                    'company_created',
+                    None,
+                    company_name,
+                    changed_by,
+                    psycopg2.extras.Json({
+                        'source': 'article_extraction',
+                        'article_url': article_url,
+                        'role_in_article': company_data.get('role_in_article')
+                    })
+                ))
+                
+                created_companies.append({
+                    'id': new_company['id'],
+                    'name': new_company['name'],
+                    'entity_type': new_company['entity_type'],
+                    'role_in_article': company_data.get('role_in_article')
+                })
+            
+            conn.commit()
+            
+            return jsonify({
+                'message': 'Article processed successfully',
+                'total_found': len(companies_found),
+                'created': len(created_companies),
+                'skipped': len(skipped_companies),
+                'companies_found': companies_found,
+                'created_companies': created_companies,
+                'skipped_companies': skipped_companies,
+                'article_url': article_url
+            }), 200
+        else:
+            # Just return extracted data without creating companies
+            return jsonify({
+                'message': 'Companies extracted successfully',
+                'total_found': len(companies_found),
+                'companies': companies_found,
+                'article_url': article_url
+            }), 200
+        
+    except Exception as e:
+        logger.error(f"Error extracting from article: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 @app.route('/api/companies/<int:company_id>/web-search', methods=['POST'])
 def web_search_enrich(company_id):
     """Search web for company information and enrich the database"""
