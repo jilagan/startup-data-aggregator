@@ -4,7 +4,20 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, Angel investors, and Government funding agencies, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification (Startup, VC, Angel, Government). The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### Added Government Entity Type (Latest)
+### Source Priority System for Description Protection (Latest)
+- **Data Quality Protection**: Implemented source priority hierarchy to prevent low-quality data from overwriting high-quality descriptions
+- **Priority Hierarchy**: Manual (5) > Company Website/Schema.org (4) > Wikipedia (3) > Web Search (2) > News (1)
+- **Automatic Blocking**: System automatically blocks description updates from lower-priority sources
+- **Source Tracking**: Added `description_source` column to track data provenance for all descriptions
+- **Complete Coverage**: All description update paths now respect source priority:
+  - Manual edits (PUT/POST) set source to 'Manual' (highest priority)
+  - Website extraction sets source to 'Company Website'
+  - Web search sets source to 'Web Search' or 'Wikipedia'
+  - Portfolio extraction sets source to 'Company Website'
+- **User-Friendly**: Skipped updates return informative messages (e.g., "Skipped: Current description from 'Company Website' has higher priority than 'News'")
+- **Change Logging**: All attempts logged in change_logs for full audit trail
+
+### Added Government Entity Type
 - **New Entity Type**: Added "Government" as a fourth entity type alongside Startup, VC, and Angel
 - **Entity Classification**: Government entities (like DOST) are now properly classified separately from VCs
 - **UI Filter**: Added "Government" option to entity type filter dropdown
