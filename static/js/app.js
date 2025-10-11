@@ -228,6 +228,9 @@ async function showCompanyDetails(companyId) {
                 <h4>
                     👥 ${founderLabel}
                     <button onclick="enrichCompany(${company.id}, 'co_founders')" class="btn btn-enrich">🤖 Extract</button>
+                    ${company.founders && company.founders.length > 0 && company.founders[0].id ? 
+                        `<button onclick="deleteAllFounders(${company.id}, '${founderLabel}')" class="btn btn-delete" style="background-color: #e74c3c; margin-left: 5px;">🗑️ Delete All</button>` 
+                        : ''}
                 </h4>
         `;
         
