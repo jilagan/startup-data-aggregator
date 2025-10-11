@@ -501,7 +501,6 @@ document.getElementById('add-vc-form').addEventListener('submit', async (e) => {
         website_url: document.getElementById('vc-url').value,
         country: document.getElementById('vc-country').value,
         description: document.getElementById('vc-description').value || null,
-        sector: 'Venture Capital',
         source: 'manual'
     };
     
