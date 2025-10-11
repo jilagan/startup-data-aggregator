@@ -943,6 +943,26 @@ def search_web_for_company(company_name, sector='', country='', entity_type=''):
                     extracted_data['description'] = clean_desc[:200].strip()
                     extracted_data['description_source'] = f'Web Search ({url})'
         
+        # Look for LinkedIn and Facebook URLs in search results
+        for result in prioritized_results:
+            url = result.get('url', '')
+            
+            # Extract LinkedIn URL from search results
+            if 'linkedin.com/company/' in url.lower() and not extracted_data.get('linkedin_url'):
+                # Extract full LinkedIn company URL
+                linkedin_match = re.search(r'(https?://(?:www\.)?linkedin\.com/company/[A-Za-z0-9._-]+/?)', url, re.IGNORECASE)
+                if linkedin_match:
+                    extracted_data['linkedin_url'] = linkedin_match.group(1).rstrip('/')
+                    extracted_data['linkedin_source'] = 'Web Search'
+            
+            # Extract Facebook URL from search results
+            if 'facebook.com' in url.lower() and not extracted_data.get('facebook_url'):
+                # Extract full Facebook page URL
+                facebook_match = re.search(r'(https?://(?:www\.)?facebook\.com/[A-Za-z0-9._-]+/?)', url, re.IGNORECASE)
+                if facebook_match:
+                    extracted_data['facebook_url'] = facebook_match.group(1).rstrip('/')
+                    extracted_data['facebook_source'] = 'Web Search'
+        
         # Look for contact info in snippets
         all_text = ' '.join([r.get('description', '') for r in prioritized_results])
         
