@@ -1000,3 +1000,88 @@ def auto_extract_company(partial_name, context="Philippine startup"):
     profile["search_results"] = search_results
     
     return profile
+
+def extract_companies_from_article(article_url):
+    """Extract companies mentioned in an article URL with entity type classification"""
+    
+    # Validate URL
+    is_valid, error_msg = validate_url_safe(article_url)
+    if not is_valid:
+        return {"error": f"Invalid URL: {error_msg}"}
+    
+    try:
+        # Extract article text
+        article_text = extract_text_from_website(article_url)
+        
+        if not article_text or len(article_text) < 100:
+            return {"error": "Could not extract sufficient text from article"}
+        
+        # Use AI to extract companies with entity types
+        client = get_client()
+        
+        prompt = f"""Analyze this article and extract ALL companies mentioned along with their entity type (VC, Angel, Startup, or Government).
+
+Article Text:
+{article_text[:8000]}
+
+Return a JSON array of companies in this exact format:
+[
+    {{
+        "name": "Company Name",
+        "entity_type": "VC" or "Angel" or "Startup" or "Government",
+        "description": "Brief 1-sentence description if mentioned in article (optional)",
+        "role_in_article": "investor" or "portfolio_company" or "mentioned" or "partnership"
+    }}
+]
+
+Rules:
+1. Classify as "VC" if described as: venture capital, VC firm, investment firm, fund
+2. Classify as "Angel" if described as: angel investor, individual investor
+3. Classify as "Startup" if described as: startup, company, tech company, business (not investor)
+4. Classify as "Government" if described as: government agency, ministry, department
+5. Include role_in_article: "investor" for funders, "portfolio_company" for investments, "partnership" for partnerships, "mentioned" for other mentions
+6. Only include companies clearly mentioned, not generic references
+7. Return ONLY the JSON array, no additional text
+
+Example:
+[
+    {{"name": "Sequoia Capital", "entity_type": "VC", "description": "Leading venture capital firm", "role_in_article": "investor"}},
+    {{"name": "Stripe", "entity_type": "Startup", "description": "Payment processing platform", "role_in_article": "portfolio_company"}}
+]"""
+
+        response = client.chat.completions.create(
+            model=get_model(),
+            messages=[
+                {"role": "system", "content": "You are a company extraction expert. Extract company information from articles and return valid JSON only."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.2
+        )
+        
+        content = response.choices[0].message.content
+        if content:
+            content = content.strip()
+        else:
+            return {"error": "AI returned empty response"}
+        
+        # Clean up JSON formatting
+        if content.startswith("```"):
+            content = re.sub(r'^```json?\s*', '', content)
+            content = re.sub(r'\s*```$', '', content)
+        
+        companies = json.loads(content)
+        
+        if not isinstance(companies, list):
+            return {"error": "AI returned invalid format"}
+        
+        return {
+            "companies": companies,
+            "article_url": article_url,
+            "total_found": len(companies)
+        }
+        
+    except json.JSONDecodeError as e:
+        return {"error": f"Failed to parse AI response: {e}"}
+    except Exception as e:
+        print(f"Failed to extract companies from article: {e}")
+        return {"error": str(e)}
