@@ -758,7 +758,7 @@ def extract_description(company_id):
         cur = conn.cursor(cursor_factory=RealDictCursor)
         
         # Get company details including current description
-        cur.execute("SELECT id, name, entity_type, website_url, description FROM companies WHERE id = %s", (company_id,))
+        cur.execute("SELECT id, name, entity_type, website_url, description, description_source FROM companies WHERE id = %s", (company_id,))
         company = cur.fetchone()
         
         if not company:
@@ -770,6 +770,15 @@ def extract_description(company_id):
         # Get mode from request (replace or append)
         mode = request.json.get('mode', 'replace') if request.json else 'replace'
         changed_by = request.json.get('changed_by', 'AI Auto-Extract') if request.json else 'AI Auto-Extract'
+        new_source = 'Company Website'  # This endpoint extracts from company website
+        
+        # Check source priority - only update if new source has higher/equal priority
+        current_source = company.get('description_source')
+        if not should_update_field(current_source, new_source):
+            return jsonify({
+                'message': f'Skipped: Current description from "{current_source}" has higher priority than "{new_source}"',
+                'description': company.get('description')
+            }), 200
         
         # Extract description from website
         extracted_description = get_description_from_url(
@@ -792,12 +801,12 @@ def extract_description(company_id):
             final_description = extracted_description
             change_description = f"Description: AI-extracted from website - '{extracted_description}'"
         
-        # Update company with final description
+        # Update company with final description and source
         cur.execute("""
             UPDATE companies 
-            SET description = %s, updated_at = NOW() 
+            SET description = %s, description_source = %s, updated_at = NOW() 
             WHERE id = %s
-        """, (final_description, company_id))
+        """, (final_description, new_source, company_id))
         
         # Log the change with mode information
         cur.execute("""
@@ -1526,6 +1535,7 @@ def web_search_enrich(company_id):
         results = {}
         old_values = {}
         new_values = {}
+        new_source = 'Web Search'
         
         # Update website URL if found
         if web_data.get('website_url') and not company.get('website_url'):
@@ -1535,13 +1545,17 @@ def web_search_enrich(company_id):
                        (web_data['website_url'], company_id))
             results['website_url'] = web_data['website_url']
         
-        # Update description if found
-        if web_data.get('description') and not company.get('description'):
-            old_values['description'] = company.get('description')
-            new_values['description'] = web_data['description']
-            cur.execute("UPDATE companies SET description = %s WHERE id = %s", 
-                       (web_data['description'], company_id))
-            results['description'] = web_data['description']
+        # Update description if found and source priority allows
+        if web_data.get('description'):
+            current_source = company.get('description_source')
+            if should_update_field(current_source, new_source):
+                old_values['description'] = company.get('description')
+                new_values['description'] = web_data['description']
+                cur.execute("UPDATE companies SET description = %s, description_source = %s WHERE id = %s", 
+                           (web_data['description'], new_source, company_id))
+                results['description'] = web_data['description']
+            else:
+                logger.info(f"Skipped updating description: current source '{current_source}' has higher priority than '{new_source}'")
         
         # Update location fields (country, city) if found - accept partial data
         location_fields = ['country', 'city', 'address']
