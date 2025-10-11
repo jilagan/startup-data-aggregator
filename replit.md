@@ -4,11 +4,13 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, and Angel investors, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification. The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### Portfolio Refresh Button (Latest)
+### Portfolio Refresh Button & News Extraction Improvement (Latest)
 - **New Feature**: Added "🔄 Refresh Portfolio" button for VCs/Angels
 - **UI Enhancement**: Portfolio section now always visible for VCs/Angels (even when empty)
 - **Backend Endpoint**: `/api/companies/<id>/extract_portfolio` extracts from BOTH website AND news
-- **User Impact**: VCs can now manually refresh their portfolio companies without extracting news
+- **News Extraction Increase**: News extraction now fetches **20 articles instead of 5** (4x more data for AI extraction)
+- **API Limitation**: Brave Search API maximum is 20 results per request, so this is the maximum supported
+- **User Impact**: VCs can now manually refresh their portfolio companies. Much more comprehensive news data means better extraction of portfolio companies, investors, and funding information.
 - **Important Limitation**: Many modern VC websites (like Kickstart) load portfolios dynamically with JavaScript - static scraping can't access this data. The system relies primarily on news articles for portfolio extraction, which is more reliable.
 
 ### Merge Duplicate Relationships Fix
