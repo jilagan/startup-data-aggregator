@@ -8,7 +8,9 @@ This project is a web application designed to aggregate and manage data for star
 - **Context-Aware UI**: Display "Partners" for VCs/Angels and "Co-Founders" for Startups
 - **Dynamic Titles**: Section headers and buttons automatically adjust based on entity type
 - **Edit Modal Update**: Edit founder modal title changes to "Edit Partner" for VCs/Angels
-- **User Impact**: VCs like IdeaSpace Foundation now show "👥 Partners" section instead of "Co-Founders"
+- **AI Extraction Update**: News extraction now uses "partners" terminology for VCs/Angels instead of "founders"
+- **Smart Prompts**: AI prompts differentiate between VC partners and startup founders to avoid confusion
+- **User Impact**: VCs like IdeaSpace Foundation now show "👥 Partners" section and extract partners (e.g., "Manny V. Pangilinan") from news
 
 ### Sector Extraction from News Articles
 - **New AI Extraction**: Added `extract_sector_from_news()` function to identify industry/sector tags from news articles
