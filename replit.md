@@ -4,7 +4,13 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, and Angel investors, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification. The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### Sector Extraction from News Articles (Latest)
+### Entity-Type Aware Labels: Partners vs Co-Founders (Latest)
+- **Context-Aware UI**: Display "Partners" for VCs/Angels and "Co-Founders" for Startups
+- **Dynamic Titles**: Section headers and buttons automatically adjust based on entity type
+- **Edit Modal Update**: Edit founder modal title changes to "Edit Partner" for VCs/Angels
+- **User Impact**: VCs like IdeaSpace Foundation now show "👥 Partners" section instead of "Co-Founders"
+
+### Sector Extraction from News Articles
 - **New AI Extraction**: Added `extract_sector_from_news()` function to identify industry/sector tags from news articles
 - **Automatic Tagging**: When news is extracted, AI now analyzes articles and extracts sector tags (e.g., "HR Tech", "Fintech", "AI/ML")
 - **Smart Updates**: Only extracts sectors for companies that don't already have tags

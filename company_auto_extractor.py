@@ -158,8 +158,9 @@ def extract_founders_from_news(news_articles, company_name, entity_type='Startup
     
     # Create context-aware prompts based on entity type
     if entity_type in ['VC', 'Angel']:
+        role_term = "partners"
         context_instruction = f"""CRITICAL CONTEXT: {company_name} is a {entity_type} (venture capital firm/investor).
-You must extract ONLY the founders/partners of the {entity_type} firm itself.
+You must extract ONLY the partners/founding partners of the {entity_type} firm itself.
 
 DO NOT extract:
 - Founders of portfolio companies that {company_name} has invested in
@@ -167,10 +168,18 @@ DO NOT extract:
 - Anyone described as leading a startup that received funding
 
 DO extract:
-- Founders of {company_name} itself
-- Managing partners or founding partners of {company_name}
-- People who founded or co-founded the {entity_type} firm"""
+- Founding partners or managing partners of {company_name}
+- People who founded or established the {entity_type} firm
+- Key partners at {company_name}
+
+Look for phrases like:
+- "managing partner at {company_name}"
+- "founding partner of {company_name}"
+- "{company_name} was founded by..."
+- "partners at {company_name} include..."
+"""
     else:
+        role_term = "founders"
         context_instruction = f"""CRITICAL CONTEXT: {company_name} is a startup/company.
 Extract the founders or co-founders of {company_name} itself.
 
@@ -180,24 +189,25 @@ Look for phrases like:
 - "CEO and founder...", "founded in... by..."
 """
     
-    prompt = f"""Analyze these news articles about {company_name} and extract founder names.
+    prompt = f"""Analyze these news articles about {company_name} and extract {role_term} names.
 
 {context_instruction}
 
 News Articles:
 {news_text}
 
-Return a JSON array of founder names only. If no founders are mentioned, return an empty array [].
+Return a JSON array of {role_term} names only. If no {role_term} are mentioned, return an empty array [].
 Example format: ["John Doe", "Jane Smith"]
 
-Only include actual names of people who are explicitly mentioned as founders or co-founders of {company_name}."""
+Only include actual names of people who are explicitly mentioned as {role_term} of {company_name}."""
 
     try:
         client = get_client()
+        system_message = f"You are a data extraction expert. Extract {role_term} names from news articles and return valid JSON only."
         response = client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[
-                {"role": "system", "content": "You are a data extraction expert. Extract founder names from news articles and return valid JSON only."},
+                {"role": "system", "content": system_message},
                 {"role": "user", "content": prompt}
             ],
             temperature=0.3
