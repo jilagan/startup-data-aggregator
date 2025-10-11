@@ -373,6 +373,14 @@ async function showEditModal(companyId) {
         const investors = await investorsResponse.json();
         currentEditingCompany = company;
         
+        // Show web search banner if website URL is missing
+        const webSearchBanner = document.getElementById('edit-web-search-banner');
+        if (!company.website_url) {
+            webSearchBanner.style.display = 'block';
+        } else {
+            webSearchBanner.style.display = 'none';
+        }
+        
         document.getElementById('edit-company-id').value = company.id;
         document.getElementById('edit-company-name').value = company.name || '';
         document.getElementById('edit-company-description').value = company.description || '';
@@ -717,6 +725,62 @@ async function webSearchEnrich(companyId) {
             if (extracted.length > 0) {
                 alert('Successfully found:\n\n' + extracted.join('\n'));
                 showCompanyDetails(companyId);
+            } else {
+                alert('No new information found via web search.');
+            }
+        } else {
+            alert(`Web search failed: ${result.error || 'Unknown error'}`);
+        }
+    } catch (error) {
+        console.error('Error in web search:', error);
+        alert('Network error: Unable to connect to server');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+    }
+}
+
+async function webSearchEnrichFromEdit() {
+    const companyId = document.getElementById('edit-company-id').value;
+    const btn = event.target;
+    btn.disabled = true;
+    const originalText = btn.textContent;
+    btn.textContent = '🔍 Searching...';
+    
+    try {
+        const response = await fetch(`/api/companies/${companyId}/web-search`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                changed_by: 'Web Search'
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            // Update form fields with found data
+            if (result.results.website_url) {
+                document.getElementById('edit-company-url').value = result.results.website_url;
+            }
+            if (result.results.description) {
+                document.getElementById('edit-company-description').value = result.results.description;
+            }
+            
+            const extracted = [];
+            if (result.results.website_url) extracted.push(`Website: ${result.results.website_url}`);
+            if (result.results.description) extracted.push(`Description: ${result.results.description.substring(0, 50)}...`);
+            if (result.results.address) extracted.push(`Address: ${result.results.address}`);
+            if (result.results.email) extracted.push(`Email: ${result.results.email}`);
+            if (result.results.facebook_url) extracted.push(`Facebook URL`);
+            if (result.results.linkedin_url) extracted.push(`LinkedIn URL`);
+            
+            if (extracted.length > 0) {
+                alert('Successfully found:\n\n' + extracted.join('\n') + '\n\nForm fields have been updated. Click "Update Company" to save.');
+                // Hide the banner after successful search
+                document.getElementById('edit-web-search-banner').style.display = 'none';
             } else {
                 alert('No new information found via web search.');
             }

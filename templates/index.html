@@ -153,6 +153,15 @@
             <div class="modal-content">
                 <span class="close-edit">&times;</span>
                 <h2>Edit Company</h2>
+                <div id="edit-web-search-banner" style="display: none; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 12px; border-radius: 8px; margin-bottom: 15px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <div style="color: white; flex: 1;">
+                            <strong>🔍 Need More Info?</strong>
+                            <p style="margin: 3px 0 0 0; font-size: 0.85em; opacity: 0.9;">Search the web to auto-fill website, description, and contact info</p>
+                        </div>
+                        <button type="button" onclick="webSearchEnrichFromEdit()" class="btn" style="background: white; color: #667eea; font-weight: bold; white-space: nowrap;">🌐 Search Web</button>
+                    </div>
+                </div>
                 <form id="edit-company-form">
                     <input type="hidden" id="edit-company-id">
                     <div class="form-group">
