@@ -4,7 +4,15 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, Angel investors, and Government funding agencies, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification (Startup, VC, Angel, Government). The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### Multi-Page Crawling for Address & Contact Extraction (Latest)
+### LinkedIn & Facebook URL Extraction from Web Search (Latest)
+- **Bug Fix**: Web search now extracts full LinkedIn and Facebook URLs from search results
+- **Before**: Only stored "linkedin.com" or "facebook.com" (incomplete URLs)
+- **After**: Properly extracts full URLs like "https://www.linkedin.com/company/prosperna"
+- **Source Tracking**: URLs tracked with "Web Search" source for provenance
+- **Implementation**: Regex extraction from Brave Search API results
+- **Tested**: Successfully extracts LinkedIn and Facebook URLs for companies like Prosperna
+
+### Multi-Page Crawling for Address & Contact Extraction
 - **Intelligent Web Crawling**: System now crawls multiple pages (About Us, Contact, Locations) to find information
 - **Smart Link Discovery**: Automatically finds and follows relevant links on company websites
 - **Security**: SSRF-safe validation - only follows same-domain links
