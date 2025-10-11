@@ -92,7 +92,7 @@ async function showCompanyDetails(companyId) {
                         ${company.year_founded ? `<strong>Founded:</strong> ${company.year_founded}<br>` : ''}
                         ${company.sector ? `<strong>Sector:</strong> ${company.sector}<br>` : ''}
                         ${company.funding_stage ? `<strong>Funding Stage:</strong> ${company.funding_stage}<br>` : ''}
-                        ${company.projected_valuation ? `<strong>Projected Valuation:</strong> $${company.projected_valuation}M<br>` : ''}
+                        ${company.projected_valuation ? `<strong>Projected Valuation:</strong> $${Number(company.projected_valuation).toLocaleString()}<br>` : ''}
                         ${company.country || company.city ? `<strong>Location:</strong> ${[company.city, company.region, company.country].filter(x => x).join(', ')}<br>` : ''}
                         ${company.website_url ? `<strong>Website:</strong> <a href="${company.website_url}" target="_blank">${company.website_url}</a><br>` : ''}
                     </p>
@@ -109,6 +109,25 @@ async function showCompanyDetails(companyId) {
                             <li>
                                 <strong>${vc.entity_type === 'Angel' ? '👼' : '💼'} ${vc.name}</strong> (${vc.entity_type})
                                 ${vc.website_url ? `<br><a href="${vc.website_url}" target="_blank">${vc.website_url}</a>` : ''}
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+            `;
+        }
+        
+        // Funding Rounds Section
+        if (company.funding_rounds && company.funding_rounds.length > 0 && company.funding_rounds[0].round_name) {
+            detailsHTML += `
+                <div class="detail-section">
+                    <h4>💰 Funding Rounds</h4>
+                    <ul class="funding-list">
+                        ${company.funding_rounds.map(round => `
+                            <li>
+                                <strong>${round.round_name}</strong>
+                                ${round.amount ? ` - ${round.currency || 'USD'} ${Number(round.amount).toLocaleString()}` : ''}
+                                ${round.round_date ? `<br><small>Date: ${new Date(round.round_date).toLocaleDateString()}</small>` : ''}
+                                ${round.investors ? `<br><small>Investors: ${round.investors}</small>` : ''}
                             </li>
                         `).join('')}
                     </ul>
