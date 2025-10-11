@@ -73,6 +73,17 @@ async function showCompanyDetails(companyId) {
             <h2>${company.name}
                 <button onclick="showEditModal(${company.id})" class="btn btn-edit" style="float: right;">✏️ Edit</button>
             </h2>
+            ${!company.website_url ? `
+                <div class="enrich-section" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <div style="color: white;">
+                            <strong>🔍 Missing Information</strong>
+                            <p style="margin: 5px 0 0 0; font-size: 0.9em; opacity: 0.9;">Search the web to find website, description, address, and contact info</p>
+                        </div>
+                        <button onclick="webSearchEnrich(${company.id})" class="btn" style="background: white; color: #667eea; font-weight: bold;">🌐 Search Web</button>
+                    </div>
+                </div>
+            ` : ''}
             <div class="enrich-section">
                 <h4>
                     📝 Description
@@ -674,6 +685,52 @@ document.getElementById('extract-from-url-btn')?.addEventListener('click', async
         btn.textContent = '🤖 Extract';
     }
 });
+
+async function webSearchEnrich(companyId) {
+    const btn = event.target;
+    btn.disabled = true;
+    const originalText = btn.textContent;
+    btn.textContent = '🔍 Searching...';
+    
+    try {
+        const response = await fetch(`/api/companies/${companyId}/web-search`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                changed_by: 'Web Search'
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            const extracted = [];
+            if (result.results.website_url) extracted.push(`Website: ${result.results.website_url}`);
+            if (result.results.description) extracted.push(`Description: ${result.results.description.substring(0, 50)}...`);
+            if (result.results.address) extracted.push(`Address: ${result.results.address}`);
+            if (result.results.email) extracted.push(`Email: ${result.results.email}`);
+            if (result.results.facebook_url) extracted.push(`Facebook URL found`);
+            if (result.results.linkedin_url) extracted.push(`LinkedIn URL found`);
+            
+            if (extracted.length > 0) {
+                alert('Successfully found:\n\n' + extracted.join('\n'));
+                showCompanyDetails(companyId);
+            } else {
+                alert('No new information found via web search.');
+            }
+        } else {
+            alert(`Web search failed: ${result.error || 'Unknown error'}`);
+        }
+    } catch (error) {
+        console.error('Error in web search:', error);
+        alert('Network error: Unable to connect to server');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+    }
+}
 
 async function enrichCompany(companyId, dataType) {
     const btn = event.target;
