@@ -4,7 +4,14 @@
 This project is a web application designed to aggregate and manage data for startups, VCs, and Angel investors, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification. The system aims to be a comprehensive resource for understanding the landscape of Philippine startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## Recent Changes (October 11, 2025)
-### Founder Source Tracking (Latest)
+### Co-Founder Delete Functionality (Latest)
+- **New Feature**: Added "🗑️ Delete" button for each co-founder with confirmation dialog
+- **Backend Endpoint**: DELETE `/api/co-founders/<id>` removes founders and logs the deletion
+- **Change Tracking**: Deletions are logged in `co_founder_change_logs` with complete founder data preserved
+- **User Impact**: Can now remove incorrectly extracted founders (e.g., VC portfolio founders mistakenly tagged as VC partners)
+- **Safe Implementation**: Deletes junction table relationships first, then main record; includes error handling and rollback
+
+### Founder Source Tracking
 - **New Feature**: Co-founders now show their extraction source (website, news articles, web search)
 - **Database Update**: Added `source` column to `co_founders` table
 - **UI Display**: Source displayed as "📍 Source: Extracted from [company] news articles" below each founder
