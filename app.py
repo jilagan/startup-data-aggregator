@@ -56,6 +56,37 @@ def is_valid_founder_name(name):
     
     return True
 
+def convert_to_date(date_value):
+    """Convert various date formats to PostgreSQL-compatible date string"""
+    if date_value is None:
+        return None
+    
+    # If it's a string, try to parse and validate it
+    if isinstance(date_value, str):
+        date_value = date_value.strip()
+        
+        # If it's just a year (YYYY), convert to January 1st
+        if len(date_value) == 4 and date_value.isdigit():
+            return f"{date_value}-01-01"
+        
+        # Try to parse as full date (YYYY-MM-DD)
+        if len(date_value) == 10:
+            try:
+                # Validate the date by parsing it
+                datetime.strptime(date_value, '%Y-%m-%d')
+                return date_value  # Valid date, return as-is
+            except ValueError:
+                # Invalid date format or values (e.g., month 13, day 32)
+                return None
+    
+    # If it's an integer year, convert to January 1st
+    if isinstance(date_value, int):
+        if 1900 <= date_value <= 2100:  # Sanity check for valid year range
+            return f"{date_value}-01-01"
+    
+    # If we can't convert it, return None
+    return None
+
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -256,7 +287,7 @@ def add_company():
                     round_data.get('round_name'),
                     round_data.get('amount'),
                     round_data.get('currency', 'USD'),
-                    round_data.get('round_date'),
+                    convert_to_date(round_data.get('round_date')),
                     round_data.get('investors')
                 ))
         
@@ -815,7 +846,7 @@ def enrich_company(company_id):
                                         round_info.get('round_name'),
                                         round_info.get('amount'),
                                         round_info.get('currency', 'USD'),
-                                        round_info.get('round_date'),
+                                        convert_to_date(round_info.get('round_date')),
                                         round_info.get('investors')
                                     ))
                                     funding_rounds_added.append(
