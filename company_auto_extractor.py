@@ -365,6 +365,10 @@ def extract_founders_from_news(articles, company_name, entity_type='Startup'):
     if not news_text.strip():
         return []
     
+    # DEBUG: Print what we're sending to AI
+    print(f"DEBUG - News text being sent to AI for {company_name}:")
+    print(news_text[:500])
+    
     client = get_client()
     
     # Different prompts based on entity type
