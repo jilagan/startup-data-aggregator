@@ -39,6 +39,7 @@ None specified yet.
 - Emphasis on audit trails and `change_logs` for data integrity.
 - Prioritization of structured data sources in web searches.
 - Robust error handling, validation, and SSRF protection.
+- **AI Format Resilience**: All extraction code handles both singular (`"role"`) and plural (`"roles"`) formats from AI, plus both string and object formats, ensuring consistent operation despite AI output variability.
 
 ## External Dependencies
 - **PostgreSQL**: Primary database.

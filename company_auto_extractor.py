@@ -395,16 +395,17 @@ def extract_founders_from_news(articles, company_name, entity_type='Startup'):
 
 Return a JSON array of people with their roles:
 [
-    {{"name": "Person Name", "role": "{role_instruction}"}},
+    {{"name": "Person Name", "roles": ["{role_instruction}"]}},
     ...
 ]
 
 Rules:
 - Only extract people clearly associated with {company_name}
-- Extract specific roles: {role_instruction}
+- Extract specific roles as array: ["CEO"], ["Co-Founder", "CTO"], etc.
 - Skip generic mentions or people from other companies
 - Return empty array [] if no {role_label} found
 - Names must be real full names (first + last name)
+- Multiple roles per person should be in the roles array
 
 Return valid JSON only."""
 

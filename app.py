@@ -1317,7 +1317,15 @@ def enrich_company(company_id):
                             
                             if founder_names and len(founder_names) > 0:
                                 founders_from_news = []
-                                for founder_name in founder_names:
+                                for founder_item in founder_names:
+                                    # Handle both string format and object format
+                                    if isinstance(founder_item, str):
+                                        founder_name = founder_item
+                                    elif isinstance(founder_item, dict):
+                                        founder_name = founder_item.get('name')
+                                    else:
+                                        continue
+                                    
                                     # Validate founder name
                                     if not is_valid_founder_name(founder_name):
                                         logger.info(f"Skipping invalid founder name from news: {founder_name}")
@@ -1450,7 +1458,13 @@ def enrich_company(company_id):
                         people_added = []
                         for person_data in people_with_roles:
                             person_name = person_data.get('name')
-                            person_roles = person_data.get('roles', ['Co-Founder'])
+                            # Handle both "roles" (array) and "role" (singular) for backward compatibility
+                            if 'roles' in person_data:
+                                person_roles = person_data['roles'] if isinstance(person_data['roles'], list) else [person_data['roles']]
+                            elif 'role' in person_data:
+                                person_roles = [person_data['role']] if person_data['role'] else ['Co-Founder']
+                            else:
+                                person_roles = ['Co-Founder']
                             
                             # Validate name
                             if not is_valid_founder_name(person_name):
