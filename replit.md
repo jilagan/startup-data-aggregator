@@ -22,7 +22,7 @@ None specified yet.
 - **Frontend**: HTML templates, CSS, and client-side JavaScript.
 - **Database**: PostgreSQL with a unified `companies` table supporting multiple `entity_type` (text array) and `aliases` (text array). Includes tables for `co_founders`, `funding_rounds`, `change_logs`, and `news_articles`.
 - **Key Features**:
-  - **AI-Powered Data Extraction**: Extracts descriptions, founders, investors, funding, valuations, contact information, and sectors from articles, websites, and Wikipedia with multi-source fallbacks (Website → Web Search → News). Includes automatic founding year extraction from news.
+  - **AI-Powered Data Extraction**: Extracts descriptions, founders, investors, funding, valuations, contact information, and sectors from articles, websites, and Wikipedia with multi-source fallbacks (Website → Web Search → News). Includes automatic founding year extraction from news. Web searches include website domain to disambiguate generic company names (prevents confusion for names like "Honest", "Simple", etc.).
   - **Multi-Entity-Type System**: Companies can have multiple entity types (e.g., {Startup, VC}), with UI displaying "Startup + VC" badges.
   - **Alias Tracking**: Prevents re-extraction of merged/deleted companies by checking `name` and `aliases`.
   - **Comprehensive Search & Filtering**: Filters by entity type, sector, funding stage, and full-text search.

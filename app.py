@@ -932,7 +932,8 @@ def extract_description(company_id):
                 company['name'],
                 sector=company.get('sector', ''),
                 country=company.get('country', ''),
-                entity_type=company.get('entity_type', '')
+                entity_type=company.get('entity_type', ''),
+                website_url=company.get('website_url', '')
             )
             if web_data and web_data.get('description'):
                 extracted_description = web_data['description']
@@ -1060,7 +1061,8 @@ def enrich_company(company_id):
                     company['name'], 
                     sector=company.get('sector', ''),
                     country=company.get('country', ''),
-                    entity_type=company.get('entity_type', '')
+                    entity_type=company.get('entity_type', ''),
+                    website_url=company.get('website_url', '')
                 )
                 if web_data:
                     contact_data = web_data if contact_data is None else {**contact_data, **web_data}
@@ -1159,7 +1161,8 @@ def enrich_company(company_id):
                     company['name'], 
                     sector=company.get('sector', ''),
                     country=company.get('country', ''),
-                    entity_type=company.get('entity_type', '')
+                    entity_type=company.get('entity_type', ''),
+                    website_url=company.get('website_url', '')
                 )
                 if web_data:
                     website_data = web_data if website_data is None else {**website_data, **web_data}
@@ -2367,7 +2370,8 @@ def web_search_enrich(company_id):
                 company['name'], 
                 sector=company.get('sector', ''),
                 country=company.get('country', ''),
-                entity_type=company.get('entity_type', '')
+                entity_type=company.get('entity_type', ''),
+                website_url=company.get('website_url', '')
             )
         
         if not web_data:

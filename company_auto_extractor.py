@@ -1111,9 +1111,21 @@ def search_for_web_results(company_name, context="", result_count=8):
     return []
 
 # Alias for backward compatibility
-def get_web_search_options(company_name, sector="", country="", entity_type="", result_count=8):
+def get_web_search_options(company_name, sector="", country="", entity_type="", website_url="", result_count=8):
     """Alias for search_for_web_results with additional context parameters"""
     context_parts = []
+    
+    # Extract domain from website URL to help disambiguate generic company names
+    if website_url:
+        try:
+            from urllib.parse import urlparse
+            domain = urlparse(website_url).netloc or urlparse(website_url).path
+            domain = domain.replace('www.', '')
+            if domain:
+                context_parts.append(domain)
+        except:
+            pass
+    
     if sector:
         if isinstance(sector, list):
             context_parts.extend(sector)
@@ -1125,10 +1137,10 @@ def get_web_search_options(company_name, sector="", country="", entity_type="", 
     context = " ".join(context_parts) if context_parts else ""
     return search_for_web_results(company_name, context, result_count)
 
-def search_web_for_company(company_name, sector="", country="", entity_type=""):
+def search_web_for_company(company_name, sector="", country="", entity_type="", website_url=""):
     """Search web and automatically extract data from the best result"""
     # Get web search results
-    search_results = get_web_search_options(company_name, sector, country, entity_type, result_count=5)
+    search_results = get_web_search_options(company_name, sector, country, entity_type, website_url, result_count=5)
     
     if not search_results:
         return None
