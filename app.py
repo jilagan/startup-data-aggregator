@@ -2328,6 +2328,73 @@ def extract_from_article():
                             'type': relationship_type
                         })
             
+            # VALIDATION LAYER: Ensure people are linked to primary company
+            primary_company = extraction_result.get('primary_company', {})
+            primary_company_id = primary_company.get('id')
+            primary_company_name = primary_company.get('name')
+            primary_confidence = primary_company.get('confidence', 0.0)
+            
+            if primary_company_id and primary_confidence > 0.9:
+                print(f"🛡️ VALIDATION: Ensuring all people are linked to primary company: {primary_company_name} (ID: {primary_company_id})")
+                
+                # Collect all unique people extracted from the article
+                all_people = set()
+                for company_data in companies_found:
+                    for person_data in company_data.get('people', []):
+                        person_name = person_data.get('name')
+                        if person_name and is_valid_founder_name(person_name):
+                            all_people.add(person_name)
+                
+                # Ensure each person is linked to the primary company
+                people_auto_linked = []
+                for person_name in all_people:
+                    # Find person ID
+                    cur.execute("""
+                        SELECT id FROM co_founders 
+                        WHERE LOWER(name) = LOWER(%s) 
+                           OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                    """, (person_name, person_name))
+                    person = cur.fetchone()
+                    
+                    if person:
+                        person_id = person['id']
+                        
+                        # Check if already linked to primary company
+                        cur.execute("""
+                            SELECT roles FROM company_founders 
+                            WHERE company_id = %s AND founder_id = %s
+                        """, (primary_company_id, person_id))
+                        existing_link = cur.fetchone()
+                        
+                        if not existing_link:
+                            # Auto-link to primary company with default role
+                            cur.execute("""
+                                INSERT INTO company_founders (company_id, founder_id, roles)
+                                VALUES (%s, %s, %s)
+                            """, (primary_company_id, person_id, ['Partner']))
+                            
+                            people_auto_linked.append(person_name)
+                            print(f"✓ Auto-linked {person_name} to primary company {primary_company_name}")
+                
+                # Log auto-linking if any occurred
+                if people_auto_linked:
+                    cur.execute("""
+                        INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                        VALUES (%s, %s, %s, %s, %s)
+                    """, (
+                        primary_company_id,
+                        'Auto-Validation',
+                        f'Auto-linked {len(people_auto_linked)} people to primary company from article',
+                        psycopg2.extras.Json({}),
+                        psycopg2.extras.Json({
+                            'people_auto_linked': people_auto_linked,
+                            'source_article': article_url,
+                            'primary_company': primary_company_name,
+                            'validation_confidence': primary_confidence
+                        })
+                    ))
+                    print(f"🛡️ VALIDATION COMPLETE: Auto-linked {len(people_auto_linked)} people to {primary_company_name}")
+            
             conn.commit()
             
             return jsonify({
