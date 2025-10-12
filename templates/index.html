@@ -468,8 +468,18 @@
                 <p style="color: #666; margin-bottom: 20px;">Extract and identify companies (VCs, Angels, Startups, Government) mentioned in a news article or blog post.</p>
                 <form id="article-extract-form">
                     <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                            <input type="radio" name="extract-method" value="url" checked> Extract from URL
+                            <input type="radio" name="extract-method" value="text" style="margin-left: 20px;"> Extract from Text
+                        </label>
+                    </div>
+                    <div class="form-group" id="url-input-group">
                         <label>Article URL *</label>
-                        <input type="url" id="article-url" placeholder="https://techcrunch.com/..." required>
+                        <input type="url" id="article-url" placeholder="https://techcrunch.com/...">
+                    </div>
+                    <div class="form-group" id="text-input-group" style="display: none;">
+                        <label>Article Text *</label>
+                        <textarea id="article-text" rows="10" placeholder="Paste the article text here..."></textarea>
                     </div>
                     <div class="form-group">
                         <label style="display: flex; align-items: center; gap: 8px;">

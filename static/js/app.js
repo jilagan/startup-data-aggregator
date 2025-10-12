@@ -2486,10 +2486,31 @@ document.querySelectorAll('.close-article').forEach(btn => {
     });
 });
 
+// Toggle between URL and text extraction
+document.querySelectorAll('input[name="extract-method"]').forEach(radio => {
+    radio.addEventListener('change', (e) => {
+        const method = e.target.value;
+        document.getElementById('url-input-group').style.display = method === 'url' ? 'block' : 'none';
+        document.getElementById('text-input-group').style.display = method === 'text' ? 'block' : 'none';
+        
+        // Clear validation
+        document.getElementById('article-url').removeAttribute('required');
+        document.getElementById('article-text').removeAttribute('required');
+        
+        if (method === 'url') {
+            document.getElementById('article-url').setAttribute('required', 'required');
+        } else {
+            document.getElementById('article-text').setAttribute('required', 'required');
+        }
+    });
+});
+
 document.getElementById('article-extract-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     
-    const articleUrl = document.getElementById('article-url').value;
+    const method = document.querySelector('input[name="extract-method"]:checked').value;
+    const articleUrl = method === 'url' ? document.getElementById('article-url').value : null;
+    const articleText = method === 'text' ? document.getElementById('article-text').value : null;
     const autoCreate = document.getElementById('auto-create-companies').checked;
     const statusDiv = document.getElementById('article-extraction-status');
     const resultsDiv = document.getElementById('article-results');
@@ -2500,16 +2521,23 @@ document.getElementById('article-extract-form').addEventListener('submit', async
     resultsDiv.innerHTML = '';
     
     try {
-        const response = await fetch('/api/extract-from-article', {
+        const endpoint = method === 'url' ? '/api/extract-from-article' : '/api/extract-from-text';
+        const body = method === 'url' ? {
+            article_url: articleUrl,
+            auto_create: autoCreate,
+            changed_by: 'Article Extraction'
+        } : {
+            article_text: articleText,
+            auto_create: autoCreate,
+            changed_by: 'Text Extraction'
+        };
+        
+        const response = await fetch(endpoint, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({
-                article_url: articleUrl,
-                auto_create: autoCreate,
-                changed_by: 'Article Extraction'
-            })
+            body: JSON.stringify(body)
         });
         
         const result = await response.json();
