@@ -2905,17 +2905,40 @@ def validate_company_data(company_id):
         if not news_articles:
             return jsonify({'error': 'No news articles to validate against. Add news first.'}), 400
         
-        from data_validator import validate_funding_round, validate_investor_relationship
+        from data_validator import validate_funding_round, validate_investor_relationship, validate_news_article
         
         validation_results = {
             'company_id': company_id,
             'company_name': company['name'],
+            'news_articles_validated': 0,
+            'news_articles_deleted': 0,
             'funding_rounds_validated': 0,
             'funding_rounds_deleted': 0,
             'investors_validated': 0,
             'investors_deleted': 0,
             'details': []
         }
+        
+        # Validate news articles first
+        for article in news_articles:
+            validation_results['news_articles_validated'] += 1
+            is_valid, reason = validate_news_article(company['name'], dict(article))
+            
+            if not is_valid:
+                # Delete irrelevant news article
+                cur.execute("DELETE FROM news_articles WHERE id = %s", (article['id'],))
+                validation_results['news_articles_deleted'] += 1
+                validation_results['details'].append({
+                    'type': 'news_article',
+                    'action': 'deleted',
+                    'data': article.get('title', 'Unknown title'),
+                    'reason': reason
+                })
+                logger.info(f"Deleted irrelevant news article {article['id']}: {reason}")
+        
+        # Re-fetch remaining valid news articles for funding/investor validation
+        cur.execute("SELECT * FROM news_articles WHERE company_id = %s", (company_id,))
+        news_articles = cur.fetchall()
         
         # Validate funding rounds
         cur.execute("SELECT * FROM funding_rounds WHERE company_id = %s", (company_id,))
@@ -2971,8 +2994,19 @@ def validate_company_data(company_id):
         
         # Create summary message
         summary = f"Validation complete: "
-        if validation_results['funding_rounds_deleted'] > 0 or validation_results['investors_deleted'] > 0:
-            summary += f"Deleted {validation_results['funding_rounds_deleted']} invalid funding round(s) and {validation_results['investors_deleted']} invalid investor(s)"
+        total_deleted = (validation_results['news_articles_deleted'] + 
+                        validation_results['funding_rounds_deleted'] + 
+                        validation_results['investors_deleted'])
+        
+        if total_deleted > 0:
+            parts = []
+            if validation_results['news_articles_deleted'] > 0:
+                parts.append(f"{validation_results['news_articles_deleted']} news article(s)")
+            if validation_results['funding_rounds_deleted'] > 0:
+                parts.append(f"{validation_results['funding_rounds_deleted']} funding round(s)")
+            if validation_results['investors_deleted'] > 0:
+                parts.append(f"{validation_results['investors_deleted']} investor(s)")
+            summary += f"Deleted {', '.join(parts)}"
         else:
             summary += "All data validated successfully, no deletions needed"
         

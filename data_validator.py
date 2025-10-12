@@ -18,6 +18,71 @@ def get_model():
         return "gpt-4o"
     return "gpt-4o-mini"
 
+def validate_news_article(company_name, article):
+    """
+    Validate if a news article is actually about the specified company.
+    Returns: (is_valid: bool, reason: str)
+    """
+    
+    client = get_client()
+    
+    prompt = f"""You are a data validator. Check if this news article is ACTUALLY about the company "{company_name}".
+
+COMPANY NAME: {company_name}
+
+ARTICLE TO VALIDATE:
+- Title: {article.get('title', '')}
+- Description: {article.get('description', '')}
+- URL: {article.get('url', '')}
+
+VALIDATION TASK:
+1. Check if the article is specifically about "{company_name}"
+2. Watch for similar but different company names (e.g., "Sage Group" is NOT "Sagesoft Solutions")
+3. Check if the article mentions the exact company name or a very close variation
+
+Return JSON:
+{{
+    "is_valid": true or false,
+    "confidence": "high" or "medium" or "low",
+    "reason": "Brief explanation"
+}}
+
+RED FLAGS (mark as FALSE):
+- Article is about a different company with similar name
+- Article is about a person/topic, not the company
+- Company name doesn't match (partial matches like "Sage" for "Sagesoft Solutions" are NOT valid)
+- Generic industry news that doesn't mention this specific company
+
+Return valid JSON only."""
+
+    try:
+        response = client.chat.completions.create(
+            model=get_model(),
+            messages=[
+                {"role": "system", "content": "You are a precise data validator. Be strict about company name matching."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.1
+        )
+        
+        content = response.choices[0].message.content
+        
+        # Clean up response
+        if content.startswith("```"):
+            content = re.sub(r'^```json?\s*', '', content)
+            content = re.sub(r'\s*```$', '', content)
+        
+        result = json.loads(content)
+        
+        is_valid = result.get('is_valid', False)
+        reason = result.get('reason', 'Validation failed')
+        
+        return is_valid, reason
+        
+    except Exception as e:
+        print(f"News article validation failed: {e}")
+        return True, f"Validation error: {e}"  # Default to keeping article on error
+
 def validate_funding_round(company_name, round_data, news_articles):
     """
     Validate if a funding round is real by checking against news articles.
