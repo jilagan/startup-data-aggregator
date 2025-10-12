@@ -1384,6 +1384,7 @@ def enrich_company(company_id):
                 
                 # Fetch ALL news articles from DATABASE for extraction (has complete content)
                 # Prioritize actual news sources over blog/shop pages
+                logger.info(f"About to fetch news articles for company_id: {company_id} (type: {type(company_id)})")
                 cur.execute("""
                     SELECT title, url, summary, content
                     FROM news_articles 
