@@ -4,7 +4,8 @@ let currentFilters = {
     search: '',
     sector: '',
     funding_stage: '',
-    entity_type: ''
+    entity_type: '',
+    country: ''
 };
 let allSectors = []; // Store sectors globally for reuse
 
@@ -68,6 +69,7 @@ async function loadCompanies() {
         if (currentFilters.sector) params.append('sector', currentFilters.sector);
         if (currentFilters.funding_stage) params.append('funding_stage', currentFilters.funding_stage);
         if (currentFilters.entity_type) params.append('entity_type', currentFilters.entity_type);
+        if (currentFilters.country) params.append('country', currentFilters.country);
         
         const response = await fetch(`/api/companies?${params}`);
         companies = await response.json();
@@ -128,6 +130,7 @@ async function showCompanyDetails(companyId) {
                 <button onclick="showMergeModal(${company.id}, '${company.name.replace(/'/g, "\\'")}')" class="btn btn-edit" style="float: right; margin-left: 10px; background: #e67e22;">🔗 Merge</button>
                 <button onclick="deleteCompany(${company.id}, '${company.name.replace(/'/g, "\\'")}')" class="btn btn-delete" style="float: right; margin-left: 10px; background: #e74c3c;">🗑️ Delete</button>
                 <button onclick="validateCompanyData(${company.id})" class="btn btn-edit" style="float: right; margin-left: 10px; background: #9b59b6;">🔍 Validate Data</button>
+                <button onclick="showLocationModal(${company.id}, '${company.name.replace(/'/g, "\\'")}', ${company.latitude || null}, ${company.longitude || null})" class="btn btn-edit" style="float: right; margin-left: 10px; background: #3498db;">📍 Set Location</button>
                 <a href="/api/companies/${company.id}/export-pdf" download class="btn btn-edit" style="float: right; background: #27ae60; color: white; text-decoration: none;">📄 Export PDF</a>
             </h2>
             ${company.website_url ? `
@@ -389,6 +392,12 @@ async function showCompanyDetails(companyId) {
                     <button onclick="showEditAddressModal(${company.id})" class="btn btn-edit" style="margin-left: 5px;">✏️ Edit</button>
                 </h4>
                 <p>${locationDisplay}</p>
+                ${company.latitude && company.longitude ? `
+                    <p style="margin-top: 10px;">
+                        <strong>📌 Coordinates:</strong> ${company.latitude.toFixed(6)}, ${company.longitude.toFixed(6)}
+                        ${company.osm_link ? `<br><strong>🗺️ Map:</strong> <a href="${company.osm_link}" target="_blank">View on OpenStreetMap</a>` : ''}
+                    </p>
+                ` : ''}
                 ${company.address_source ? `<small style="color: #7f8c8d;">📍 Source: ${company.address_source}</small>` : ''}
                 ${locationParts.length === 0 ? '<small>Extract location from company website, Wikipedia, or web search</small>' : ''}
             </div>
@@ -555,6 +564,26 @@ document.getElementById('entity-type-filter').addEventListener('change', (e) => 
     currentFilters.entity_type = e.target.value;
     loadCompanies();
 });
+
+document.getElementById('country-filter').addEventListener('change', (e) => {
+    currentFilters.country = e.target.value;
+    loadCompanies();
+});
+
+async function loadCountries() {
+    try {
+        const response = await fetch('/api/countries');
+        const data = await response.json();
+        
+        const countryFilter = document.getElementById('country-filter');
+        countryFilter.innerHTML = '<option value="">All Countries</option>' + 
+            data.countries.map(country => 
+                `<option value="${country}">${country}</option>`
+            ).join('');
+    } catch (error) {
+        console.error('Error loading countries:', error);
+    }
+}
 
 document.querySelector('.close').addEventListener('click', () => {
     document.getElementById('company-modal').style.display = 'none';
@@ -2081,8 +2110,239 @@ window.addEventListener('click', (e) => {
     }
 });
 
+// Location Map functionality
+let locationMap = null;
+let locationMarker = null;
+let currentLocationCompanyId = null;
+
+function showLocationModal(companyId, companyName, currentLat = null, currentLng = null) {
+    currentLocationCompanyId = companyId;
+    document.getElementById('location-modal').style.display = 'block';
+    
+    // Initialize map after modal is visible
+    setTimeout(() => {
+        if (!locationMap) {
+            // Default to world center or current location if provided
+            const defaultLat = currentLat || 14.5995;  // Default to Manila
+            const defaultLng = currentLng || 120.9842;
+            
+            locationMap = L.map('map').setView([defaultLat, defaultLng], currentLat ? 13 : 5);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(locationMap);
+            
+            // Add click handler
+            locationMap.on('click', function(e) {
+                const lat = e.latlng.lat;
+                const lng = e.latlng.lng;
+                
+                // Update fields
+                document.getElementById('location-lat').value = lat.toFixed(6);
+                document.getElementById('location-lng').value = lng.toFixed(6);
+                document.getElementById('location-osm').value = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=15/${lat}/${lng}`;
+                
+                // Add or update marker
+                if (locationMarker) {
+                    locationMarker.setLatLng(e.latlng);
+                } else {
+                    locationMarker = L.marker(e.latlng).addTo(locationMap);
+                }
+            });
+        } else {
+            locationMap.invalidateSize();
+            if (currentLat && currentLng) {
+                locationMap.setView([currentLat, currentLng], 13);
+            }
+        }
+        
+        // Set existing location if available
+        if (currentLat && currentLng) {
+            document.getElementById('location-lat').value = currentLat;
+            document.getElementById('location-lng').value = currentLng;
+            document.getElementById('location-osm').value = `https://www.openstreetmap.org/?mlat=${currentLat}&mlon=${currentLng}#map=15/${currentLat}/${currentLng}`;
+            
+            if (locationMarker) {
+                locationMarker.setLatLng([currentLat, currentLng]);
+            } else {
+                locationMarker = L.marker([currentLat, currentLng]).addTo(locationMap);
+            }
+        } else {
+            // Clear fields
+            document.getElementById('location-lat').value = '';
+            document.getElementById('location-lng').value = '';
+            document.getElementById('location-osm').value = '';
+            if (locationMarker) {
+                locationMap.removeLayer(locationMarker);
+                locationMarker = null;
+            }
+        }
+    }, 100);
+}
+
+// Save location button
+document.getElementById('save-location-btn').addEventListener('click', async () => {
+    const lat = document.getElementById('location-lat').value;
+    const lng = document.getElementById('location-lng').value;
+    const osmLink = document.getElementById('location-osm').value;
+    
+    if (!lat || !lng) {
+        alert('Please click on the map to set a location first');
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/companies/${currentLocationCompanyId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                latitude: parseFloat(lat),
+                longitude: parseFloat(lng),
+                osm_link: osmLink,
+                changed_by: 'Location Update'
+            })
+        });
+        
+        if (response.ok) {
+            document.getElementById('location-modal').style.display = 'none';
+            alert('Location saved successfully!');
+            showCompanyDetails(currentLocationCompanyId);
+        } else {
+            alert('Error saving location. Please try again.');
+        }
+    } catch (error) {
+        console.error('Error saving location:', error);
+        alert('Error saving location. Please try again.');
+    }
+});
+
+// Close location modal
+document.querySelectorAll('.close-location').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.getElementById('location-modal').style.display = 'none';
+    });
+});
+
+// Global Companies Map
+let companiesMap = null;
+let companiesMarkers = [];
+let companiesWithLocations = [];
+
+async function showCompaniesMap() {
+    document.getElementById('companies-map-modal').style.display = 'block';
+    
+    // Fetch companies with locations
+    try {
+        const response = await fetch('/api/companies');
+        const allCompanies = await response.json();
+        
+        companiesWithLocations = allCompanies.filter(c => c.latitude && c.longitude);
+        document.getElementById('map-companies-count').textContent = companiesWithLocations.length;
+        
+        // Initialize map after modal is visible
+        setTimeout(() => {
+            if (!companiesMap) {
+                companiesMap = L.map('companies-map').setView([20, 0], 2);  // World view
+                
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors',
+                    maxZoom: 19
+                }).addTo(companiesMap);
+            } else {
+                companiesMap.invalidateSize();
+            }
+            
+            // Clear existing markers
+            companiesMarkers.forEach(marker => companiesMap.removeLayer(marker));
+            companiesMarkers = [];
+            
+            // Add markers for all companies
+            companiesWithLocations.forEach(company => {
+                const marker = L.marker([company.latitude, company.longitude])
+                    .bindPopup(`
+                        <div style="min-width: 200px;">
+                            <strong>${company.name}</strong><br>
+                            ${company.country ? `📍 ${company.country}<br>` : ''}
+                            ${company.sector ? `🏢 ${Array.isArray(company.sector) ? company.sector.join(', ') : company.sector}<br>` : ''}
+                            <a href="#" onclick="event.preventDefault(); document.getElementById('companies-map-modal').style.display='none'; showCompanyDetails(${company.id});" style="color: #2563eb;">View Details</a>
+                        </div>
+                    `)
+                    .addTo(companiesMap);
+                
+                companiesMarkers.push({marker, company});
+            });
+            
+            // Fit map to markers if there are any
+            if (companiesWithLocations.length > 0) {
+                const bounds = L.latLngBounds(companiesWithLocations.map(c => [c.latitude, c.longitude]));
+                companiesMap.fitBounds(bounds, {padding: [50, 50]});
+            }
+        }, 100);
+    } catch (error) {
+        console.error('Error loading companies map:', error);
+        alert('Failed to load companies map');
+    }
+}
+
+// Map search functionality
+document.getElementById('map-search').addEventListener('input', (e) => {
+    const searchTerm = e.target.value.toLowerCase();
+    
+    if (!searchTerm) {
+        // Show all markers
+        companiesMarkers.forEach(({marker}) => {
+            if (!companiesMap.hasLayer(marker)) {
+                marker.addTo(companiesMap);
+            }
+        });
+        return;
+    }
+    
+    // Filter markers based on search
+    let foundCompany = null;
+    companiesMarkers.forEach(({marker, company}) => {
+        const matchesName = company.name.toLowerCase().includes(searchTerm);
+        const matchesAlias = company.aliases && company.aliases.some(alias => 
+            alias.toLowerCase().includes(searchTerm)
+        );
+        
+        if (matchesName || matchesAlias) {
+            if (!companiesMap.hasLayer(marker)) {
+                marker.addTo(companiesMap);
+            }
+            if (!foundCompany) {
+                foundCompany = {marker, company};
+            }
+        } else {
+            if (companiesMap.hasLayer(marker)) {
+                companiesMap.removeLayer(marker);
+            }
+        }
+    });
+    
+    // Center on first found company
+    if (foundCompany) {
+        companiesMap.setView([foundCompany.company.latitude, foundCompany.company.longitude], 13);
+        foundCompany.marker.openPopup();
+    }
+});
+
+// View Companies Map button
+document.getElementById('view-map-btn').addEventListener('click', showCompaniesMap);
+
+// Close companies map modal
+document.querySelectorAll('.close-companies-map').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.getElementById('companies-map-modal').style.display = 'none';
+    });
+});
+
 loadStats();
 loadCompanies();
+loadCountries();
 
 // Article extraction modal handlers
 document.getElementById('extract-article-btn').addEventListener('click', () => {

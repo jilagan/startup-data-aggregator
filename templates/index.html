@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Startup Data Aggregator</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
     <div class="container">
@@ -69,6 +71,9 @@
                     <option value="Series B">Series B</option>
                     <option value="Series C">Series C</option>
                 </select>
+                <select id="country-filter">
+                    <option value="">All Countries</option>
+                </select>
                 <button id="add-company-btn" class="btn btn-primary">+ Add Company</button>
             </div>
         </div>
@@ -80,6 +85,7 @@
                 <button class="btn btn-admin" id="extract-descriptions-btn">🤖 Auto-Extract Missing Descriptions</button>
                 <button class="btn btn-admin" id="extract-article-btn">📰 Extract Companies from Article</button>
                 <button class="btn btn-admin" id="source-stats-btn">📊 View Source Statistics</button>
+                <button class="btn btn-admin" id="view-map-btn">🗺️ View Companies Map</button>
             </div>
         </div>
 
@@ -473,6 +479,51 @@
                 <h2>📊 Source Statistics</h2>
                 <div id="source-stats-content">
                     <div class="loading">Loading source statistics...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Location Map Modal -->
+        <div id="location-modal" class="modal">
+            <div class="modal-content" style="max-width: 900px;">
+                <span class="close-location">&times;</span>
+                <h2>📍 Set Company Location</h2>
+                <p style="color: #666; margin: 10px 0;">Click on the map to set the company's location</p>
+                <div id="map" style="height: 500px; margin: 20px 0; border-radius: 8px;"></div>
+                <div style="background: #f5f5f5; padding: 15px; border-radius: 8px; margin: 15px 0;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <div>
+                            <label style="display: block; font-weight: 600; margin-bottom: 5px;">Latitude:</label>
+                            <input type="number" id="location-lat" step="0.000001" readonly style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                        </div>
+                        <div>
+                            <label style="display: block; font-weight: 600; margin-bottom: 5px;">Longitude:</label>
+                            <input type="number" id="location-lng" step="0.000001" readonly style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                        </div>
+                    </div>
+                    <div style="margin-top: 15px;">
+                        <label style="display: block; font-weight: 600; margin-bottom: 5px;">OpenStreetMap Link:</label>
+                        <input type="text" id="location-osm" readonly style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-primary" id="save-location-btn">Save Location</button>
+                    <button type="button" class="btn btn-secondary close-location">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Global Companies Map Modal -->
+        <div id="companies-map-modal" class="modal">
+            <div class="modal-content" style="max-width: 1200px;">
+                <span class="close-companies-map">&times;</span>
+                <h2>🗺️ Companies Map</h2>
+                <div style="margin: 15px 0;">
+                    <input type="text" id="map-search" placeholder="Search company by name or alias..." style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 16px;">
+                </div>
+                <div id="companies-map" style="height: 600px; border-radius: 8px;"></div>
+                <div style="margin-top: 15px; color: #666;">
+                    <p><strong>Total companies with locations:</strong> <span id="map-companies-count">0</span></p>
                 </div>
             </div>
         </div>

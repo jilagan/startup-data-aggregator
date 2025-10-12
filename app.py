@@ -137,6 +137,7 @@ def get_companies():
         sector = request.args.get('sector')
         funding_stage = request.args.get('funding_stage')
         entity_type = request.args.get('entity_type')
+        country = request.args.get('country')
         search = request.args.get('search')
         
         query = """
@@ -171,6 +172,10 @@ def get_companies():
             # Use array overlap operator to check if any requested type matches any company type
             query += " AND c.entity_type && %s"
             params.append(entity_types)
+        
+        if country:
+            query += " AND c.country ILIKE %s"
+            params.append(f'%{country}%')
         
         if search:
             query += " AND (c.name ILIKE %s OR c.description ILIKE %s)"
@@ -635,7 +640,7 @@ def update_company(company_id):
         
         updatable_fields = ['name', 'description', 'year_founded', 'sector', 'funding_stage', 
                             'projected_valuation', 'website_url', 'country', 'city', 'region', 'entity_type',
-                            'address', 'email', 'facebook_url', 'linkedin_url']
+                            'address', 'email', 'facebook_url', 'linkedin_url', 'longitude', 'latitude', 'osm_link']
         
         old_values = {}
         new_values = {}
@@ -792,6 +797,33 @@ def get_stats():
     except Exception as e:
         logger.error(f"Error fetching stats: {e}")
         return jsonify({'error': 'Failed to fetch stats'}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+@app.route('/api/countries', methods=['GET'])
+def get_countries():
+    """Get all unique countries from the database."""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        cur.execute("""
+            SELECT DISTINCT country
+            FROM companies
+            WHERE country IS NOT NULL AND country != ''
+            ORDER BY country
+        """)
+        countries = [row['country'] for row in cur.fetchall()]
+        
+        return jsonify({'countries': countries})
+    except Exception as e:
+        logger.error(f"Error fetching countries: {e}")
+        return jsonify({'error': 'Failed to fetch countries'}), 500
     finally:
         if cur:
             cur.close()
