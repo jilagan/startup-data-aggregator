@@ -217,6 +217,7 @@ def extract_company_news(company_name, entity_type='Startup', limit=10, website_
                     "title": result.get("title"),
                     "url": result.get("url"),
                     "description": result.get("description"),
+                    "summary": result.get("description"),  # Use description as summary for consistency
                     "age": result.get("age"),
                     "source": result.get("meta_url", {}).get("hostname", "")
                 }

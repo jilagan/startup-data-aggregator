@@ -1374,7 +1374,7 @@ def enrich_company(company_id):
                         company_id,
                         article.get('title'),
                         article.get('url'),
-                        article.get('summary'),
+                        article.get('summary') or article.get('description'),  # Use description as fallback
                         article.get('source')
                     ))
                 
