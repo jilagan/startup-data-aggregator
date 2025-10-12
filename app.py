@@ -1685,29 +1685,45 @@ def enrich_company(company_id):
                         funding_rounds_added = []
                         for round_info in funding_data:
                             # Check if this round already exists
-                            cur.execute("""
-                                SELECT id FROM funding_rounds 
-                                WHERE company_id = %s 
-                                AND round_name = %s 
-                                AND amount = %s
-                            """, (company_id, round_info.get('round_name'), round_info.get('amount')))
+                            # Handle NULL round_name properly in duplicate check
+                            round_name = round_info.get('round_name')
+                            if round_name is None or round_name == 'None':
+                                # For NULL/unknown round names, check by amount and date only
+                                cur.execute("""
+                                    SELECT id FROM funding_rounds 
+                                    WHERE company_id = %s 
+                                    AND round_name IS NULL
+                                    AND amount = %s
+                                """, (company_id, round_info.get('amount')))
+                            else:
+                                cur.execute("""
+                                    SELECT id FROM funding_rounds 
+                                    WHERE company_id = %s 
+                                    AND round_name = %s 
+                                    AND amount = %s
+                                """, (company_id, round_name, round_info.get('amount')))
                             
                             if not cur.fetchone():  # Only insert if not duplicate
+                                # Convert 'None' string to actual NULL
+                                round_name_value = round_name if round_name and round_name != 'None' else None
+                                
                                 cur.execute("""
                                     INSERT INTO funding_rounds 
                                     (company_id, round_name, amount, currency, round_date, investors)
                                     VALUES (%s, %s, %s, %s, %s, %s)
                                 """, (
                                     company_id,
-                                    round_info.get('round_name'),
+                                    round_name_value,
                                     round_info.get('amount'),
                                     round_info.get('currency', 'USD'),
                                     convert_to_date(round_info.get('round_date')),
                                     round_info.get('investors')
                                 ))
+                                # Display "Unknown Round" for NULL/None round names
+                                display_round_name = round_name_value or "Unknown Round"
                                 funding_rounds_added.append(
-                                    f"{round_info.get('round_name')}: {round_info.get('currency', 'USD')} {round_info.get('amount'):,}" 
-                                    if round_info.get('amount') else round_info.get('round_name')
+                                    f"{display_round_name}: {round_info.get('currency', 'USD')} {round_info.get('amount'):,}" 
+                                    if round_info.get('amount') else display_round_name
                                 )
                         
                         if funding_rounds_added:
@@ -1719,7 +1735,7 @@ def enrich_company(company_id):
                 
                 # Try to extract investors from news articles
                 try:
-                    investors_data = extract_investors_from_news(news_articles, company['name'])
+                    investors_data = extract_investors_from_news(db_news_list, company['name'])
                     if investors_data and len(investors_data) > 0:
                         investors_added = []
                         for investor_info in investors_data:
