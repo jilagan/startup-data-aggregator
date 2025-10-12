@@ -140,7 +140,7 @@ def get_companies():
         
         query = """
             SELECT c.*, 
-                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', cf.id, 'name', cf.name, 'title', cf.title, 'source', cf.source)) 
+                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', cf.id, 'name', cf.name, 'title', cf.title, 'source', cf.source, 'roles', cfr.roles)) 
                        FILTER (WHERE cf.id IS NOT NULL), '[]'::json) as founders,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('round_name', fr.round_name, 'amount', fr.amount, 
                        'currency', fr.currency, 'round_date', fr.round_date, 'investors', fr.investors)) 
@@ -205,7 +205,7 @@ def get_company(company_id):
         
         cur.execute("""
             SELECT c.*, 
-                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', cf.id, 'name', cf.name, 'title', cf.title, 'bio', cf.bio)) 
+                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', cf.id, 'name', cf.name, 'title', cf.title, 'bio', cf.bio, 'roles', cfr.roles)) 
                        FILTER (WHERE cf.id IS NOT NULL), '[]'::json) as founders,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', fr.id, 'round_name', fr.round_name, 'amount', fr.amount, 
                        'currency', fr.currency, 'round_date', fr.round_date, 'investors', fr.investors)) 
@@ -1315,58 +1315,84 @@ def enrich_company(company_id):
                 results['news_articles'] = len(news_articles)
                 new_values['news_articles'] = f"{len(news_articles)} articles added"
                 
-                # Try to extract founders from news articles
+                # Try to extract people with roles from news articles
                 try:
-                    founder_names = extract_founders_from_news(news_articles, company['name'], company.get('entity_type', 'Startup'))
-                    if founder_names and len(founder_names) > 0:
-                        founders_from_news = []
-                        for founder_name in founder_names:
-                            # Validate founder name (filter out template text)
-                            if not is_valid_founder_name(founder_name):
-                                logger.info(f"Skipping invalid founder name from news: {founder_name}")
+                    from company_auto_extractor import extract_people_with_roles_from_news
+                    people_with_roles = extract_people_with_roles_from_news(
+                        news_articles, 
+                        company['name'], 
+                        company.get('entity_type', 'Startup')
+                    )
+                    
+                    if people_with_roles and len(people_with_roles) > 0:
+                        people_added = []
+                        for person_data in people_with_roles:
+                            person_name = person_data.get('name')
+                            person_roles = person_data.get('roles', ['Co-Founder'])
+                            
+                            # Validate name
+                            if not is_valid_founder_name(person_name):
+                                logger.info(f"Skipping invalid person name from news: {person_name}")
                                 continue
                             
-                            # Check if founder already exists
-                            cur.execute("SELECT id FROM co_founders WHERE name = %s", (founder_name,))
+                            # Check if person already exists
+                            cur.execute("SELECT id FROM co_founders WHERE LOWER(name) = LOWER(%s)", (person_name,))
                             existing = cur.fetchone()
                             
                             if existing:
-                                founder_id = existing['id']
+                                person_id = existing['id']
                                 
-                                # Check if this founder was explicitly deleted from THIS company
+                                # Check if explicitly deleted from THIS company
                                 cur.execute("""
                                     SELECT 1 FROM co_founder_change_logs 
                                     WHERE co_founder_id = %s 
-                                    AND change_description = %s
+                                    AND change_description LIKE %s
                                     ORDER BY changed_at DESC LIMIT 1
-                                """, (founder_id, f'Deleted co-founder: {founder_name} from company_id: {company_id}'))
+                                """, (person_id, f'%Deleted%{person_name}%company_id: {company_id}%'))
                                 
                                 was_deleted = cur.fetchone()
                                 if was_deleted:
-                                    # Was explicitly deleted from this company - skip re-adding
-                                    logger.info(f"Skipping re-extraction of deleted founder: {founder_name} for company {company_id}")
+                                    logger.info(f"Skipping re-extraction of deleted person: {person_name} for company {company_id}")
                                     continue
                             else:
+                                # Create new person
                                 cur.execute("""
                                     INSERT INTO co_founders (name, source) 
                                     VALUES (%s, %s) RETURNING id
-                                """, (founder_name, f'Extracted from {company["name"]} news articles'))
-                                founder_id = cur.fetchone()['id']
+                                """, (person_name, f'Extracted from {company["name"]} news articles'))
+                                person_id = cur.fetchone()['id']
                             
-                            # Link founder to company
+                            # Check if relationship exists
                             cur.execute("""
-                                INSERT INTO company_founders (company_id, founder_id)
-                                VALUES (%s, %s) ON CONFLICT DO NOTHING
-                            """, (company_id, founder_id))
+                                SELECT roles FROM company_founders 
+                                WHERE company_id = %s AND founder_id = %s
+                            """, (company_id, person_id))
+                            existing_relation = cur.fetchone()
                             
-                            if cur.rowcount > 0:
-                                founders_from_news.append(founder_name)
+                            if existing_relation:
+                                # Merge roles: combine existing + new roles, remove duplicates
+                                existing_roles = existing_relation['roles'] or []
+                                merged_roles = list(set(existing_roles + person_roles))
+                                
+                                cur.execute("""
+                                    UPDATE company_founders 
+                                    SET roles = %s 
+                                    WHERE company_id = %s AND founder_id = %s
+                                """, (merged_roles, company_id, person_id))
+                                people_added.append(f"{person_name} ({', '.join(merged_roles)})")
+                            else:
+                                # Create new relationship with roles
+                                cur.execute("""
+                                    INSERT INTO company_founders (company_id, founder_id, roles)
+                                    VALUES (%s, %s, %s)
+                                """, (company_id, person_id, person_roles))
+                                people_added.append(f"{person_name} ({', '.join(person_roles)})")
                         
-                        if founders_from_news:
-                            results['co_founders_from_news'] = founders_from_news
-                            new_values['co_founders_from_news'] = founders_from_news
+                        if people_added:
+                            results['people_from_news'] = people_added
+                            new_values['people_from_news'] = people_added
                 except Exception as e:
-                    logger.error(f"Error extracting founders from news: {e}")
+                    logger.error(f"Error extracting people with roles from news: {e}")
                     # Don't fail the entire request if this fails
                 
                 # Try to extract funding and valuation from news articles

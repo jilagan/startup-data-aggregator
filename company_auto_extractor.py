@@ -139,6 +139,120 @@ IMPORTANT:
         print(f"AI extraction failed: {e}")
         return None
 
+def extract_people_with_roles_from_news(news_articles, company_name, entity_type='Startup'):
+    """Extract people with their roles (CEO, CTO, Co-Founder, etc.) from news articles"""
+    
+    if not news_articles or len(news_articles) == 0:
+        return []
+    
+    # Fetch full article content from URLs when available
+    enriched_articles = []
+    for article in news_articles[:5]:  # Limit to first 5 articles
+        article_text = f"Title: {article.get('title', '')}\n"
+        
+        url = article.get('url', '')
+        if url:
+            try:
+                full_content = extract_text_from_website(url)
+                if full_content and len(full_content) > 100:
+                    article_text += f"Content: {full_content[:3000]}"
+                else:
+                    article_text += f"Summary: {article.get('summary', '')}"
+            except Exception as e:
+                article_text += f"Summary: {article.get('summary', '')}"
+        else:
+            article_text += f"Summary: {article.get('summary', '')}"
+        
+        enriched_articles.append(article_text)
+    
+    news_text = "\n\n".join(enriched_articles)
+    
+    # Create context-aware prompts based on entity type
+    if entity_type in ['VC', 'Angel']:
+        role_instruction = f"""CRITICAL CONTEXT: {company_name} is a {entity_type} (venture capital firm/investor).
+
+Extract ONLY people who work at {company_name} itself:
+- Partners, Managing Partners, Founding Partners
+- General Partners, Investment Partners
+- VPs, Directors, Principals at the VC firm
+
+DO NOT extract founders of portfolio companies or startups that received funding."""
+        
+        role_examples = """[
+  {{"name": "John Smith", "roles": ["Managing Partner"]}},
+  {{"name": "Jane Doe", "roles": ["Founding Partner", "GP"]}}
+]"""
+    else:
+        role_instruction = f"""Extract key people at {company_name} (the startup/company):
+
+Target roles:
+- **Founders**: Co-Founder, Founder, Founding Team
+- **C-Suite**: CEO, CTO, CFO, COO, CMO, CPO
+- **VPs**: VP of Engineering, VP of Sales, VP of Product
+- **Key Executives**: President, Managing Director
+
+If someone has multiple roles (e.g., "Co-Founder & CEO"), list both roles."""
+        
+        role_examples = """[
+  {{"name": "John Smith", "roles": ["Co-Founder", "CEO"]}},
+  {{"name": "Jane Doe", "roles": ["Co-Founder", "CTO"]}},
+  {{"name": "Bob Johnson", "roles": ["CFO"]}}
+]"""
+    
+    prompt = f"""Analyze these news articles about {company_name} and extract key people with their roles.
+
+{role_instruction}
+
+News Articles:
+{news_text}
+
+Return a JSON array of people with their roles:
+{role_examples}
+
+EXTRACTION RULES:
+1. Extract actual names only (no placeholders)
+2. Include all relevant roles for each person
+3. Normalize role names: "Chief Executive Officer" → "CEO", "Co-founder" → "Co-Founder"
+4. If someone is described as "CEO and founder", include both ["Co-Founder", "CEO"]
+5. Return empty array [] if no key people are mentioned
+
+Common role patterns to look for:
+- "[Name], CEO of {company_name}"
+- "{company_name} co-founder [Name]"
+- "[Name] joined as CTO"
+- "founded by [Name]"
+
+Return ONLY the JSON array, no additional text."""
+    
+    try:
+        client = get_client()
+        response = client.chat.completions.create(
+            model=get_model(),
+            messages=[
+                {"role": "system", "content": "You are a data extraction expert. Extract people and their roles from news articles. Return valid JSON only."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.3
+        )
+        
+        content = response.choices[0].message.content
+        if content:
+            content = content.strip()
+        else:
+            return []
+        
+        # Clean up JSON formatting
+        if content.startswith("```"):
+            content = re.sub(r'^```json?\s*', '', content)
+            content = re.sub(r'\s*```$', '', content)
+        
+        people = json.loads(content)
+        return people if isinstance(people, list) else []
+        
+    except Exception as e:
+        print(f"Failed to extract people with roles from news: {e}")
+        return []
+
 def extract_founders_from_news(news_articles, company_name, entity_type='Startup'):
     """Extract co-founder names from news articles using AI with entity type context"""
     

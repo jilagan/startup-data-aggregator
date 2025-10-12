@@ -239,16 +239,28 @@ async function showCompanyDetails(companyId) {
         if (company.founders && company.founders.length > 0 && company.founders[0].id) {
             detailsHTML += `
                 <ul class="founders-list">
-                    ${company.founders.map(founder => `
+                    ${company.founders.map(founder => {
+                        // Display roles if available, otherwise fall back to title
+                        let roleDisplay = '';
+                        if (founder.roles && Array.isArray(founder.roles) && founder.roles.length > 0) {
+                            roleDisplay = founder.roles.map(role => 
+                                `<span class="badge badge-sector" style="background: #e8eaf6; color: #3f51b5; margin-left: 5px;">${role}</span>`
+                            ).join(' ');
+                        } else if (founder.title) {
+                            roleDisplay = `<span class="badge badge-sector" style="background: #e8eaf6; color: #3f51b5; margin-left: 5px;">${founder.title}</span>`;
+                        }
+                        
+                        return `
                         <li>
                             <strong>${founder.name}</strong>
-                            ${founder.title ? ` - ${founder.title}` : ''}
+                            ${roleDisplay}
                             ${founder.bio ? `<br><small>${founder.bio}</small>` : ''}
                             ${founder.source ? `<br><small style="color: #7f8c8d;">📍 Source: ${founder.source}</small>` : ''}
                             <button onclick="deleteFounder(${founder.id}, ${company.id}, '${founder.name.replace(/'/g, "\\'")}')" class="btn btn-delete" style="float: right; margin-top: -5px; margin-left: 5px; background-color: #e74c3c;">🗑️ Delete</button>
                             <button onclick="showEditFounderModal(${founder.id}, '${company.entity_type}')" class="btn btn-edit" style="float: right; margin-top: -5px;">✏️ Edit</button>
                         </li>
-                    `).join('')}
+                        `;
+                    }).join('')}
                 </ul>
             `;
         } else {
