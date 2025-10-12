@@ -1742,7 +1742,10 @@ def enrich_company(company_id):
             if 'valuation' in new_values:
                 change_descriptions.append(f"Valuation: AI-extracted from news (${new_values['valuation']:,})")
             if 'funding_rounds' in new_values:
-                change_descriptions.append(f"Funding rounds: Added {', '.join(new_values['funding_rounds'])}")
+                # Filter out None values before joining
+                funding_rounds = [str(r) for r in new_values['funding_rounds'] if r is not None]
+                if funding_rounds:
+                    change_descriptions.append(f"Funding rounds: Added {', '.join(funding_rounds)}")
             if 'investors_from_news' in new_values:
                 change_descriptions.append(f"Investors from news: Added {', '.join(new_values['investors_from_news'])}")
             if 'portfolio_companies_from_news' in new_values:
