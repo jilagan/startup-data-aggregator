@@ -244,6 +244,10 @@ def extract_company_news(company_name, entity_type='Startup', limit=10, website_
 def categorize_news_article(title, content):
     """Categorize news article by type using AI"""
     
+    # Skip if both title and content are empty
+    if not title and not content:
+        return 'general'
+    
     client = get_client()
     
     # Use title and first part of content for categorization
@@ -262,7 +266,7 @@ Return only the category name (funding/announcement/event/general)."""
     
     try:
         response = client.chat.completions.create(
-            model="gpt-4o",
+            model=get_model(),
             messages=[{"role": "user", "content": prompt}],
             temperature=0.3
         )
@@ -434,16 +438,16 @@ def extract_founders_from_news(articles, company_name, entity_type='Startup'):
     
     # Different prompts based on entity type
     if entity_type == 'VC':
-        role_label = "partners, managing partners, general partners, or investment team members"
-        role_instruction = "Partners, Managing Partners, General Partners (GP), Venture Partners, or Investment Directors"
+        role_label = "all team members at all levels"
+        role_instruction = "Managing Partner, General Partner, Partner, Venture Partner, Principal, Associate, Analyst, Investment Manager, Director, or any other team role"
     elif entity_type == 'Angel':
         role_label = "angel investor or individual"
         role_instruction = "Angel Investor, Individual Investor, or Investor"
     else:
-        role_label = "founders, co-founders, or key executives"
-        role_instruction = "Founder, Co-Founder, CEO, CTO, CFO, COO, or key executive positions"
+        role_label = "all key people at all levels"
+        role_instruction = "Founder, Co-Founder, CEO, CTO, CFO, COO, CMO, CPO, VP, SVP, EVP, Director, Senior Manager, Manager, Head of, Lead, or any other key position"
     
-    prompt = f"""Extract {role_label} for {company_name} from these news articles:
+    prompt = f"""Extract ALL {role_label} for {company_name} from these news articles. Include executives, managers, directors, VPs, leads, and any other important team members mentioned.
 
 {news_text[:12000]}
 
@@ -454,10 +458,12 @@ Return a JSON array of people with their roles:
 ]
 
 Rules:
+- Extract ALL key people at ALL levels (C-level, VPs, directors, managers, heads, leads, associates, analysts, etc.)
 - Only extract people clearly associated with {company_name}
-- Extract specific roles as array: ["CEO"], ["Co-Founder", "CTO"], etc.
+- Extract specific roles as array: ["CEO"], ["VP Engineering", "Co-Founder"], ["Marketing Manager"], ["Senior Associate"], etc.
+- Include managers, directors, VPs, associates - not just founders/C-level
 - Skip generic mentions or people from other companies
-- Return empty array [] if no {role_label} found
+- Return empty array [] if no key people found
 - Names must be real full names (first + last name)
 - Multiple roles per person should be in the roles array
 
@@ -1276,16 +1282,16 @@ def extract_people_with_roles_from_url(url, company_name, entity_type='Startup')
     
     # Different prompts based on entity type
     if entity_type == 'VC':
-        role_label = "partners, managing partners, general partners, or investment team members"
-        role_instruction = "Partners, Managing Partners, General Partners (GP), Venture Partners, or Investment Directors"
+        role_label = "all team members at all levels"
+        role_instruction = "Managing Partner, General Partner, Partner, Venture Partner, Principal, Associate, Analyst, Investment Manager, Director, or any other team role"
     elif entity_type == 'Angel':
         role_label = "angel investor or individual"
         role_instruction = "Angel Investor, Individual Investor, or Investor"
     else:
-        role_label = "founders, co-founders, or key executives"
-        role_instruction = "Founder, Co-Founder, CEO, CTO, CFO, COO, CMO, CPO, VP, or key executive positions"
+        role_label = "all key people at all levels"
+        role_instruction = "Founder, Co-Founder, CEO, CTO, CFO, COO, CMO, CPO, VP, SVP, EVP, Director, Senior Manager, Manager, Head of, Lead, or any other key position"
     
-    prompt = f"""Extract {role_label} for {company_name} from this web page:
+    prompt = f"""Extract ALL {role_label} for {company_name} from this web page. Include executives, managers, directors, VPs, leads, and any other important team members mentioned.
 
 {website_text[:6000]}
 
@@ -1296,10 +1302,12 @@ Return a JSON array of people with their roles:
 ]
 
 Rules:
+- Extract ALL key people at ALL levels (C-level, VPs, directors, managers, heads, leads, associates, analysts, etc.)
 - Only extract people clearly associated with {company_name}
 - Extract specific roles: {role_instruction}
+- Include managers, directors, VPs, associates - not just founders/C-level
 - Skip generic mentions or people from other companies
-- Return empty array [] if no {role_label} found
+- Return empty array [] if no key people found
 - Names must be real full names (first + last name)
 
 Return valid JSON only."""

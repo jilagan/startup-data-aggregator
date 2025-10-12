@@ -210,7 +210,7 @@ def get_company(company_id):
                        FILTER (WHERE vc.id IS NOT NULL AND 'Startup' = ANY(c.entity_type)), '[]'::json) as vcs,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', pc.id, 'name', pc.name, 'sector', pc.sector, 'website_url', pc.website_url, 'description', pc.description)) 
                        FILTER (WHERE pc.id IS NOT NULL AND c.entity_type && ARRAY['VC', 'Angel']), '[]'::json) as portfolio_companies,
-                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', na.id, 'title', na.title, 'url', na.url, 'summary', na.summary, 'source', na.source, 'created_at', na.created_at)) 
+                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', na.id, 'title', na.title, 'url', na.url, 'summary', na.summary, 'source', na.source, 'category', na.category, 'created_at', na.created_at)) 
                        FILTER (WHERE na.id IS NOT NULL), '[]'::json) as news_articles,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', cl.id, 'changed_by', cl.changed_by, 'change_description', cl.change_description, 
                        'changed_at', cl.changed_at, 'old_values', cl.old_values, 'new_values', cl.new_values)) 
@@ -1407,6 +1407,8 @@ def enrich_company(company_id):
                 return jsonify({'error': f'News extraction failed: {news_articles["error"]}'}), 400
             
             if news_articles and isinstance(news_articles, list) and len(news_articles) > 0:
+                from company_auto_extractor import categorize_news_article
+                
                 for article in news_articles:
                     # Safely extract all values
                     title = article.get('title', '')
@@ -1415,11 +1417,14 @@ def enrich_company(company_id):
                     content = article.get('content', '')
                     source = article.get('source', '')
                     
+                    # Categorize the article
+                    category = categorize_news_article(title, content)
+                    
                     cur.execute("""
-                        INSERT INTO news_articles (company_id, title, url, summary, content, source)
-                        VALUES (%s, %s, %s, %s, %s, %s)
+                        INSERT INTO news_articles (company_id, title, url, summary, content, source, category)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
                         ON CONFLICT DO NOTHING
-                    """, (company_id, title, url, summary, content, source))
+                    """, (company_id, title, url, summary, content, source, category))
                 
                 results['news_articles'] = len(news_articles)
                 new_values['news_articles'] = f"{len(news_articles)} articles added"

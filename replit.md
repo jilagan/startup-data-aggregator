@@ -32,7 +32,9 @@ None specified yet.
   - **Multi-Role Extraction**: Captures multiple roles per person (e.g., "Co-Founder, CEO") displayed as badges.
   - **Crunchbase-Style Funding Rounds**: Professional table layout with summary stats, tabbed interface, and mixed currency handling.
   - **PDF Export**: Generates comprehensive company profiles, displaying arrays as tags and context-aware labels.
-  - **Smart News Search**: Enhanced news extraction with 5-year coverage, intelligent context for company names, and sorting by date.
+  - **Smart News Search**: Enhanced news extraction with 5-year coverage, intelligent context for company names, and sorting by date. Advanced search query includes announcement, event, launch, partnership, and funding keywords for comprehensive coverage.
+  - **News Categorization**: AI-powered article classification into types (funding, announcement, event, general) stored in database for filtering and analysis.
+  - **Comprehensive People Extraction**: Extracts ALL key people at all levels (executives, VPs, directors, managers, heads, leads, associates, analysts) from news and websites, not just C-level/founders.
 
 ### System Design Choices
 - Unified `companies` table for all entity types.
