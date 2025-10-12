@@ -523,6 +523,11 @@ def add_company():
         if sector_data and not isinstance(sector_data, list):
             sector_data = [sector_data] if sector_data else None
         
+        # Handle entity_type as array
+        entity_type_data = data.get('entity_type', 'Startup')
+        if entity_type_data and not isinstance(entity_type_data, list):
+            entity_type_data = [entity_type_data]
+        
         # Set description_source to 'Manual' if description is provided
         description_source = 'Manual' if data.get('description') else None
         
@@ -545,7 +550,7 @@ def add_company():
             data.get('country'),
             data.get('city'),
             data.get('region'),
-            data.get('entity_type', 'Startup'),
+            entity_type_data,
             data.get('address'),
             data.get('email'),
             data.get('facebook_url'),
