@@ -341,7 +341,7 @@ def extract_funding_from_news(articles, company_name):
     
     client = get_client()
     
-    prompt = f"""Extract funding rounds for {company_name} from these news articles:
+    prompt = f"""Extract funding rounds ONLY if {company_name} is explicitly stated as receiving the funding.
 
 {news_text[:6000]}
 
@@ -357,12 +357,15 @@ Return a JSON array of funding rounds:
     ...
 ]
 
-Rules:
-- Only extract funding rounds for {company_name}
-- Convert amounts to USD if possible
-- Use standard round names (Seed, Pre-Seed, Series A, B, C, etc.)
-- Return empty array [] if no funding found
-- Be precise with amounts and dates
+CRITICAL VALIDATION RULES:
+- ONLY extract if article explicitly states "{company_name} raised", "{company_name} secured", "{company_name} closed", or similar
+- DO NOT extract from generic articles about funding (e.g., "How Series B works", "Top startups funded by...")
+- DO NOT extract from lists of multiple companies unless {company_name} is specifically mentioned
+- The company name MUST appear in the same sentence or paragraph as the funding amount
+- Skip articles that just mention funding rounds in general
+- Return empty array [] if {company_name} is not the specific recipient
+
+If uncertain whether {company_name} received the funding, return empty array [].
 
 Return valid JSON only."""
 
@@ -410,7 +413,7 @@ def extract_investors_from_news(articles, company_name):
     
     client = get_client()
     
-    prompt = f"""Extract investors who invested in {company_name} from these news articles:
+    prompt = f"""Extract investors ONLY if they explicitly invested in {company_name} according to these articles:
 
 {news_text[:6000]}
 
@@ -423,11 +426,16 @@ Return a JSON array of investors:
     ...
 ]
 
-Rules:
-- Only extract investors/VCs who invested in {company_name}
-- Classify as VC, Angel, or Government
-- Skip mentions of portfolio companies or unrelated entities
-- Return empty array [] if no investors found
+CRITICAL VALIDATION RULES:
+- ONLY extract if article explicitly states the investor invested in {company_name}
+- Must say "{company_name} raised from [Investor]" or "led by [Investor]" or similar
+- DO NOT extract from generic lists (e.g., "Top startups funded by Sequoia, a16z...")
+- DO NOT extract investors mentioned in other contexts (portfolio lists, general mentions)
+- The investor name MUST be directly connected to {company_name}'s funding in the article
+- Skip articles that just list investors without specifying {company_name}
+- Return empty array [] if no clear investment connection to {company_name}
+
+If uncertain whether the investor actually invested in {company_name}, return empty array [].
 
 Return valid JSON only."""
 
