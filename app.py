@@ -4,6 +4,7 @@ from flask_cors import CORS
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from datetime import datetime
+from decimal import Decimal
 import logging
 import requests
 from description_extractor import get_description_from_url
@@ -48,6 +49,18 @@ def should_update_field(current_source, new_source):
     
     # Only update if new source has equal or higher priority
     return new_priority >= current_priority
+
+def serialize_for_json(value):
+    """Convert values to JSON-serializable types"""
+    if isinstance(value, Decimal):
+        return float(value)
+    elif isinstance(value, datetime):
+        return value.isoformat()
+    elif isinstance(value, list):
+        return [serialize_for_json(v) for v in value]
+    elif isinstance(value, dict):
+        return {k: serialize_for_json(v) for k, v in value.items()}
+    return value
 
 def get_db_connection():
     try:
@@ -651,14 +664,14 @@ def update_company(company_id):
         
         for field in updatable_fields:
             if field in data and data[field] != old_company.get(field):
-                old_values[field] = old_company.get(field)
+                old_values[field] = serialize_for_json(old_company.get(field))
                 new_value = data[field]
                 
                 # Handle sector as array
                 if field == 'sector' and new_value and not isinstance(new_value, list):
                     new_value = [new_value] if new_value else None
                 
-                new_values[field] = new_value
+                new_values[field] = serialize_for_json(new_value)
                 update_parts.append(f"{field} = %s")
                 params.append(new_value)
                 
