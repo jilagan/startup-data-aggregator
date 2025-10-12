@@ -1708,7 +1708,9 @@ def enrich_company(company_id):
         }), 200
         
     except Exception as e:
+        import traceback
         logger.error(f"Error enriching company: {e}")
+        logger.error(f"Traceback: {traceback.format_exc()}")
         if conn:
             conn.rollback()
         return jsonify({'error': str(e)}), 500
