@@ -1004,6 +1004,16 @@ Return valid JSON only."""
         data = json.loads(content)
         data['source'] = 'Web Search'
         data['source_url'] = url  # Track which URL was used
+        
+        # If no website_url was extracted, use the source URL (it's likely the official website)
+        if not data.get('website_url') and url:
+            # Clean the URL to get the domain
+            from urllib.parse import urlparse
+            parsed = urlparse(url)
+            base_url = f"{parsed.scheme}://{parsed.netloc}"
+            data['website_url'] = base_url
+            print(f"Auto-populated website_url from source: {base_url}")
+        
         print(f"Successfully extracted from URL: {data}")
         return data
         
