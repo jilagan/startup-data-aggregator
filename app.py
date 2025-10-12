@@ -1367,42 +1367,42 @@ def enrich_company(company_id):
             if news_articles and isinstance(news_articles, list) and len(news_articles) > 0:
                 for article in news_articles:
                     cur.execute("""
-                        INSERT INTO news_articles (company_id, title, url, summary, source)
-                        VALUES (%s, %s, %s, %s, %s)
+                        INSERT INTO news_articles (company_id, title, url, summary, content, source)
+                        VALUES (%s, %s, %s, %s, %s, %s)
                         ON CONFLICT DO NOTHING
                     """, (
                         company_id,
                         article.get('title'),
                         article.get('url'),
-                        article.get('summary') or article.get('description'),  # Use description as fallback
+                        article.get('summary') or article.get('description'),  # Brief summary
+                        article.get('content', ''),  # Full article content
                         article.get('source')
                     ))
                 
                 results['news_articles'] = len(news_articles)
                 new_values['news_articles'] = f"{len(news_articles)} articles added"
                 
-                # Try to extract people with roles from news articles - use DATABASE news (has full summaries)
+                # Try to extract people with roles from news articles - use DATABASE news (has full content)
                 try:
-                    # Fetch news articles from DATABASE (has complete summaries)
+                    # Fetch news articles from DATABASE (has complete content)
                     cur.execute("""
-                        SELECT title, url, summary
+                        SELECT title, url, summary, content
                         FROM news_articles 
                         WHERE company_id = %s 
-                        AND summary IS NOT NULL 
-                        AND summary != ''
-                        ORDER BY LENGTH(summary) DESC, published_date DESC 
+                        AND (content IS NOT NULL AND content != '' OR summary IS NOT NULL AND summary != '')
+                        ORDER BY LENGTH(COALESCE(content, summary)) DESC, published_date DESC 
                         LIMIT 10
                     """, (company_id,))
                     
                     db_news_articles = cur.fetchall()
                     
-                    # Convert to list of dicts
+                    # Convert to list of dicts - prioritize full content over summary
                     db_news_list = [
                         {
                             'title': article['title'],
                             'url': article['url'],
-                            'summary': article.get('summary', ''),
-                            'description': article.get('summary', '')  # Use summary as description
+                            'summary': article.get('content') or article.get('summary', ''),  # Use full content
+                            'description': article.get('content') or article.get('summary', '')  # Use full content
                         }
                         for article in db_news_articles
                     ]
@@ -1487,7 +1487,8 @@ def enrich_company(company_id):
                 
                 # Try to extract funding and valuation from news articles
                 try:
-                    funding_data = extract_funding_from_news(news_articles, company['name'])
+                    # Use database news articles for funding extraction (same as people extraction)
+                    funding_data = extract_funding_from_news(db_news_list, company['name'])
                     if funding_data and isinstance(funding_data, list) and len(funding_data) > 0:
                         # funding_data is a LIST of funding rounds
                         funding_rounds_added = []

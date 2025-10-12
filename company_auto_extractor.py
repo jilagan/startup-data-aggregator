@@ -208,11 +208,23 @@ def extract_company_news(company_name, entity_type='Startup', limit=10, website_
             articles = []
             
             for result in results.get("results", []):
+                article_url = result.get("url")
+                
+                # Fetch full article content
+                full_content = ""
+                try:
+                    article_text = extract_text_from_website(article_url)
+                    if article_text:
+                        full_content = article_text[:20000]  # Store up to 20k chars
+                except Exception as e:
+                    print(f"Could not fetch full content from {article_url}: {e}")
+                
                 article = {
                     "title": result.get("title"),
-                    "url": result.get("url"),
+                    "url": article_url,
                     "description": result.get("description"),
-                    "summary": result.get("description"),  # Use description as summary for consistency
+                    "summary": result.get("description"),  # Brief summary
+                    "content": full_content,  # Full article text
                     "age": result.get("age"),
                     "source": result.get("meta_url", {}).get("hostname", "")
                 }
