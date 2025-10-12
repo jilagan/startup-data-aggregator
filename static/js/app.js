@@ -2161,10 +2161,28 @@ document.getElementById('location-search').addEventListener('keypress', (e) => {
 });
 
 // Select a location from search results
-function selectSearchLocation(lat, lng, displayName) {
+async function selectSearchLocation(lat, lng, displayName) {
     // Update coordinate fields
     document.getElementById('address-lat').value = parseFloat(lat).toFixed(6);
     document.getElementById('address-lng').value = parseFloat(lng).toFixed(6);
+    
+    // Parse displayName to extract address and country
+    // Format: "Name, Street, District, City, Region, Country"
+    const parts = displayName.split(',').map(p => p.trim());
+    
+    const addressField = document.getElementById('edit-address');
+    const countryField = document.getElementById('edit-country');
+    
+    if (parts.length >= 2) {
+        // Take first 2-3 parts as address (e.g., "University Name, Street Name")
+        const address = parts.slice(0, Math.min(3, parts.length - 1)).join(', ');
+        const country = parts[parts.length - 1]; // Last part is usually the country
+        
+        addressField.value = address;
+        countryField.value = country;
+        
+        console.log('Auto-filled from search - Address:', address, 'Country:', country);
+    }
     
     // Update map view and marker
     if (addressMap) {
