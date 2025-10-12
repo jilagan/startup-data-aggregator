@@ -181,11 +181,11 @@ def extract_company_news(company_name, entity_type='Startup', limit=10, website_
         is_vc_or_angel = entity_type in ['VC', 'Angel']
     
     if is_vc_or_angel:
-        # VCs/Angels - search for investment news
-        search_query = f'"{company_name}"{additional_context}'
+        # VCs/Angels - search for investment, portfolio, and announcement news
+        search_query = f'"{company_name}"{additional_context} (investment OR funding OR portfolio OR announcement OR partnership)'
     else:
-        # Startups - broader search for any company news
-        search_query = f'"{company_name}"{additional_context}'
+        # Startups - search for announcements, events, funding, launches, partnerships
+        search_query = f'"{company_name}"{additional_context} (announcement OR event OR launch OR funding OR partnership OR raised OR series)'
     
     print(f"Searching news for: {search_query}")
     
@@ -240,6 +240,45 @@ def extract_company_news(company_name, entity_type='Startup', limit=10, website_
     except Exception as e:
         print(f"News search failed: {e}")
         return []
+
+def categorize_news_article(title, content):
+    """Categorize news article by type using AI"""
+    
+    client = get_client()
+    
+    # Use title and first part of content for categorization
+    text_sample = f"{title}\n\n{content[:500]}" if content else title
+    
+    prompt = f"""Categorize this news article into ONE of these types:
+- funding: Articles about funding rounds, investments, capital raising
+- announcement: Company announcements, new products, services, features
+- event: Events, conferences, competitions, awards, partnerships
+- general: General news, interviews, profiles
+
+Article:
+{text_sample}
+
+Return only the category name (funding/announcement/event/general)."""
+    
+    try:
+        response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.3
+        )
+        
+        category = response.choices[0].message.content.strip().lower()
+        
+        # Validate category
+        valid_categories = ['funding', 'announcement', 'event', 'general']
+        if category in valid_categories:
+            return category
+        else:
+            return 'general'
+            
+    except Exception as e:
+        print(f"Categorization failed: {e}")
+        return 'general'
 
 def extract_contact_info(website_url):
     """Extract email and phone from company website using AI"""
