@@ -146,7 +146,7 @@ def get_companies():
                        'currency', fr.currency, 'round_date', fr.round_date, 'investors', fr.investors)) 
                        FILTER (WHERE fr.id IS NOT NULL), '[]'::json) as funding_rounds,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', vc.id, 'name', vc.name, 'entity_type', vc.entity_type)) 
-                       FILTER (WHERE vc.id IS NOT NULL AND c.entity_type = 'Startup'), '[]'::json) as vcs
+                       FILTER (WHERE vc.id IS NOT NULL AND 'Startup' = ANY(c.entity_type)), '[]'::json) as vcs
             FROM companies c
             LEFT JOIN company_founders cfr ON c.id = cfr.company_id
             LEFT JOIN co_founders cf ON cfr.founder_id = cf.id
@@ -167,13 +167,9 @@ def get_companies():
         
         if entity_type:
             entity_types = [et.strip() for et in entity_type.split(',')]
-            if len(entity_types) == 1:
-                query += " AND c.entity_type = %s"
-                params.append(entity_types[0])
-            else:
-                placeholders = ','.join(['%s'] * len(entity_types))
-                query += f" AND c.entity_type IN ({placeholders})"
-                params.extend(entity_types)
+            # Use array overlap operator to check if any requested type matches any company type
+            query += " AND c.entity_type && %s"
+            params.append(entity_types)
         
         if search:
             query += " AND (c.name ILIKE %s OR c.description ILIKE %s)"
@@ -211,9 +207,9 @@ def get_company(company_id):
                        'currency', fr.currency, 'round_date', fr.round_date, 'investors', fr.investors)) 
                        FILTER (WHERE fr.id IS NOT NULL), '[]'::json) as funding_rounds,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', vc.id, 'name', vc.name, 'entity_type', vc.entity_type, 'website_url', vc.website_url)) 
-                       FILTER (WHERE vc.id IS NOT NULL AND c.entity_type = 'Startup'), '[]'::json) as vcs,
+                       FILTER (WHERE vc.id IS NOT NULL AND 'Startup' = ANY(c.entity_type)), '[]'::json) as vcs,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', pc.id, 'name', pc.name, 'sector', pc.sector, 'website_url', pc.website_url, 'description', pc.description)) 
-                       FILTER (WHERE pc.id IS NOT NULL AND c.entity_type IN ('VC', 'Angel')), '[]'::json) as portfolio_companies,
+                       FILTER (WHERE pc.id IS NOT NULL AND c.entity_type && ARRAY['VC', 'Angel']), '[]'::json) as portfolio_companies,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', na.id, 'title', na.title, 'url', na.url, 'summary', na.summary, 'source', na.source, 'created_at', na.created_at)) 
                        FILTER (WHERE na.id IS NOT NULL), '[]'::json) as news_articles,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', cl.id, 'changed_by', cl.changed_by, 'change_description', cl.change_description, 
@@ -265,7 +261,7 @@ def export_company_pdf(company_id):
                        'currency', fr.currency, 'round_date', fr.round_date, 'investors', fr.investors)) 
                        FILTER (WHERE fr.id IS NOT NULL), '[]'::json) as funding_rounds,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', vc.id, 'name', vc.name, 'entity_type', vc.entity_type)) 
-                       FILTER (WHERE vc.id IS NOT NULL AND c.entity_type = 'Startup'), '[]'::json) as vcs,
+                       FILTER (WHERE vc.id IS NOT NULL AND 'Startup' = ANY(c.entity_type)), '[]'::json) as vcs,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', pc.id, 'name', pc.name, 'entity_type', pc.entity_type)) 
                        FILTER (WHERE pc.id IS NOT NULL AND c.entity_type IN ('VC', 'Angel')), '[]'::json) as portfolio_companies
             FROM companies c
