@@ -873,6 +873,183 @@ def extract_structured_data_from_website(url):
         print(f"Structured data extraction failed for {url}: {e}")
         return {}
 
+def get_web_search_options(company_name, sector='', country='', entity_type=''):
+    """Get multiple web search result options for user to choose from"""
+    import os
+    import requests
+    import re
+    
+    try:
+        # Build context-aware search query using company attributes
+        search_query = f"{company_name}"
+        
+        # Add entity type context for better targeting
+        if entity_type:
+            if entity_type == 'VC':
+                search_query += " venture capital"
+            elif entity_type == 'Angel':
+                search_query += " angel investor"
+            elif entity_type == 'Government':
+                search_query += " government agency"
+            else:  # Startup
+                search_query += " company"
+        
+        # Add country context if available
+        if country:
+            search_query += f" {country}"
+        
+        # Add sector for more precision
+        if sector:
+            search_query += f" {sector}"
+        
+        # Add "official website" to find authoritative sources
+        search_query += " official website"
+        
+        # Perform web search using Brave Search API
+        api_key = os.environ.get('BRAVE_SEARCH_API_KEY')
+        if not api_key:
+            print("BRAVE_SEARCH_API_KEY not configured")
+            return None
+        
+        headers = {
+            'Accept': 'application/json',
+            'X-Subscription-Token': api_key
+        }
+        
+        response = requests.get(
+            'https://api.search.brave.com/res/v1/web/search',
+            params={'q': search_query, 'count': 10},
+            headers=headers,
+            timeout=10
+        )
+        
+        if response.status_code != 200:
+            print(f"Web search failed: {response.status_code}")
+            return None
+        
+        data = response.json()
+        results = data.get('web', {}).get('results', [])
+        
+        if not results:
+            return None
+        
+        # Filter and format results for user selection
+        options = []
+        excluded_domains = [
+            'linkedin.com', 'facebook.com', 'instagram.com', 'twitter.com', 'x.com',
+            'crunchbase.com', 'pitchbook.com', 'rocketreach.co', 'tracxn.com'
+        ]
+        
+        for idx, result in enumerate(results[:8]):  # Limit to 8 options
+            url = result.get('url', '')
+            title = result.get('title', '')
+            description = result.get('description', '')
+            
+            # Parse URL to get domain
+            import urllib.parse
+            parsed = urllib.parse.urlparse(url)
+            domain = parsed.netloc.lower()
+            
+            # Skip excluded domains
+            is_excluded = any(domain == excluded or domain.endswith('.' + excluded) for excluded in excluded_domains)
+            if is_excluded:
+                continue
+            
+            # Determine if this looks like an official website or Wikipedia
+            is_wikipedia = 'wikipedia.org' in url.lower()
+            is_potential_official = not is_wikipedia
+            
+            # Clean description
+            clean_desc = re.sub(r'<[^>]+>', '', description) if description else ''
+            
+            options.append({
+                'index': idx,
+                'title': title,
+                'url': url,
+                'domain': domain,
+                'description': clean_desc[:200] if clean_desc else '',
+                'is_wikipedia': is_wikipedia,
+                'is_potential_official': is_potential_official
+            })
+        
+        return options if options else None
+        
+    except Exception as e:
+        print(f"Error getting search options: {e}")
+        return None
+
+def extract_from_url_selection(url, company_name, entity_type=''):
+    """Extract company data from a user-selected search result URL"""
+    import re
+    
+    try:
+        # Check if it's a Wikipedia URL
+        if 'wikipedia.org' in url.lower():
+            wiki_data = extract_from_wikipedia(url)
+            if wiki_data:
+                return wiki_data
+        
+        # Try to extract from the website
+        website_data = extract_from_website(url)
+        if website_data:
+            # Add the URL as the website_url if found
+            if not website_data.get('website_url'):
+                website_data['website_url'] = url
+                website_data['website_source'] = 'User Selected'
+            return website_data
+        
+        # Fallback: try to get basic info from the page
+        headers = {'User-Agent': 'Mozilla/5.0'}
+        response = requests.get(url, headers=headers, timeout=10)
+        if response.status_code == 200:
+            soup = BeautifulSoup(response.text, 'html.parser')
+            
+            # Remove scripts and styles
+            for script in soup(["script", "style", "nav"]):
+                script.decompose()
+            
+            text = soup.get_text()
+            text = ' '.join(text.split())[:4000]
+            
+            # Use AI to extract basic information
+            client = get_client()
+            prompt = f"""Extract information about {company_name} from this webpage:
+
+{text}
+
+Return JSON with any information found:
+{{
+    "description": "Company description if found or null",
+    "address": "Physical address if found or null",
+    "email": "Contact email if found or null",
+    "co_founders": ["founder names"] or []
+}}"""
+
+            response = client.chat.completions.create(
+                model=get_model(),
+                messages=[
+                    {"role": "system", "content": "Extract company information from webpage content. Return valid JSON only."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.2
+            )
+            
+            content = response.choices[0].message.content.strip()
+            if content.startswith("```"):
+                content = re.sub(r'^```json?\s*', '', content)
+                content = re.sub(r'\s*```$', '', content)
+            
+            result = json.loads(content)
+            result['website_url'] = url
+            result['website_source'] = 'User Selected'
+            return result
+        
+        return None
+        
+    except Exception as e:
+        print(f"Error extracting from selected URL: {e}")
+        return None
+
 def search_web_for_company(company_name, sector='', country='', entity_type=''):
     """Search the web for company information and extract key details, prioritizing Wikipedia"""
     import os

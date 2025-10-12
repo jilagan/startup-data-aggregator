@@ -750,7 +750,90 @@ async function webSearchEnrich(companyId) {
     const btn = event.target;
     btn.disabled = true;
     const originalText = btn.textContent;
-    btn.textContent = '🔍 Searching...';
+    btn.textContent = '🔍 Getting options...';
+    
+    try {
+        // First, get search options
+        const optionsResponse = await fetch(`/api/companies/${companyId}/web-search-options`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+        
+        const optionsResult = await optionsResponse.json();
+        
+        if (optionsResponse.ok && optionsResult.options) {
+            // Show options modal
+            showWebSearchOptions(companyId, optionsResult.options, optionsResult.company_name);
+        } else {
+            alert(`Could not find search results: ${optionsResult.error || 'No results found'}`);
+        }
+    } catch (error) {
+        console.error('Error getting web search options:', error);
+        alert('Network error: Unable to connect to server');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+    }
+}
+
+function showWebSearchOptions(companyId, options, companyName) {
+    const modalHTML = `
+        <div class="modal" id="search-options-modal" style="display: block;">
+            <div class="modal-content" style="max-width: 800px;">
+                <div class="modal-header">
+                    <h2>🔍 Choose Search Result for ${companyName}</h2>
+                    <span class="close" onclick="closeSearchOptionsModal()">&times;</span>
+                </div>
+                <div class="modal-body">
+                    <p style="margin-bottom: 20px; color: #666;">Select which website to extract information from:</p>
+                    ${options.map((option, idx) => `
+                        <div class="search-option" style="border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 15px; background: ${option.is_wikipedia ? '#f0f9ff' : '#fff'};">
+                            <div style="display: flex; justify-content: space-between; align-items: start;">
+                                <div style="flex: 1;">
+                                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                                        ${option.is_wikipedia ? '<span style="background: #3b82f6; color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.75em;">WIKIPEDIA</span>' : ''}
+                                        <strong style="color: #1e40af;">${option.title}</strong>
+                                    </div>
+                                    <div style="color: #16a34a; font-size: 0.85em; margin-bottom: 8px;">${option.domain}</div>
+                                    ${option.description ? `<div style="color: #666; font-size: 0.9em;">${option.description}</div>` : ''}
+                                </div>
+                                <button onclick="selectSearchOption(${companyId}, '${option.url.replace(/'/g, "\\'")}')" 
+                                        class="btn" 
+                                        style="background: #10b981; color: white; margin-left: 15px; white-space: nowrap;">
+                                    ✓ Choose
+                                </button>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        </div>
+    `;
+    
+    // Add modal to page
+    const existingModal = document.getElementById('search-options-modal');
+    if (existingModal) {
+        existingModal.remove();
+    }
+    document.body.insertAdjacentHTML('beforeend', modalHTML);
+}
+
+function closeSearchOptionsModal() {
+    const modal = document.getElementById('search-options-modal');
+    if (modal) {
+        modal.remove();
+    }
+}
+
+async function selectSearchOption(companyId, selectedUrl) {
+    closeSearchOptionsModal();
+    
+    // Show loading state
+    const loadingDiv = document.createElement('div');
+    loadingDiv.innerHTML = '<div style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 10001;">🔍 Extracting information...</div>';
+    document.body.appendChild(loadingDiv);
     
     try {
         const response = await fetch(`/api/companies/${companyId}/web-search`, {
@@ -759,7 +842,8 @@ async function webSearchEnrich(companyId) {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                changed_by: 'Web Search'
+                changed_by: 'Web Search (User Selected)',
+                selected_url: selectedUrl
             })
         });
         
@@ -778,17 +862,16 @@ async function webSearchEnrich(companyId) {
                 alert('Successfully found:\n\n' + extracted.join('\n'));
                 showCompanyDetails(companyId);
             } else {
-                alert('No new information found via web search.');
+                alert('No new information found from selected source.');
             }
         } else {
-            alert(`Web search failed: ${result.error || 'Unknown error'}`);
+            alert(`Extraction failed: ${result.error || 'Unknown error'}`);
         }
     } catch (error) {
-        console.error('Error in web search:', error);
+        console.error('Error during extraction:', error);
         alert('Network error: Unable to connect to server');
     } finally {
-        btn.disabled = false;
-        btn.textContent = originalText;
+        loadingDiv.remove();
     }
 }
 

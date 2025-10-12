@@ -1868,6 +1868,48 @@ def extract_from_article():
         if conn:
             conn.close()
 
+@app.route('/api/companies/<int:company_id>/web-search-options', methods=['POST'])
+def get_web_search_options_endpoint(company_id):
+    """Get web search result options for user to choose from"""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get company info
+        cur.execute("SELECT * FROM companies WHERE id = %s", (company_id,))
+        company = cur.fetchone()
+        if not company:
+            return jsonify({'error': 'Company not found'}), 404
+        
+        # Get search options
+        from company_auto_extractor import get_web_search_options
+        options = get_web_search_options(
+            company['name'], 
+            sector=company.get('sector', ''),
+            country=company.get('country', ''),
+            entity_type=company.get('entity_type', '')
+        )
+        
+        if not options:
+            return jsonify({'error': 'No search results found'}), 404
+        
+        return jsonify({
+            'message': f'Found {len(options)} search result options',
+            'options': options,
+            'company_name': company['name']
+        }), 200
+        
+    except Exception as e:
+        logger.error(f"Error getting web search options: {e}")
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 @app.route('/api/companies/<int:company_id>/web-search', methods=['POST'])
 def web_search_enrich(company_id):
     """Search web for company information and enrich the database"""
@@ -1876,6 +1918,7 @@ def web_search_enrich(company_id):
     try:
         data = request.json
         changed_by = data.get('changed_by', 'Web Search')
+        selected_url = data.get('selected_url')  # New: allow selecting specific URL
         
         conn = get_db_connection()
         cur = conn.cursor(cursor_factory=RealDictCursor)
@@ -1886,14 +1929,23 @@ def web_search_enrich(company_id):
         if not company:
             return jsonify({'error': 'Company not found'}), 404
         
-        # Search for company information with full context (no Philippine bias!)
-        from company_auto_extractor import search_web_for_company
-        web_data = search_web_for_company(
-            company['name'], 
-            sector=company.get('sector', ''),
-            country=company.get('country', ''),
-            entity_type=company.get('entity_type', '')
-        )
+        # If a specific URL was selected, extract from that URL
+        if selected_url:
+            from company_auto_extractor import extract_from_url_selection
+            web_data = extract_from_url_selection(
+                selected_url,
+                company['name'],
+                entity_type=company.get('entity_type', '')
+            )
+        else:
+            # Original behavior: auto-select best result
+            from company_auto_extractor import search_web_for_company
+            web_data = search_web_for_company(
+                company['name'], 
+                sector=company.get('sector', ''),
+                country=company.get('country', ''),
+                entity_type=company.get('entity_type', '')
+            )
         
         if not web_data:
             return jsonify({'error': 'No information found via web search'}), 404
