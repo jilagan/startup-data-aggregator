@@ -1803,10 +1803,10 @@ def extract_from_article():
                 
                 # Create new company
                 cur.execute("""
-                    INSERT INTO companies (name, entity_type, description, description_source)
-                    VALUES (%s, %s, %s, %s)
+                    INSERT INTO companies (name, entity_type, description, description_source, source_article_url)
+                    VALUES (%s, %s, %s, %s, %s)
                     RETURNING id, name, entity_type
-                """, (company_name, entity_type, description, 'Article Extraction'))
+                """, (company_name, entity_type, description, 'Article Extraction', article_url))
                 
                 new_company = cur.fetchone()
                 
