@@ -1985,6 +1985,10 @@ async function showEditAddressModal(companyId) {
         document.getElementById('address-lat').value = company.latitude || '';
         document.getElementById('address-lng').value = company.longitude || '';
         
+        // Pre-fill location search with company name
+        document.getElementById('location-search').value = company.name;
+        document.getElementById('search-results').style.display = 'none';
+        
         document.getElementById('edit-address-modal').style.display = 'block';
         
         // Initialize map after modal is visible
