@@ -1382,39 +1382,40 @@ def enrich_company(company_id):
                 results['news_articles'] = len(news_articles)
                 new_values['news_articles'] = f"{len(news_articles)} articles added"
                 
-                # Try to extract people with roles from news articles - use DATABASE news (has full content)
+                # Fetch ALL news articles from DATABASE for extraction (has complete content)
+                # Prioritize actual news sources over blog/shop pages
+                cur.execute("""
+                    SELECT title, url, summary, content
+                    FROM news_articles 
+                    WHERE company_id = %s 
+                    AND (content IS NOT NULL AND content != '' OR summary IS NOT NULL AND summary != '')
+                    ORDER BY 
+                        CASE 
+                            WHEN source NOT LIKE '%blog%' AND source NOT LIKE '%shop%' 
+                                 AND (title ILIKE '%funding%' OR title ILIKE '%raise%' OR title ILIKE '%series%' 
+                                      OR title ILIKE '%investment%' OR title ILIKE '%million%' OR title ILIKE '%founder%') 
+                            THEN 1
+                            WHEN source NOT LIKE '%blog%' AND source NOT LIKE '%shop%' THEN 2
+                            ELSE 3
+                        END,
+                        LENGTH(COALESCE(content, summary)) DESC
+                """, (company_id,))
+                
+                db_news_articles = cur.fetchall()
+                
+                # Convert to list of dicts - prioritize full content over summary
+                db_news_list = [
+                    {
+                        'title': article['title'],
+                        'url': article['url'],
+                        'summary': (article['content'] if article.get('content') else article.get('summary', '')),  # Use full content
+                        'description': (article['content'] if article.get('content') else article.get('summary', ''))  # Use full content
+                    }
+                    for article in db_news_articles
+                ]
+                
+                # Try to extract people with roles from news articles
                 try:
-                    # Fetch ALL news articles from DATABASE (has complete content)
-                    # Prioritize actual news sources over blog/shop pages
-                    cur.execute("""
-                        SELECT title, url, summary, content
-                        FROM news_articles 
-                        WHERE company_id = %s 
-                        AND (content IS NOT NULL AND content != '' OR summary IS NOT NULL AND summary != '')
-                        ORDER BY 
-                            CASE 
-                                WHEN source NOT LIKE '%blog%' AND source NOT LIKE '%shop%' 
-                                     AND (title ILIKE '%funding%' OR title ILIKE '%raise%' OR title ILIKE '%series%' 
-                                          OR title ILIKE '%investment%' OR title ILIKE '%million%' OR title ILIKE '%founder%') 
-                                THEN 1
-                                WHEN source NOT LIKE '%blog%' AND source NOT LIKE '%shop%' THEN 2
-                                ELSE 3
-                            END,
-                            LENGTH(COALESCE(content, summary)) DESC
-                    """, (company_id,))
-                    
-                    db_news_articles = cur.fetchall()
-                    
-                    # Convert to list of dicts - prioritize full content over summary
-                    db_news_list = [
-                        {
-                            'title': article['title'],
-                            'url': article['url'],
-                            'summary': article.get('content') or article.get('summary', ''),  # Use full content
-                            'description': article.get('content') or article.get('summary', '')  # Use full content
-                        }
-                        for article in db_news_articles
-                    ]
                     
                     from company_auto_extractor import extract_founders_from_news
                     people_with_roles = extract_founders_from_news(
