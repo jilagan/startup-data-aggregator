@@ -99,7 +99,7 @@ async function showCompanyDetails(companyId) {
             </div>
         `;
         
-        if (company.year_founded || company.sector || company.funding_stage || company.entity_type) {
+        if (company.year_founded || company.sector || company.funding_stage || company.entity_type || company.source_article_url) {
             detailsHTML += `
                 <div class="detail-section">
                     <h4>Company Information</h4>
@@ -111,6 +111,7 @@ async function showCompanyDetails(companyId) {
                         ${company.projected_valuation ? `<strong>Projected Valuation:</strong> $${Number(company.projected_valuation).toLocaleString()}<br>` : ''}
                         ${company.country || company.city ? `<strong>Location:</strong> ${[company.city, company.region, company.country].filter(x => x).join(', ')}<br>` : ''}
                         ${company.website_url ? `<strong>Website:</strong> <a href="${company.website_url}" target="_blank">${company.website_url}</a><br>` : ''}
+                        ${company.source_article_url ? `<strong>📰 Source Article:</strong> <a href="${company.source_article_url}" target="_blank" style="color: #2563eb;">View Article</a><br>` : ''}
                     </p>
                 </div>
             `;
