@@ -1385,7 +1385,7 @@ def enrich_company(company_id):
                 try:
                     # Fetch news articles from DATABASE (has complete summaries)
                     cur.execute("""
-                        SELECT title, url, summary, description
+                        SELECT title, url, summary
                         FROM news_articles 
                         WHERE company_id = %s 
                         ORDER BY published_date DESC 
@@ -1400,7 +1400,7 @@ def enrich_company(company_id):
                             'title': article['title'],
                             'url': article['url'],
                             'summary': article.get('summary', ''),
-                            'description': article.get('description', '')
+                            'description': article.get('summary', '')  # Use summary as description
                         }
                         for article in db_news_articles
                     ]
