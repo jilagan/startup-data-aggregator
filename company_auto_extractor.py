@@ -793,6 +793,67 @@ Return valid JSON only."""
         print(f"Sector extraction from news failed: {e}")
         return []
 
+def extract_year_founded_from_news(articles, company_name):
+    """Extract company founding year from news articles using AI"""
+    
+    if not articles:
+        return None
+    
+    # Combine news articles text (use full content if available, fall back to summary)
+    news_text = ""
+    for i, article in enumerate(articles[:10]):  # Check up to 10 articles
+        content = article.get('content', '') or article.get('summary', '') or article.get('description', '')
+        news_text += f"\nArticle {i+1}: {article.get('title', '')} - {content[:500]}"
+    
+    if not news_text.strip():
+        return None
+    
+    client = get_client()
+    
+    prompt = f"""Extract the founding year for {company_name} from these news articles:
+
+{news_text[:8000]}
+
+Return ONLY the year as a 4-digit number (e.g., 2020) or null if not found.
+
+Look for phrases like:
+- "founded in 2020"
+- "established in 2020"
+- "started in 2020"
+- "launched in 2020"
+- "since 2020"
+
+Return valid JSON: {{"year": 2020}} or {{"year": null}}"""
+
+    try:
+        response = client.chat.completions.create(
+            model=get_model(),
+            messages=[
+                {"role": "system", "content": "Extract founding year from news. Return valid JSON only."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.1
+        )
+        
+        content = response.choices[0].message.content
+        
+        if content.startswith("```"):
+            content = re.sub(r'^```json?\s*', '', content)
+            content = re.sub(r'\s*```$', '', content)
+        
+        data = json.loads(content)
+        year = data.get('year')
+        
+        if year and isinstance(year, int) and 1900 <= year <= 2030:
+            print(f"Extracted founding year from news for {company_name}: {year}")
+            return year
+        
+        return None
+        
+    except Exception as e:
+        print(f"Year founded extraction from news failed: {e}")
+        return None
+
 def extract_address_from_website(website_url):
     """Extract address, city, country from company website using AI with multi-page crawling"""
     

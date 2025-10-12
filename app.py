@@ -6,7 +6,7 @@ from psycopg2.extras import RealDictCursor
 from datetime import datetime
 import logging
 from description_extractor import get_description_from_url
-from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info, extract_founders_from_news, extract_funding_from_news, extract_investors_from_news, extract_portfolio_companies_from_news, extract_portfolio_companies_from_website, extract_sector_from_news, extract_investment_thesis
+from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info, extract_founders_from_news, extract_funding_from_news, extract_investors_from_news, extract_portfolio_companies_from_news, extract_portfolio_companies_from_website, extract_sector_from_news, extract_year_founded_from_news, extract_investment_thesis
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
@@ -1603,6 +1603,26 @@ def enrich_company(company_id):
                     logger.error(f"Error extracting sectors from news: {e}")
                     # Don't fail the entire request if this fails
                 
+                # Try to extract founding year from news articles
+                try:
+                    # Only extract year if company doesn't already have it
+                    if not company.get('year_founded'):
+                        year_founded = extract_year_founded_from_news(news_articles, company['name'])
+                        if year_founded:
+                            cur.execute("""
+                                UPDATE companies 
+                                SET year_founded = %s 
+                                WHERE id = %s
+                            """, (year_founded, company_id))
+                            
+                            results['year_founded_from_news'] = year_founded
+                            old_values['year_founded'] = None
+                            new_values['year_founded'] = year_founded
+                            logger.info(f"Extracted founding year from news for {company['name']}: {year_founded}")
+                except Exception as e:
+                    logger.error(f"Error extracting year founded from news: {e}")
+                    # Don't fail the entire request if this fails
+                
                 # If this is a VC/Angel, extract portfolio companies from news articles AND website
                 try:
                     # Check if entity_type includes VC or Angel (entity_type is now an array)
@@ -1690,6 +1710,8 @@ def enrich_company(company_id):
             if 'sector' in new_values:
                 sectors_str = ', '.join(new_values['sector']) if isinstance(new_values['sector'], list) else str(new_values['sector'])
                 change_descriptions.append(f"Sectors: AI-extracted from news ({sectors_str})")
+            if 'year_founded' in new_values:
+                change_descriptions.append(f"Year Founded: AI-extracted from news ({new_values['year_founded']})")
             
             cur.execute("""
                 INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
