@@ -3515,6 +3515,100 @@ def extract_investment_thesis_endpoint(company_id):
         if conn:
             conn.close()
 
+@app.route('/api/people/<int:person_id>/extract-linkedin', methods=['POST'])
+def extract_person_linkedin(person_id):
+    """Extract LinkedIn profile URL for a person using web search"""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get person details
+        cur.execute("SELECT * FROM co_founders WHERE id = %s", (person_id,))
+        person = cur.fetchone()
+        
+        if not person:
+            return jsonify({'error': 'Person not found'}), 404
+        
+        # Search for LinkedIn profile
+        search_query = f'"{person["name"]}" LinkedIn profile'
+        
+        # Add company context if available
+        cur.execute("""
+            SELECT c.name as company_name
+            FROM company_people cp
+            JOIN companies c ON cp.company_id = c.id
+            WHERE cp.person_id = %s
+            LIMIT 1
+        """, (person_id,))
+        company_context = cur.fetchone()
+        
+        if company_context:
+            search_query += f' {company_context["company_name"]}'
+        
+        logger.info(f"Searching for LinkedIn: {search_query}")
+        
+        # Use Brave Search API
+        try:
+            response = requests.get(
+                "https://api.search.brave.com/res/v1/web/search",
+                headers={
+                    "Accept": "application/json",
+                    "X-Subscription-Token": os.environ.get("BRAVE_SEARCH_API_KEY", "")
+                },
+                params={
+                    "q": search_query,
+                    "count": 10
+                },
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                results = response.json()
+                linkedin_url = None
+                
+                # Look for LinkedIn URLs in search results
+                for result in results.get("web", {}).get("results", []):
+                    url = result.get("url", "")
+                    if "linkedin.com/in/" in url.lower():
+                        linkedin_url = url
+                        break
+                
+                if not linkedin_url:
+                    return jsonify({'error': 'LinkedIn profile not found in search results'}), 404
+                
+                # Update database
+                cur.execute("""
+                    UPDATE co_founders 
+                    SET linkedin_url = %s
+                    WHERE id = %s
+                """, (linkedin_url, person_id))
+                
+                conn.commit()
+                
+                return jsonify({
+                    'linkedin_url': linkedin_url,
+                    'message': 'LinkedIn profile extracted successfully'
+                }), 200
+            else:
+                return jsonify({'error': 'Web search failed'}), 500
+                
+        except Exception as e:
+            logger.error(f"Web search error: {e}")
+            return jsonify({'error': 'Failed to search for LinkedIn profile'}), 500
+        
+    except Exception as e:
+        logger.error(f"Error extracting LinkedIn profile: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 if __name__ == '__main__':
     debug_mode = os.environ.get('FLASK_DEBUG', 'False').lower() == 'true'
     app.run(host='0.0.0.0', port=5000, debug=debug_mode)

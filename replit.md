@@ -37,6 +37,7 @@ None specified yet.
   - **Smart News Search**: Enhanced news extraction with 5-year coverage, intelligent context for company names, and sorting by date. Advanced search query includes announcement, event, launch, partnership, and funding keywords for comprehensive coverage.
   - **News Categorization**: AI-powered article classification into types (funding, announcement, event, general) stored in database for filtering and analysis.
   - **Comprehensive People Extraction**: Extracts ALL key people at all levels (executives, VPs, directors, managers, heads, leads, associates, analysts) from news and websites, not just C-level/founders.
+  - **LinkedIn Profile Discovery**: Automatically finds and saves LinkedIn profiles for people using web search with company context. Displayed in person detail pages with one-click extraction.
   - **Source Statistics Dashboard**: Comprehensive analytics tracking article sources and domains. Shows companies extracted per source, news articles by source, article categorization, and total extraction metrics for data quality analysis.
 
 ### System Design Choices

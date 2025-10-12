@@ -2127,6 +2127,20 @@ async function showPersonDetails(personId) {
             ${person.title ? `<p style="color: #666; font-size: 1.1em; margin-top: 10px;">${person.title}</p>` : ''}
             ${person.bio ? `<p style="margin-top: 15px;">${person.bio}</p>` : ''}
             
+            <div style="margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                <h4 style="margin: 0 0 10px 0; color: #1a1a1a;">LinkedIn Profile</h4>
+                ${person.linkedin_url ? `
+                    <a href="${person.linkedin_url}" target="_blank" style="color: #0077b5; text-decoration: none; font-weight: 500;">
+                        🔗 ${person.linkedin_url}
+                    </a>
+                ` : `
+                    <p style="color: #999; margin: 0 0 10px 0;">No LinkedIn profile found</p>
+                    <button onclick="extractLinkedInProfile(${person.id})" class="btn btn-primary" style="background: #0077b5;">
+                        🔍 Find LinkedIn Profile
+                    </button>
+                `}
+            </div>
+            
             <h3 style="margin-top: 30px; border-bottom: 2px solid #ddd; padding-bottom: 10px;">
                 Company Affiliations (${companies.length})
             </h3>
@@ -2178,6 +2192,34 @@ async function showPersonDetails(personId) {
 function viewCompany(companyId) {
     document.getElementById('person-detail-modal').style.display = 'none';
     showCompanyDetails(companyId);
+}
+
+async function extractLinkedInProfile(personId) {
+    const btn = event.target;
+    btn.disabled = true;
+    btn.textContent = 'Searching...';
+    
+    try {
+        const response = await fetch(`/api/people/${personId}/extract-linkedin`, {
+            method: 'POST'
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            alert('LinkedIn profile found and saved!');
+            showPersonDetails(personId);
+        } else {
+            alert(`Error: ${result.error || 'Failed to find LinkedIn profile'}`);
+            btn.disabled = false;
+            btn.textContent = '🔍 Find LinkedIn Profile';
+        }
+    } catch (error) {
+        console.error('Error extracting LinkedIn:', error);
+        alert('Failed to extract LinkedIn profile');
+        btn.disabled = false;
+        btn.textContent = '🔍 Find LinkedIn Profile';
+    }
 }
 
 // Close person detail modal
