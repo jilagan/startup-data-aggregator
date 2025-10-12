@@ -42,6 +42,7 @@ None specified yet.
   - **Acquisition Relationship Detection**: AI automatically detects acquisition/investment relationships from news articles. When extracting companies from articles, identifies "Company A acquired Company B" or "VC invested in Startup" patterns and creates portfolio relationships in database with full change logging.
   - **Geolocation & Mapping**: Companies can have precise map coordinates (longitude, latitude) stored with automatic OpenStreetMap link generation. Address & Location modal includes integrated Leaflet.js map for setting location by clicking, plus Nominatim geocoding for searching locations by address or point of interest (auto-populated with company name). Global companies map view displays all located companies with search by name/alias.
   - **Country Filtering**: Dynamic country dropdown filter populated from database, enabling location-based company filtering alongside entity type and sector filters.
+  - **Text Extraction Mode**: Article extraction modal features dual-mode operation - URL extraction (default) and text extraction for when websites block automated scraping. Users can paste article text directly, triggering same AI-powered company/people/relationship extraction as URL mode. Useful for anti-bot sites, paywalls, and blocked pages.
 
 ### System Design Choices
 - Unified `companies` table for all entity types.

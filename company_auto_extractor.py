@@ -1399,6 +1399,117 @@ def resolve_primary_company(url):
         print(f"Error resolving primary company: {e}")
         return (None, None, 0.0)
 
+def extract_companies_with_ai(article_text, source_url='pasted_text'):
+    """Extract companies from plain text using AI (for pasted article content)"""
+    
+    print(f"Extracting companies from pasted text (source: {source_url})")
+    
+    if not article_text:
+        return {"error": "No text provided"}
+    
+    # Use AI to extract companies and people
+    client = get_client()
+    
+    prompt = f"""Extract ALL companies mentioned in this article along with their key people AND any acquisition/investment relationships.
+
+Article:
+{article_text[:8000]}
+
+For EACH company mentioned, extract:
+1. Company name
+2. Entity type (Startup, VC, or Angel)
+3. Brief description (1 sentence)
+4. Role in the article (e.g., "raised funding", "led investment", "acquired company")
+5. Key people associated with this company in the article (founders, CEOs, partners, VPs, executives)
+
+ALSO detect acquisition/investment relationships:
+- If Company A acquired/bought Company B → record this relationship
+- If VC/Angel invested in a startup → record this relationship
+
+Return JSON:
+{{
+    "companies": [
+        {{
+            "name": "Company Name",
+            "entity_type": "Startup or VC or Angel",
+            "description": "Brief 1-sentence description",
+            "role_in_article": "What they did in the article",
+            "people": [
+                {{"name": "Full Name", "roles": ["Founder", "CEO"]}},
+                ...
+            ]
+        }},
+        ...
+    ],
+    "acquisitions": [
+        {{
+            "acquirer": "Company A (the buyer)",
+            "acquired": "Company B (what was bought)",
+            "relationship_type": "acquisition or investment"
+        }},
+        ...
+    ]
+}}
+
+Rules:
+- Extract ALL companies mentioned (startups, VCs, angels)
+- For VCs/Angels: Extract Partners, Managing Partners, GPs, Investment Directors
+- For Startups: Extract Founders, Co-Founders, CEO, CTO, CFO, COO, VPs, key executives
+- People must be clearly associated with their company
+- Use empty array [] if no people found for a company
+- Names must be real full names
+- Put ALL roles for each person in the "roles" array (e.g., ["Co-Founder", "CEO"] if someone has both titles)
+- For acquisitions: "relationship_type" can be "acquisition" (company bought another) or "investment" (VC/Angel invested in startup)
+- Use empty array [] for acquisitions if none found
+
+Return valid JSON only."""
+
+    try:
+        response = client.chat.completions.create(
+            model=get_model(),
+            messages=[
+                {"role": "system", "content": "Extract companies and people from articles. Return valid JSON only."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.3
+        )
+        
+        content = response.choices[0].message.content
+        
+        # Clean up JSON formatting
+        if content.startswith("```"):
+            content = re.sub(r'^```json?\s*', '', content)
+            content = re.sub(r'\s*```$', '', content)
+        
+        data = json.loads(content)
+        
+        # Handle both old format (array) and new format (object with companies key)
+        if isinstance(data, list):
+            # Old format: direct array of companies (backward compatibility)
+            companies = data
+            acquisitions = []
+        elif isinstance(data, dict) and 'companies' in data:
+            # New format: object with companies array and optional acquisitions
+            companies = data['companies']
+            acquisitions = data.get('acquisitions', [])
+        else:
+            return {"error": "AI returned invalid format"}
+        
+        if not isinstance(companies, list):
+            return {"error": "AI returned invalid companies format"}
+        
+        return {
+            "companies": companies,
+            "acquisitions": acquisitions,
+            "total_found": len(companies),
+            "source": source_url
+        }
+        
+    except json.JSONDecodeError as e:
+        return {"error": f"Failed to parse AI response: {e}"}
+    except Exception as e:
+        return {"error": f"Extraction failed: {e}"}
+
 def extract_companies_from_article(article_url):
     """Extract companies and their key people mentioned in an article"""
     
