@@ -173,28 +173,38 @@ def extract_company_news(company_name, entity_type='Startup', limit=10, website_
         if desc_words:
             additional_context = f' {desc_words[0]}'
     
-    # Build search query based on entity type
-    if entity_type == 'VC':
-        search_query = f'"{company_name}"{additional_context} venture capital investment OR funding OR portfolio'
-    elif entity_type == 'Angel':
-        search_query = f'"{company_name}"{additional_context} angel investor investment OR funding'
+    # Build search query - broader search to catch any company news
+    # For entity_type array, check if it includes VC or Angel
+    is_vc_or_angel = False
+    if isinstance(entity_type, list):
+        is_vc_or_angel = any(et in ['VC', 'Angel'] for et in entity_type)
     else:
-        search_query = f'"{company_name}"{additional_context} startup funding OR raised OR investment'
+        is_vc_or_angel = entity_type in ['VC', 'Angel']
+    
+    if is_vc_or_angel:
+        # VCs/Angels - search for investment news
+        search_query = f'"{company_name}"{additional_context}'
+    else:
+        # Startups - broader search for any company news
+        search_query = f'"{company_name}"{additional_context}'
     
     print(f"Searching news for: {search_query}")
     
     try:
+        # Build params - no freshness restriction for broader 5-year coverage, but sort by date
+        params = {
+            "q": search_query,
+            "count": limit,
+            "sort": "date"  # Sort by date descending (newest first)
+        }
+        
         response = requests.get(
             "https://api.search.brave.com/res/v1/news/search",
             headers={
                 "Accept": "application/json",
                 "X-Subscription-Token": os.environ.get("BRAVE_SEARCH_API_KEY", "")
             },
-            params={
-                "q": search_query,
-                "count": limit,
-                "freshness": "pm"  # Past month for recent news
-            },
+            params=params,
             timeout=10
         )
         
