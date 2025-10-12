@@ -1667,8 +1667,19 @@ def extract_portfolio(company_id):
         else:
             logger.info(f"No news articles found for {company['name']}")
         
-        # Combine both sources
-        all_portfolio_data = portfolio_data_website + portfolio_data_news
+        # Combine both sources - normalize strings to dicts
+        all_portfolio_data = []
+        for item in portfolio_data_website:
+            if isinstance(item, str):
+                all_portfolio_data.append({'name': item})
+            else:
+                all_portfolio_data.append(item)
+        for item in portfolio_data_news:
+            if isinstance(item, str):
+                all_portfolio_data.append({'name': item})
+            else:
+                all_portfolio_data.append(item)
+        
         logger.info(f"Total portfolio companies to process: {len(all_portfolio_data)}")
         
         if all_portfolio_data and len(all_portfolio_data) > 0:
@@ -2948,7 +2959,9 @@ def extract_investment_thesis_endpoint(company_id):
         if not company:
             return jsonify({'error': 'Company not found'}), 404
         
-        if company['entity_type'] not in ['VC', 'Angel']:
+        # Check if entity_type includes VC or Angel (entity_type is now an array)
+        entity_types = company['entity_type'] if isinstance(company['entity_type'], list) else [company['entity_type']]
+        if not any(et in ['VC', 'Angel'] for et in entity_types):
             return jsonify({'error': 'Investment thesis extraction only available for VCs and Angels'}), 400
         
         # Get news articles
