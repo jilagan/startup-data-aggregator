@@ -2036,46 +2036,54 @@ async function showEditAddressModal(companyId) {
                     
                     let tooltipText = 'Selected Location';
                     
-                    if (!addressField.value || !countryField.value) {
-                        try {
-                            const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
-                            const data = await response.json();
-                            
-                            console.log('Reverse geocoding result:', data);
-                            
-                            if (data && data.address) {
-                                // Fill address if empty
-                                if (!addressField.value && data.display_name) {
-                                    const addressParts = [];
-                                    if (data.address.road) addressParts.push(data.address.road);
-                                    if (data.address.house_number) addressParts.unshift(data.address.house_number);
-                                    if (data.address.suburb) addressParts.push(data.address.suburb);
-                                    const address = addressParts.join(', ') || data.display_name.split(',')[0];
-                                    addressField.value = address;
-                                    console.log('Auto-filled address:', address);
-                                }
-                                
-                                // Fill country if empty
-                                if (!countryField.value && data.address.country) {
-                                    countryField.value = data.address.country;
-                                    console.log('Auto-filled country:', data.address.country);
-                                }
-                                
-                                // Use display name for tooltip
-                                if (data.display_name) {
-                                    tooltipText = data.display_name;
-                                }
+                    // Always try reverse geocoding to get better address data
+                    try {
+                        const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`, {
+                            headers: {
+                                'User-Agent': 'StartupDataAggregator/1.0'
                             }
-                        } catch (error) {
-                            console.error('Reverse geocoding failed:', error);
-                            // Silently fail - coordinates are still captured
+                        });
+                        
+                        if (!response.ok) {
+                            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
                         }
-                    } else {
-                        // Build tooltip from existing fields
-                        const parts = [];
-                        if (addressField.value) parts.push(addressField.value);
-                        if (countryField.value) parts.push(countryField.value);
-                        tooltipText = parts.join(', ') || 'Selected Location';
+                        
+                        const data = await response.json();
+                        console.log('Reverse geocoding result:', data);
+                        
+                        if (data && data.address) {
+                            // Build address from components
+                            const addressParts = [];
+                            if (data.address.house_number) addressParts.push(data.address.house_number);
+                            if (data.address.road) addressParts.push(data.address.road);
+                            if (data.address.suburb || data.address.neighbourhood) {
+                                addressParts.push(data.address.suburb || data.address.neighbourhood);
+                            }
+                            
+                            const address = addressParts.join(', ') || data.display_name.split(',').slice(0, 2).join(', ');
+                            const country = data.address.country || '';
+                            
+                            // Always update if we got data (unless user manually filled it)
+                            if (!addressField.value || addressField.value === '') {
+                                addressField.value = address;
+                                console.log('Auto-filled address:', address);
+                            }
+                            
+                            if (!countryField.value || countryField.value === '') {
+                                countryField.value = country;
+                                console.log('Auto-filled country:', country);
+                            }
+                            
+                            // Use display name for tooltip
+                            tooltipText = data.display_name || 'Selected Location';
+                        } else {
+                            console.warn('No address data in reverse geocoding response');
+                            tooltipText = `Location: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+                        }
+                    } catch (error) {
+                        console.error('Reverse geocoding failed:', error);
+                        tooltipText = `Location: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+                        alert('Could not auto-fill address. Please type it manually or try clicking again.');
                     }
                     
                     // Add new marker with tooltip
