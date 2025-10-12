@@ -93,7 +93,13 @@ function renderCompanies() {
             <h3>${company.name}</h3>
             <p>${company.description ? company.description.substring(0, 150) + '...' : 'No description available'}</p>
             <div class="company-meta">
-                ${company.entity_type ? `<span class="badge badge-entity-type">${Array.isArray(company.entity_type) ? company.entity_type.join(' + ') : company.entity_type}</span>` : ''}
+                ${company.entity_type ? 
+                    (Array.isArray(company.entity_type) ? 
+                        company.entity_type.map(type => 
+                            `<span class="entity-badge entity-${type.toLowerCase().replace(/ /g, '-')}">${type}</span>`
+                        ).join(' ') : 
+                        `<span class="entity-badge entity-${company.entity_type.toLowerCase().replace(/ /g, '-')}">${company.entity_type}</span>`
+                    ) : ''}
                 ${company.sector ? (Array.isArray(company.sector) 
                     ? company.sector.map(s => `<span class="badge badge-sector">${s}</span>`).join(' ')
                     : `<span class="badge badge-sector">${company.sector}</span>`) : ''}

@@ -1,7 +1,7 @@
 # Startup Data Aggregator
 
 ## Overview
-This project is a web application designed to aggregate and manage data for startups, VCs, Angel investors, and Government funding agencies. Its primary purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification. The system aims to be a comprehensive, global resource for understanding the startup ecosystem, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
+This project is a web application designed to aggregate and manage data for startups, VCs, Angel investors, Government funding agencies, Ecosystem Builders, Incubators, Accelerators, Venture Builders, and Universities. Its primary purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification. The system aims to be a comprehensive, global resource for understanding the startup ecosystem, offering insights into funding rounds, investor portfolios, and key individuals within these entities.
 
 ## User Preferences
 None specified yet.
@@ -23,7 +23,7 @@ None specified yet.
 - **Database**: PostgreSQL with a unified `companies` table supporting multiple `entity_type` (text array) and `aliases` (text array). Includes tables for `co_founders`, `funding_rounds`, `change_logs`, and `news_articles`.
 - **Key Features**:
   - **AI-Powered Data Extraction**: Extracts descriptions, founders, investors, funding, valuations, contact information, and sectors from articles, websites, and Wikipedia with multi-source fallbacks (Website → Web Search → News). Includes automatic founding year extraction from news. Web searches include website domain to disambiguate generic company names (prevents confusion for names like "Honest", "Simple", etc.).
-  - **Multi-Entity-Type System**: Companies can have multiple entity types (e.g., {Startup, VC}), with UI displaying "Startup + VC" badges.
+  - **Multi-Entity-Type System**: Companies can have multiple entity types (e.g., {Startup, VC}), with UI displaying "Startup + VC" badges. Supported entity types: Startup, VC, Angel, Ecosystem Builder, Incubator, Accelerator, Venture Builder, University, Government.
   - **Alias Tracking**: Prevents re-extraction of merged/deleted companies by checking `name` and `aliases`.
   - **Comprehensive Search & Filtering**: Filters by entity type, sector, funding stage, and full-text search.
   - **Change Tracking**: Extensive logging of all data modifications and extractions (including people and their roles).
