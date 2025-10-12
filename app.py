@@ -1811,6 +1811,7 @@ def extract_from_article():
                 company_name = company_data.get('name')
                 entity_type = company_data.get('entity_type', 'Startup')
                 description = company_data.get('description')
+                people = company_data.get('people', [])
                 
                 if not company_name:
                     continue
@@ -1820,10 +1821,62 @@ def extract_from_article():
                 existing = cur.fetchone()
                 
                 if existing:
+                    company_id = existing['id']
+                    
+                    # Still extract and link people even if company exists
+                    people_added = []
+                    if people:
+                        for person_data in people:
+                            person_name = person_data.get('name')
+                            person_roles = person_data.get('roles', ['Co-Founder'])
+                            
+                            if not is_valid_founder_name(person_name):
+                                continue
+                            
+                            # Check if person exists
+                            cur.execute("SELECT id FROM co_founders WHERE LOWER(name) = LOWER(%s)", (person_name,))
+                            existing_person = cur.fetchone()
+                            
+                            if existing_person:
+                                person_id = existing_person['id']
+                            else:
+                                # Create new person
+                                cur.execute("""
+                                    INSERT INTO co_founders (name, source) 
+                                    VALUES (%s, %s) RETURNING id
+                                """, (person_name, f'Extracted from article: {article_url}'))
+                                person_id = cur.fetchone()['id']
+                            
+                            # Check if relationship exists
+                            cur.execute("""
+                                SELECT roles FROM company_founders 
+                                WHERE company_id = %s AND founder_id = %s
+                            """, (company_id, person_id))
+                            existing_relation = cur.fetchone()
+                            
+                            if existing_relation:
+                                # Merge roles
+                                existing_roles = existing_relation['roles'] or []
+                                merged_roles = list(set(existing_roles + person_roles))
+                                cur.execute("""
+                                    UPDATE company_founders 
+                                    SET roles = %s 
+                                    WHERE company_id = %s AND founder_id = %s
+                                """, (merged_roles, company_id, person_id))
+                            else:
+                                # Create new relationship
+                                cur.execute("""
+                                    INSERT INTO company_founders (company_id, founder_id, roles)
+                                    VALUES (%s, %s, %s)
+                                """, (company_id, person_id, person_roles))
+                            
+                            people_added.append(f"{person_name} ({', '.join(person_roles)})")
+                    
                     skipped_companies.append({
                         'name': company_name,
                         'id': existing['id'],
-                        'reason': 'Already exists'
+                        'reason': 'Already exists',
+                        'people_added': people_added
                     })
                     continue
                 
@@ -1835,6 +1888,39 @@ def extract_from_article():
                 """, (company_name, entity_type, description, 'Article Extraction', article_url))
                 
                 new_company = cur.fetchone()
+                company_id = new_company['id']
+                
+                # Extract and link people to the new company
+                people_added = []
+                if people:
+                    for person_data in people:
+                        person_name = person_data.get('name')
+                        person_roles = person_data.get('roles', ['Co-Founder'])
+                        
+                        if not is_valid_founder_name(person_name):
+                            continue
+                        
+                        # Check if person exists
+                        cur.execute("SELECT id FROM co_founders WHERE LOWER(name) = LOWER(%s)", (person_name,))
+                        existing_person = cur.fetchone()
+                        
+                        if existing_person:
+                            person_id = existing_person['id']
+                        else:
+                            # Create new person
+                            cur.execute("""
+                                INSERT INTO co_founders (name, source) 
+                                VALUES (%s, %s) RETURNING id
+                            """, (person_name, f'Extracted from article: {article_url}'))
+                            person_id = cur.fetchone()['id']
+                        
+                        # Create relationship
+                        cur.execute("""
+                            INSERT INTO company_founders (company_id, founder_id, roles)
+                            VALUES (%s, %s, %s)
+                        """, (company_id, person_id, person_roles))
+                        
+                        people_added.append(f"{person_name} ({', '.join(person_roles)})")
                 
                 # Log the creation with article citation
                 cur.execute("""
@@ -1851,7 +1937,8 @@ def extract_from_article():
                         'description': description,
                         'description_source': 'Article Extraction',
                         'source_article': article_url,
-                        'role_in_article': company_data.get('role_in_article')
+                        'role_in_article': company_data.get('role_in_article'),
+                        'people_extracted': people_added
                     })
                 ))
                 
@@ -1859,7 +1946,8 @@ def extract_from_article():
                     'id': new_company['id'],
                     'name': new_company['name'],
                     'entity_type': new_company['entity_type'],
-                    'role_in_article': company_data.get('role_in_article')
+                    'role_in_article': company_data.get('role_in_article'),
+                    'people_added': people_added
                 })
             
             conn.commit()

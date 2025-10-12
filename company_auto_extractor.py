@@ -1446,7 +1446,7 @@ def auto_extract_company(partial_name, context=""):
     return profile
 
 def extract_companies_from_article(article_url):
-    """Extract companies mentioned in an article URL with entity type classification"""
+    """Extract companies mentioned in an article URL with entity type classification and related people"""
     
     # Validate URL
     is_valid, error_msg = validate_url_safe(article_url)
@@ -1463,20 +1463,28 @@ def extract_companies_from_article(article_url):
         # Use AI to extract companies with entity types
         client = get_client()
         
-        prompt = f"""Analyze this article and extract ALL companies mentioned along with their entity type (VC, Angel, Startup, or Government).
+        prompt = f"""Analyze this article and extract ALL companies mentioned along with their entity type AND any related people with their roles.
 
 Article Text:
 {article_text[:8000]}
 
-Return a JSON array of companies in this exact format:
-[
-    {{
-        "name": "Company Name",
-        "entity_type": "VC" or "Angel" or "Startup" or "Government",
-        "description": "Brief 1-sentence description if mentioned in article (optional)",
-        "role_in_article": "investor" or "portfolio_company" or "mentioned" or "partnership"
-    }}
-]
+Return a JSON object in this exact format:
+{{
+    "companies": [
+        {{
+            "name": "Company Name",
+            "entity_type": "VC" or "Angel" or "Startup" or "Government",
+            "description": "Brief 1-sentence description if mentioned in article (optional)",
+            "role_in_article": "investor" or "portfolio_company" or "mentioned" or "partnership",
+            "people": [
+                {{
+                    "name": "Person Name",
+                    "roles": ["CEO", "Co-Founder"] // array of roles at this company
+                }}
+            ]
+        }}
+    ]
+}}
 
 Rules:
 1. Classify as "VC" if described as: venture capital, VC firm, investment firm, fund
@@ -1484,19 +1492,42 @@ Rules:
 3. Classify as "Startup" if described as: startup, company, tech company, business (not investor)
 4. Classify as "Government" if described as: government agency, ministry, department
 5. Include role_in_article: "investor" for funders, "portfolio_company" for investments, "partnership" for partnerships, "mentioned" for other mentions
-6. Only include companies clearly mentioned, not generic references
-7. Return ONLY the JSON array, no additional text
+6. For people: Extract key people (founders, executives, VPs) mentioned in relation to each company
+7. For VC/Angel companies: Extract Partners, Managing Partners, GPs, Investment Directors
+8. For Startups: Extract Founders, Co-Founders, CEO, CTO, CFO, VPs, key executives
+9. Only include companies and people clearly mentioned, not generic references
+10. Return ONLY the JSON object, no additional text
 
 Example:
-[
-    {{"name": "Sequoia Capital", "entity_type": "VC", "description": "Leading venture capital firm", "role_in_article": "investor"}},
-    {{"name": "Stripe", "entity_type": "Startup", "description": "Payment processing platform", "role_in_article": "portfolio_company"}}
-]"""
+{{
+    "companies": [
+        {{
+            "name": "Sequoia Capital",
+            "entity_type": "VC",
+            "description": "Leading venture capital firm",
+            "role_in_article": "investor",
+            "people": [
+                {{"name": "Michael Moritz", "roles": ["Partner"]}},
+                {{"name": "Alfred Lin", "roles": ["Partner"]}},
+            ]
+        }},
+        {{
+            "name": "Stripe",
+            "entity_type": "Startup",
+            "description": "Payment processing platform",
+            "role_in_article": "portfolio_company",
+            "people": [
+                {{"name": "Patrick Collison", "roles": ["Co-Founder", "CEO"]}},
+                {{"name": "John Collison", "roles": ["Co-Founder", "President"]}}
+            ]
+        }}
+    ]
+}}"""
 
         response = client.chat.completions.create(
             model=get_model(),
             messages=[
-                {"role": "system", "content": "You are a company extraction expert. Extract company information from articles and return valid JSON only."},
+                {"role": "system", "content": "You are a company and people extraction expert. Extract structured information from articles and return valid JSON only."},
                 {"role": "user", "content": prompt}
             ],
             temperature=0.2
@@ -1513,10 +1544,20 @@ Example:
             content = re.sub(r'^```json?\s*', '', content)
             content = re.sub(r'\s*```$', '', content)
         
-        companies = json.loads(content)
+        data = json.loads(content)
+        
+        # Handle both old format (array) and new format (object with companies key)
+        if isinstance(data, list):
+            # Old format: direct array of companies (backward compatibility)
+            companies = data
+        elif isinstance(data, dict) and 'companies' in data:
+            # New format: object with companies array
+            companies = data['companies']
+        else:
+            return {"error": "AI returned invalid format"}
         
         if not isinstance(companies, list):
-            return {"error": "AI returned invalid format"}
+            return {"error": "AI returned invalid companies format"}
         
         return {
             "companies": companies,
