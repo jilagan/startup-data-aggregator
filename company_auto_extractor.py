@@ -4,6 +4,7 @@ from openai import OpenAI
 from bs4 import BeautifulSoup
 import json
 import re
+from urllib.parse import urlparse
 from url_validator import validate_url_safe
 from description_extractor import extract_text_from_website
 
@@ -1352,6 +1353,52 @@ Return valid JSON only."""
         print(f"People extraction from URL failed: {e}")
         return []
 
+def resolve_primary_company(url):
+    """
+    Resolve the primary company associated with a URL based on domain matching.
+    Returns: (company_id, company_name, confidence_score)
+    """
+    try:
+        # Extract domain from URL
+        parsed_url = urlparse(url)
+        domain = parsed_url.netloc.lower()
+        
+        # Remove www. prefix
+        if domain.startswith('www.'):
+            domain = domain[4:]
+        
+        print(f"Resolving primary company for domain: {domain}")
+        
+        # Import database connection here to avoid circular imports
+        import psycopg2
+        from psycopg2.extras import RealDictCursor
+        
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Try exact domain match first
+        cur.execute("""
+            SELECT id, name, website_url 
+            FROM companies 
+            WHERE LOWER(website_url) LIKE %s
+            LIMIT 1
+        """, (f'%{domain}%',))
+        
+        result = cur.fetchone()
+        cur.close()
+        conn.close()
+        
+        if result:
+            print(f"✓ Resolved primary company: {result['name']} (ID: {result['id']}) with confidence 0.95")
+            return (result['id'], result['name'], 0.95)
+        
+        print(f"✗ No primary company found for domain: {domain}")
+        return (None, None, 0.0)
+        
+    except Exception as e:
+        print(f"Error resolving primary company: {e}")
+        return (None, None, 0.0)
+
 def extract_companies_from_article(article_url):
     """Extract companies and their key people mentioned in an article"""
     
@@ -1382,11 +1429,24 @@ def extract_companies_from_article(article_url):
     if not article_text:
         return {"error": "Failed to extract text from article"}
     
+    # Resolve primary company from URL domain
+    primary_company_id, primary_company_name, confidence = resolve_primary_company(article_url)
+    
     # Use AI to extract companies and people
     client = get_client()
     
+    # Build context-aware prompt
+    primary_context = ""
+    if primary_company_name:
+        primary_context = f"""
+IMPORTANT: This article is from {primary_company_name}'s website ({article_url}).
+- The PRIMARY company is: {primary_company_name}
+- Any people mentioned WITHOUT a specific company affiliation should be linked to {primary_company_name}
+- Only link people to OTHER companies if explicitly stated (e.g., "previously worked at X", "from Company Y")
+"""
+    
     prompt = f"""Extract ALL companies mentioned in this article along with their key people AND any acquisition/investment relationships.
-
+{primary_context}
 Article:
 {article_text[:8000]}
 
@@ -1477,7 +1537,12 @@ Return valid JSON only."""
             "companies": companies,
             "acquisitions": acquisitions,
             "article_url": article_url,
-            "total_found": len(companies)
+            "total_found": len(companies),
+            "primary_company": {
+                "id": primary_company_id,
+                "name": primary_company_name,
+                "confidence": confidence
+            }
         }
         
     except json.JSONDecodeError as e:
