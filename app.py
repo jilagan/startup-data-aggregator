@@ -1488,56 +1488,39 @@ def enrich_company(company_id):
                 # Try to extract funding and valuation from news articles
                 try:
                     funding_data = extract_funding_from_news(news_articles, company['name'])
-                    if funding_data:
-                        # Update valuation if found
-                        if funding_data.get('valuation'):
-                            cur.execute("SELECT projected_valuation FROM companies WHERE id = %s", (company_id,))
-                            current_valuation = cur.fetchone()['projected_valuation']
+                    if funding_data and isinstance(funding_data, list) and len(funding_data) > 0:
+                        # funding_data is a LIST of funding rounds
+                        funding_rounds_added = []
+                        for round_info in funding_data:
+                            # Check if this round already exists
+                            cur.execute("""
+                                SELECT id FROM funding_rounds 
+                                WHERE company_id = %s 
+                                AND round_name = %s 
+                                AND amount = %s
+                            """, (company_id, round_info.get('round_name'), round_info.get('amount')))
                             
-                            if not current_valuation:  # Only update if not already set
+                            if not cur.fetchone():  # Only insert if not duplicate
                                 cur.execute("""
-                                    UPDATE companies 
-                                    SET projected_valuation = %s 
-                                    WHERE id = %s
-                                """, (funding_data['valuation'], company_id))
-                                
-                                results['valuation'] = funding_data['valuation']
-                                old_values['valuation'] = None
-                                new_values['valuation'] = funding_data['valuation']
+                                    INSERT INTO funding_rounds 
+                                    (company_id, round_name, amount, currency, round_date, investors)
+                                    VALUES (%s, %s, %s, %s, %s, %s)
+                                """, (
+                                    company_id,
+                                    round_info.get('round_name'),
+                                    round_info.get('amount'),
+                                    round_info.get('currency', 'USD'),
+                                    convert_to_date(round_info.get('round_date')),
+                                    round_info.get('investors')
+                                ))
+                                funding_rounds_added.append(
+                                    f"{round_info.get('round_name')}: {round_info.get('currency', 'USD')} {round_info.get('amount'):,}" 
+                                    if round_info.get('amount') else round_info.get('round_name')
+                                )
                         
-                        # Add funding rounds if found
-                        if funding_data.get('funding_rounds'):
-                            funding_rounds_added = []
-                            for round_info in funding_data['funding_rounds']:
-                                # Check if this round already exists
-                                cur.execute("""
-                                    SELECT id FROM funding_rounds 
-                                    WHERE company_id = %s 
-                                    AND round_name = %s 
-                                    AND amount = %s
-                                """, (company_id, round_info.get('round_name'), round_info.get('amount')))
-                                
-                                if not cur.fetchone():  # Only insert if not duplicate
-                                    cur.execute("""
-                                        INSERT INTO funding_rounds 
-                                        (company_id, round_name, amount, currency, round_date, investors)
-                                        VALUES (%s, %s, %s, %s, %s, %s)
-                                    """, (
-                                        company_id,
-                                        round_info.get('round_name'),
-                                        round_info.get('amount'),
-                                        round_info.get('currency', 'USD'),
-                                        convert_to_date(round_info.get('round_date')),
-                                        round_info.get('investors')
-                                    ))
-                                    funding_rounds_added.append(
-                                        f"{round_info.get('round_name')}: {round_info.get('currency', 'USD')} {round_info.get('amount'):,}" 
-                                        if round_info.get('amount') else round_info.get('round_name')
-                                    )
-                            
-                            if funding_rounds_added:
-                                results['funding_rounds'] = funding_rounds_added
-                                new_values['funding_rounds'] = funding_rounds_added
+                        if funding_rounds_added:
+                            results['funding_rounds'] = funding_rounds_added
+                            new_values['funding_rounds'] = funding_rounds_added
                 except Exception as e:
                     logger.error(f"Error extracting funding from news: {e}")
                     # Don't fail the entire request if this fails
