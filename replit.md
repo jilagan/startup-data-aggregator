@@ -40,6 +40,8 @@ None specified yet.
   - **LinkedIn Profile Discovery**: Automatically finds and saves LinkedIn profiles for people using web search with company context. Displayed in person detail pages with one-click extraction.
   - **Source Statistics Dashboard**: Comprehensive analytics tracking article sources and domains. Shows companies extracted per source, news articles by source, article categorization, and total extraction metrics for data quality analysis.
   - **Acquisition Relationship Detection**: AI automatically detects acquisition/investment relationships from news articles. When extracting companies from articles, identifies "Company A acquired Company B" or "VC invested in Startup" patterns and creates portfolio relationships in database with full change logging.
+  - **Geolocation & Mapping**: Companies can have precise map coordinates (longitude, latitude) stored with automatic OpenStreetMap link generation. Address & Location modal includes integrated Leaflet.js map for setting location by clicking. Global companies map view displays all located companies with search by name/alias.
+  - **Country Filtering**: Dynamic country dropdown filter populated from database, enabling location-based company filtering alongside entity type and sector filters.
 
 ### System Design Choices
 - Unified `companies` table for all entity types.

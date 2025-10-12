@@ -130,7 +130,6 @@ async function showCompanyDetails(companyId) {
                 <button onclick="showMergeModal(${company.id}, '${company.name.replace(/'/g, "\\'")}')" class="btn btn-edit" style="float: right; margin-left: 10px; background: #e67e22;">🔗 Merge</button>
                 <button onclick="deleteCompany(${company.id}, '${company.name.replace(/'/g, "\\'")}')" class="btn btn-delete" style="float: right; margin-left: 10px; background: #e74c3c;">🗑️ Delete</button>
                 <button onclick="validateCompanyData(${company.id})" class="btn btn-edit" style="float: right; margin-left: 10px; background: #9b59b6;">🔍 Validate Data</button>
-                <button onclick="showLocationModal(${company.id}, '${company.name.replace(/'/g, "\\'")}', ${company.latitude || null}, ${company.longitude || null})" class="btn btn-edit" style="float: right; margin-left: 10px; background: #3498db;">📍 Set Location</button>
                 <a href="/api/companies/${company.id}/export-pdf" download class="btn btn-edit" style="float: right; background: #27ae60; color: white; text-decoration: none;">📄 Export PDF</a>
             </h2>
             ${company.website_url ? `
@@ -1964,6 +1963,9 @@ document.getElementById('cancel-merge-people').addEventListener('click', () => {
 });
 
 // Edit Address Functions
+let addressMap = null;
+let addressMarker = null;
+
 async function showEditAddressModal(companyId) {
     try {
         const response = await fetch(`/api/companies/${companyId}`);
@@ -1979,7 +1981,59 @@ async function showEditAddressModal(companyId) {
         document.getElementById('edit-city').value = company.city || '';
         document.getElementById('edit-country').value = company.country || '';
         
+        // Set existing coordinates if available
+        document.getElementById('address-lat').value = company.latitude || '';
+        document.getElementById('address-lng').value = company.longitude || '';
+        
         document.getElementById('edit-address-modal').style.display = 'block';
+        
+        // Initialize map after modal is visible
+        setTimeout(() => {
+            if (!addressMap) {
+                const defaultLat = company.latitude || 14.5995;  // Manila default
+                const defaultLng = company.longitude || 120.9842;
+                
+                addressMap = L.map('address-map').setView([defaultLat, defaultLng], 13);
+                
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors',
+                    maxZoom: 19
+                }).addTo(addressMap);
+                
+                // Add click handler
+                addressMap.on('click', function(e) {
+                    const lat = e.latlng.lat;
+                    const lng = e.latlng.lng;
+                    
+                    // Update coordinate fields
+                    document.getElementById('address-lat').value = lat.toFixed(6);
+                    document.getElementById('address-lng').value = lng.toFixed(6);
+                    
+                    // Remove old marker if exists
+                    if (addressMarker) {
+                        addressMap.removeLayer(addressMarker);
+                    }
+                    
+                    // Add new marker
+                    addressMarker = L.marker([lat, lng]).addTo(addressMap);
+                });
+            } else {
+                addressMap.invalidateSize();
+                
+                // Update view if coordinates exist
+                if (company.latitude && company.longitude) {
+                    addressMap.setView([company.latitude, company.longitude], 13);
+                }
+            }
+            
+            // Add existing marker if coordinates exist
+            if (company.latitude && company.longitude) {
+                if (addressMarker) {
+                    addressMap.removeLayer(addressMarker);
+                }
+                addressMarker = L.marker([company.latitude, company.longitude]).addTo(addressMap);
+            }
+        }, 100);
     } catch (error) {
         console.error('Error loading company:', error);
         alert('Failed to load company information');
@@ -1990,10 +2044,16 @@ document.getElementById('edit-address-form').addEventListener('submit', async (e
     e.preventDefault();
     
     const companyId = document.getElementById('address-company-id').value;
+    const lat = document.getElementById('address-lat').value;
+    const lng = document.getElementById('address-lng').value;
+    
     const data = {
         address: document.getElementById('edit-address').value || null,
         city: document.getElementById('edit-city').value || null,
         country: document.getElementById('edit-country').value || null,
+        latitude: lat ? parseFloat(lat) : null,
+        longitude: lng ? parseFloat(lng) : null,
+        osm_link: (lat && lng) ? `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=15/${lat}/${lng}` : null,
         changed_by: 'User'
     };
     
@@ -2108,122 +2168,6 @@ window.addEventListener('click', (e) => {
     if (e.target.id === 'edit-contact-modal') {
         e.target.style.display = 'none';
     }
-});
-
-// Location Map functionality
-let locationMap = null;
-let locationMarker = null;
-let currentLocationCompanyId = null;
-
-function showLocationModal(companyId, companyName, currentLat = null, currentLng = null) {
-    currentLocationCompanyId = companyId;
-    document.getElementById('location-modal').style.display = 'block';
-    
-    // Initialize map after modal is visible
-    setTimeout(() => {
-        if (!locationMap) {
-            // Default to world center or current location if provided
-            const defaultLat = currentLat || 14.5995;  // Default to Manila
-            const defaultLng = currentLng || 120.9842;
-            
-            locationMap = L.map('map').setView([defaultLat, defaultLng], currentLat ? 13 : 5);
-            
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '© OpenStreetMap contributors',
-                maxZoom: 19
-            }).addTo(locationMap);
-            
-            // Add click handler
-            locationMap.on('click', function(e) {
-                const lat = e.latlng.lat;
-                const lng = e.latlng.lng;
-                
-                // Update fields
-                document.getElementById('location-lat').value = lat.toFixed(6);
-                document.getElementById('location-lng').value = lng.toFixed(6);
-                document.getElementById('location-osm').value = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=15/${lat}/${lng}`;
-                
-                // Add or update marker
-                if (locationMarker) {
-                    locationMarker.setLatLng(e.latlng);
-                } else {
-                    locationMarker = L.marker(e.latlng).addTo(locationMap);
-                }
-            });
-        } else {
-            locationMap.invalidateSize();
-            if (currentLat && currentLng) {
-                locationMap.setView([currentLat, currentLng], 13);
-            }
-        }
-        
-        // Set existing location if available
-        if (currentLat && currentLng) {
-            document.getElementById('location-lat').value = currentLat;
-            document.getElementById('location-lng').value = currentLng;
-            document.getElementById('location-osm').value = `https://www.openstreetmap.org/?mlat=${currentLat}&mlon=${currentLng}#map=15/${currentLat}/${currentLng}`;
-            
-            if (locationMarker) {
-                locationMarker.setLatLng([currentLat, currentLng]);
-            } else {
-                locationMarker = L.marker([currentLat, currentLng]).addTo(locationMap);
-            }
-        } else {
-            // Clear fields
-            document.getElementById('location-lat').value = '';
-            document.getElementById('location-lng').value = '';
-            document.getElementById('location-osm').value = '';
-            if (locationMarker) {
-                locationMap.removeLayer(locationMarker);
-                locationMarker = null;
-            }
-        }
-    }, 100);
-}
-
-// Save location button
-document.getElementById('save-location-btn').addEventListener('click', async () => {
-    const lat = document.getElementById('location-lat').value;
-    const lng = document.getElementById('location-lng').value;
-    const osmLink = document.getElementById('location-osm').value;
-    
-    if (!lat || !lng) {
-        alert('Please click on the map to set a location first');
-        return;
-    }
-    
-    try {
-        const response = await fetch(`/api/companies/${currentLocationCompanyId}`, {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                latitude: parseFloat(lat),
-                longitude: parseFloat(lng),
-                osm_link: osmLink,
-                changed_by: 'Location Update'
-            })
-        });
-        
-        if (response.ok) {
-            document.getElementById('location-modal').style.display = 'none';
-            alert('Location saved successfully!');
-            showCompanyDetails(currentLocationCompanyId);
-        } else {
-            alert('Error saving location. Please try again.');
-        }
-    } catch (error) {
-        console.error('Error saving location:', error);
-        alert('Error saving location. Please try again.');
-    }
-});
-
-// Close location modal
-document.querySelectorAll('.close-location').forEach(btn => {
-    btn.addEventListener('click', () => {
-        document.getElementById('location-modal').style.display = 'none';
-    });
 });
 
 // Global Companies Map

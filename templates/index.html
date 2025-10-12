@@ -380,7 +380,7 @@
         </div>
 
         <div id="edit-address-modal" class="modal">
-            <div class="modal-content">
+            <div class="modal-content" style="max-width: 900px;">
                 <span class="close-address">&times;</span>
                 <h2>✏️ Edit Address & Location</h2>
                 <form id="edit-address-form">
@@ -397,6 +397,25 @@
                         <label>Country</label>
                         <input type="text" id="edit-country" placeholder="Country">
                     </div>
+                    
+                    <hr style="margin: 20px 0; border: none; border-top: 1px solid #ddd;">
+                    
+                    <h3 style="margin-bottom: 10px;">📍 Set Map Location</h3>
+                    <p style="color: #666; margin: 10px 0; font-size: 0.9em;">Click on the map to set precise coordinates</p>
+                    <div id="address-map" style="height: 400px; margin: 15px 0; border-radius: 8px;"></div>
+                    <div style="background: #f5f5f5; padding: 15px; border-radius: 8px; margin: 15px 0;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                            <div>
+                                <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.9em;">Latitude:</label>
+                                <input type="number" id="address-lat" step="0.000001" readonly style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                            </div>
+                            <div>
+                                <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.9em;">Longitude:</label>
+                                <input type="number" id="address-lng" step="0.000001" readonly style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                            </div>
+                        </div>
+                    </div>
+                    
                     <div class="form-actions">
                         <button type="submit" class="btn btn-primary">Save Changes</button>
                         <button type="button" class="btn btn-secondary close-address">Cancel</button>
@@ -479,36 +498,6 @@
                 <h2>📊 Source Statistics</h2>
                 <div id="source-stats-content">
                     <div class="loading">Loading source statistics...</div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Location Map Modal -->
-        <div id="location-modal" class="modal">
-            <div class="modal-content" style="max-width: 900px;">
-                <span class="close-location">&times;</span>
-                <h2>📍 Set Company Location</h2>
-                <p style="color: #666; margin: 10px 0;">Click on the map to set the company's location</p>
-                <div id="map" style="height: 500px; margin: 20px 0; border-radius: 8px;"></div>
-                <div style="background: #f5f5f5; padding: 15px; border-radius: 8px; margin: 15px 0;">
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-                        <div>
-                            <label style="display: block; font-weight: 600; margin-bottom: 5px;">Latitude:</label>
-                            <input type="number" id="location-lat" step="0.000001" readonly style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
-                        </div>
-                        <div>
-                            <label style="display: block; font-weight: 600; margin-bottom: 5px;">Longitude:</label>
-                            <input type="number" id="location-lng" step="0.000001" readonly style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
-                        </div>
-                    </div>
-                    <div style="margin-top: 15px;">
-                        <label style="display: block; font-weight: 600; margin-bottom: 5px;">OpenStreetMap Link:</label>
-                        <input type="text" id="location-osm" readonly style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
-                    </div>
-                </div>
-                <div class="form-actions">
-                    <button type="button" class="btn btn-primary" id="save-location-btn">Save Location</button>
-                    <button type="button" class="btn btn-secondary close-location">Cancel</button>
                 </div>
             </div>
         </div>
