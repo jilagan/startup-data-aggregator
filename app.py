@@ -1508,7 +1508,9 @@ def enrich_company(company_id):
                 
                 # If this is a VC/Angel, extract portfolio companies from news articles AND website
                 try:
-                    if company.get('entity_type') in ('VC', 'Angel'):
+                    # Check if entity_type includes VC or Angel (entity_type is now an array)
+                    entity_types = company.get('entity_type') if isinstance(company.get('entity_type'), list) else [company.get('entity_type')]
+                    if any(et in ['VC', 'Angel'] for et in entity_types):
                         portfolio_added = []
                         
                         # Extract from news articles
@@ -1637,7 +1639,9 @@ def extract_portfolio(company_id):
         if not company:
             return jsonify({'error': 'Company not found'}), 404
         
-        if company['entity_type'] not in ('VC', 'Angel'):
+        # Check if entity_type includes VC or Angel (entity_type is now an array)
+        entity_types = company['entity_type'] if isinstance(company['entity_type'], list) else [company['entity_type']]
+        if not any(et in ['VC', 'Angel'] for et in entity_types):
             return jsonify({'error': 'Portfolio extraction is only available for VCs and Angels'}), 400
         
         if not company['website_url']:
