@@ -2394,6 +2394,37 @@ def web_search_enrich(company_id):
         if conn:
             conn.close()
 
+@app.route('/api/co-founders', methods=['GET'])
+def get_co_founders():
+    """Get all co-founders with optional search"""
+    conn = None
+    cur = None
+    try:
+        search = request.args.get('search', '').strip()
+        
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        if search:
+            cur.execute("""
+                SELECT * FROM co_founders 
+                WHERE name ILIKE %s
+                ORDER BY name
+            """, (f'%{search}%',))
+        else:
+            cur.execute("SELECT * FROM co_founders ORDER BY name")
+        
+        founders = cur.fetchall()
+        return jsonify(founders)
+    except Exception as e:
+        logger.error(f"Error fetching co-founders: {e}")
+        return jsonify({'error': 'Failed to fetch co-founders'}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 @app.route('/api/co-founders/<int:founder_id>', methods=['GET'])
 def get_co_founder(founder_id):
     """Get a single co-founder's details"""
@@ -2807,6 +2838,22 @@ def merge_people():
                     WHERE company_id = %s AND founder_id = %s
                 """, (target_id, company_id, source_id))
                 transfers.append(f"Transferred relationship with company ID {company_id}")
+        
+        # Add source person name (and any of their aliases) to target person's aliases
+        # This prevents re-extracting the merged/deleted person
+        cur.execute("""
+            UPDATE co_founders 
+            SET aliases = ARRAY(
+                SELECT DISTINCT alias 
+                FROM unnest(
+                    COALESCE(aliases, ARRAY[]::text[]) || 
+                    ARRAY[%s] || 
+                    COALESCE((SELECT aliases FROM co_founders WHERE id = %s), ARRAY[]::text[])
+                ) AS alias
+                WHERE alias IS NOT NULL AND alias != ''
+            )
+            WHERE id = %s
+        """, (source['name'], source_id, target_id))
         
         # Delete source person
         cur.execute("DELETE FROM co_founders WHERE id = %s", (source_id,))

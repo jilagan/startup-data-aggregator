@@ -363,6 +363,7 @@ async function showCompanyDetails(companyId) {
                             ${founder.bio ? `<br><small>${founder.bio}</small>` : ''}
                             ${founder.source ? `<br><small style="color: #7f8c8d;">📍 Source: ${founder.source}</small>` : ''}
                             <button onclick="deleteFounder(${founder.id}, ${company.id}, '${founder.name.replace(/'/g, "\\'")}')" class="btn btn-delete" style="float: right; margin-top: -5px; margin-left: 5px; background-color: #e74c3c;">🗑️ Delete</button>
+                            <button onclick="showMergePeopleModal(${founder.id}, '${founder.name.replace(/'/g, "\\'")}')" class="btn btn-edit" style="float: right; margin-top: -5px; margin-left: 5px; background: #e67e22;">🔗 Merge</button>
                             <button onclick="showEditFounderModal(${founder.id}, '${Array.isArray(company.entity_type) ? company.entity_type[0] : company.entity_type}')" class="btn btn-edit" style="float: right; margin-top: -5px;">✏️ Edit</button>
                         </li>
                         `;
@@ -1648,6 +1649,129 @@ document.querySelectorAll('.close-merge').forEach(btn => {
 
 document.getElementById('cancel-merge').addEventListener('click', () => {
     document.getElementById('merge-modal').style.display = 'none';
+});
+
+// Merge People functionality
+let selectedMergePeopleSourceId = null;
+
+function showMergePeopleModal(targetId, targetName) {
+    document.getElementById('merge-people-target-id').value = targetId;
+    document.getElementById('merge-people-target-name').value = targetName;
+    document.getElementById('merge-people-search').value = '';
+    document.getElementById('merge-people-results').innerHTML = '';
+    document.getElementById('merge-people-preview').style.display = 'none';
+    document.getElementById('confirm-merge-people').disabled = true;
+    selectedMergePeopleSourceId = null;
+    document.getElementById('merge-people-modal').style.display = 'block';
+}
+
+// Search for people to merge
+document.getElementById('merge-people-search').addEventListener('input', async (e) => {
+    const searchTerm = e.target.value.trim();
+    const targetId = parseInt(document.getElementById('merge-people-target-id').value);
+    
+    if (searchTerm.length < 2) {
+        document.getElementById('merge-people-results').innerHTML = '';
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/co-founders?search=${encodeURIComponent(searchTerm)}`);
+        const people = await response.json();
+        
+        const filtered = people.filter(p => p.id !== targetId);
+        
+        if (filtered.length === 0) {
+            document.getElementById('merge-people-results').innerHTML = '<p style="color: #666;">No matching people found</p>';
+            return;
+        }
+        
+        document.getElementById('merge-people-results').innerHTML = filtered.map(p => `
+            <div class="merge-result-item" style="padding: 10px; border: 1px solid #ddd; border-radius: 5px; margin-bottom: 10px; cursor: pointer;" onclick="selectMergePeopleSource(${p.id}, '${p.name.replace(/'/g, "\\'")}')">
+                <strong>${p.name}</strong>
+                ${p.title ? `<br><small style="color: #666;">${p.title}</small>` : ''}
+                ${p.bio ? `<br><small style="color: #999;">${p.bio.substring(0, 80)}...</small>` : ''}
+            </div>
+        `).join('');
+    } catch (error) {
+        console.error('Error searching people:', error);
+    }
+});
+
+function selectMergePeopleSource(sourceId, sourceName) {
+    selectedMergePeopleSourceId = sourceId;
+    const targetName = document.getElementById('merge-people-target-name').value;
+    
+    document.getElementById('merge-people-keep-name').textContent = targetName;
+    document.getElementById('merge-people-remove-name').textContent = sourceName;
+    document.getElementById('merge-people-preview').style.display = 'block';
+    document.getElementById('confirm-merge-people').disabled = false;
+}
+
+// Confirm merge people
+document.getElementById('confirm-merge-people').addEventListener('click', async () => {
+    const targetId = parseInt(document.getElementById('merge-people-target-id').value);
+    const changedBy = document.getElementById('merge-people-changed-by').value || 'User';
+    
+    if (!selectedMergePeopleSourceId) {
+        alert('Please select a person to merge');
+        return;
+    }
+    
+    if (!confirm('Are you sure you want to merge these people? This action cannot be undone.')) {
+        return;
+    }
+    
+    const btn = document.getElementById('confirm-merge-people');
+    btn.disabled = true;
+    btn.textContent = 'Merging...';
+    
+    try {
+        const response = await fetch('/api/people/merge', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                source_id: selectedMergePeopleSourceId,
+                target_id: targetId,
+                changed_by: changedBy
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            alert(result.message + '\n\nTransfers:\n' + result.transfers.join('\n'));
+            document.getElementById('merge-people-modal').style.display = 'none';
+            // Reload the current company details if visible
+            const companyDetailsDiv = document.getElementById('company-details');
+            if (companyDetailsDiv.innerHTML) {
+                const companyId = document.querySelector('[data-company-id]')?.dataset.companyId;
+                if (companyId) showCompanyDetails(parseInt(companyId));
+            }
+            loadCompanies();
+        } else {
+            alert(`Merge failed: ${result.error || 'Unknown error'}`);
+        }
+    } catch (error) {
+        console.error('Error merging people:', error);
+        alert('Network error: Unable to merge people');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Merge People';
+    }
+});
+
+// Close merge people modal
+document.querySelectorAll('.close-merge-people').forEach(btn => {
+    btn.onclick = () => {
+        document.getElementById('merge-people-modal').style.display = 'none';
+    };
+});
+
+document.getElementById('cancel-merge-people').addEventListener('click', () => {
+    document.getElementById('merge-people-modal').style.display = 'none';
 });
 
 // Edit Address Functions
