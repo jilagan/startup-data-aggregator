@@ -290,21 +290,32 @@ def export_company_pdf(company_id):
         story = []
         styles = getSampleStyleSheet()
         
-        # Custom styles
+        # Custom styles - matching web typography
         title_style = ParagraphStyle(
             'CustomTitle',
             parent=styles['Heading1'],
             fontSize=24,
-            textColor=colors.HexColor('#2c3e50'),
+            fontName='Helvetica-Bold',
+            textColor=colors.HexColor('#1a1a1a'),
             spaceAfter=30
         )
         
         heading_style = ParagraphStyle(
             'CustomHeading',
             parent=styles['Heading2'],
-            fontSize=16,
-            textColor=colors.HexColor('#3498db'),
-            spaceAfter=12
+            fontSize=12,
+            fontName='Helvetica-Bold',
+            textColor=colors.HexColor('#6c757d'),
+            spaceAfter=12,
+            spaceBefore=16
+        )
+        
+        value_style = ParagraphStyle(
+            'ValueStyle',
+            parent=styles['Normal'],
+            fontSize=20,
+            fontName='Helvetica-Bold',
+            textColor=colors.HexColor('#1a1a1a')
         )
         
         # Title
@@ -327,12 +338,12 @@ def export_company_pdf(company_id):
         
         # Description
         if company.get('description'):
-            story.append(Paragraph("Description", heading_style))
+            story.append(Paragraph("DESCRIPTION", heading_style))
             story.append(Paragraph(safe_xml_escape(company['description']), styles['BodyText']))
             story.append(Spacer(1, 12))
         
         # Basic Information
-        story.append(Paragraph("Basic Information", heading_style))
+        story.append(Paragraph("BASIC INFORMATION", heading_style))
         info_data = []
         if company.get('year_founded'):
             info_data.append(['Year Founded:', safe_xml_escape(str(company['year_founded']))])
@@ -351,9 +362,11 @@ def export_company_pdf(company_id):
             info_table.setStyle(TableStyle([
                 ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
                 ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
-                ('FONTSIZE', (0, 0), (-1, -1), 10),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
-                ('TEXTCOLOR', (0, 0), (0, -1), colors.HexColor('#2c3e50')),
+                ('FONTSIZE', (0, 0), (0, -1), 10),
+                ('FONTSIZE', (1, 0), (1, -1), 11),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+                ('TEXTCOLOR', (0, 0), (0, -1), colors.HexColor('#6c757d')),
+                ('TEXTCOLOR', (1, 0), (1, -1), colors.HexColor('#1a1a1a')),
             ]))
             story.append(info_table)
             story.append(Spacer(1, 12))
@@ -365,7 +378,7 @@ def export_company_pdf(company_id):
         if company.get('country'):
             location_parts.append(safe_xml_escape(company['country']))
         if location_parts:
-            story.append(Paragraph("Location", heading_style))
+            story.append(Paragraph("LOCATION", heading_style))
             story.append(Paragraph(', '.join(location_parts), styles['BodyText']))
             story.append(Spacer(1, 12))
         
@@ -379,13 +392,16 @@ def export_company_pdf(company_id):
             contact_info.append(['LinkedIn:', safe_xml_escape(company['linkedin_url'])])
         
         if contact_info:
-            story.append(Paragraph("Contact Information", heading_style))
+            story.append(Paragraph("CONTACT INFORMATION", heading_style))
             contact_table = Table(contact_info, colWidths=[1.5*inch, 4.5*inch])
             contact_table.setStyle(TableStyle([
                 ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
                 ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
-                ('FONTSIZE', (0, 0), (-1, -1), 10),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+                ('FONTSIZE', (0, 0), (0, -1), 10),
+                ('FONTSIZE', (1, 0), (1, -1), 11),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+                ('TEXTCOLOR', (0, 0), (0, -1), colors.HexColor('#6c757d')),
+                ('TEXTCOLOR', (1, 0), (1, -1), colors.HexColor('#1a1a1a')),
             ]))
             story.append(contact_table)
             story.append(Spacer(1, 12))
@@ -427,7 +443,7 @@ def export_company_pdf(company_id):
         
         # Funding Rounds
         if company.get('funding_rounds') and len(company['funding_rounds']) > 0 and company['funding_rounds'][0].get('round_name'):
-            story.append(Paragraph("Funding History", heading_style))
+            story.append(Paragraph("FUNDING HISTORY", heading_style))
             for round_data in company['funding_rounds']:
                 round_text = f"<b>{safe_xml_escape(round_data.get('round_name', 'Funding Round'))}</b>"
                 if round_data.get('amount'):
@@ -442,7 +458,7 @@ def export_company_pdf(company_id):
         
         # Investors (for Startups)
         if company.get('vcs') and len(company['vcs']) > 0 and company['vcs'][0].get('id'):
-            story.append(Paragraph("Investors", heading_style))
+            story.append(Paragraph("INVESTORS", heading_style))
             for vc in company['vcs']:
                 # Handle entity_type array
                 vc_type = vc.get('entity_type', ['VC'])
@@ -455,7 +471,7 @@ def export_company_pdf(company_id):
         
         # Portfolio Companies (for VCs/Angels)
         if company.get('portfolio_companies') and len(company['portfolio_companies']) > 0 and company['portfolio_companies'][0].get('id'):
-            story.append(Paragraph("Portfolio Companies", heading_style))
+            story.append(Paragraph("PORTFOLIO COMPANIES", heading_style))
             for pc in company['portfolio_companies']:
                 story.append(Paragraph(f"• {safe_xml_escape(pc['name'])}", styles['BodyText']))
             story.append(Spacer(1, 12))
