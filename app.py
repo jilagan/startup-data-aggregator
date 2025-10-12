@@ -1268,6 +1268,7 @@ def enrich_company(company_id):
                         
                         # Try to extract founders from news
                         try:
+                            from company_auto_extractor import extract_founders_from_news
                             founder_names = extract_founders_from_news(
                                 news_articles_list, 
                                 company['name'], 
