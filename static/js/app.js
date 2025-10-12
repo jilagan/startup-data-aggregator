@@ -190,7 +190,7 @@ async function showCompanyDetails(companyId) {
                             const entityTypeDisplay = Array.isArray(vc.entity_type) ? vc.entity_type.join(' + ') : vc.entity_type;
                             return `
                             <li>
-                                <strong>${isAngel ? '👼' : '💼'} ${vc.name}</strong> (${entityTypeDisplay})
+                                <strong>${isAngel ? '👼' : '💼'} <a href="#" onclick="showCompanyDetails(${vc.id}); return false;" style="color: inherit; text-decoration: underline;">${vc.name}</a></strong> (${entityTypeDisplay})
                                 ${vc.website_url ? `<br><a href="${vc.website_url}" target="_blank">${vc.website_url}</a>` : ''}
                             </li>
                             `;

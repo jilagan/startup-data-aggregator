@@ -14,6 +14,8 @@ None specified yet.
 - Dedicated Admin Tools section with a distinct purple gradient design.
 - User-friendly edit modals and confirmation dialogs.
 - Context-aware UI for displaying "Partners" for VCs/Angels and "Key People" for Startups.
+- **Clickable Entity Navigation**: Investor and portfolio company names are clickable in detail pages, enabling seamless navigation between entities.
+- **Dynamic Sector Dropdowns**: All sector dropdowns (filter and edit modal) are populated dynamically from database, auto-updating as new sectors are added.
 
 ### Technical Implementations
 - **Backend**: Flask application serving a REST API. Utilizes OpenAI API (GPT-4o) for AI-powered extraction and implements SSRF protection.
