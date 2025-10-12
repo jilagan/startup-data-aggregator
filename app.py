@@ -5,6 +5,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 from datetime import datetime
 import logging
+import requests
 from description_extractor import get_description_from_url
 from company_auto_extractor import extract_from_website, extract_company_news, extract_contact_info, extract_founders_from_news, extract_funding_from_news, extract_investors_from_news, extract_portfolio_companies_from_news, extract_portfolio_companies_from_website, extract_sector_from_news, extract_year_founded_from_news, extract_investment_thesis
 from reportlab.lib.pagesizes import letter
