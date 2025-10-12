@@ -1,4 +1,5 @@
 let companies = [];
+let currentCompanyId = null;
 let currentFilters = {
     search: '',
     sector: '',
@@ -15,6 +16,23 @@ async function loadStats() {
         document.getElementById('total-vcs').textContent = stats.total_vcs;
         document.getElementById('total-angels').textContent = stats.total_angels;
         document.getElementById('total-sectors').textContent = stats.total_sectors;
+        
+        // Populate sectors dropdown dynamically
+        if (stats.all_sectors && stats.all_sectors.length > 0) {
+            const sectorFilter = document.getElementById('sector-filter');
+            const currentValue = sectorFilter.value; // Preserve current selection
+            
+            // Keep "All Sectors" option and add dynamic sectors
+            sectorFilter.innerHTML = '<option value="">All Sectors</option>' + 
+                stats.all_sectors.map(sector => 
+                    `<option value="${sector}">${sector}</option>`
+                ).join('');
+            
+            // Restore previous selection if it still exists
+            if (currentValue && stats.all_sectors.includes(currentValue)) {
+                sectorFilter.value = currentValue;
+            }
+        }
     } catch (error) {
         console.error('Error loading stats:', error);
     }
@@ -70,6 +88,7 @@ function renderCompanies() {
 }
 
 async function showCompanyDetails(companyId) {
+    currentCompanyId = companyId; // Track current company for refreshes
     try {
         const response = await fetch(`/api/companies/${companyId}`);
         const company = await response.json();
@@ -1745,10 +1764,8 @@ document.getElementById('confirm-merge-people').addEventListener('click', async 
             alert(result.message + '\n\nTransfers:\n' + result.transfers.join('\n'));
             document.getElementById('merge-people-modal').style.display = 'none';
             // Reload the current company details if visible
-            const companyDetailsDiv = document.getElementById('company-details');
-            if (companyDetailsDiv.innerHTML) {
-                const companyId = document.querySelector('[data-company-id]')?.dataset.companyId;
-                if (companyId) showCompanyDetails(parseInt(companyId));
+            if (currentCompanyId) {
+                showCompanyDetails(currentCompanyId);
             }
             loadCompanies();
         } else {

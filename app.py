@@ -749,13 +749,23 @@ def get_stats():
         cur.execute("SELECT COUNT(*) as total_angels FROM companies WHERE 'Angel' = ANY(entity_type)")
         total_angels = cur.fetchone()['total_angels']
         
+        # Get all unique sectors across all companies
+        cur.execute("""
+            SELECT DISTINCT UNNEST(sector) as sector_name
+            FROM companies
+            WHERE sector IS NOT NULL AND array_length(sector, 1) > 0
+            ORDER BY sector_name
+        """)
+        all_sectors = [row['sector_name'] for row in cur.fetchall()]
+        
         return jsonify({
             'total_companies': total_companies,
             'total_sectors': total_sectors,
             'top_sectors': top_sectors,
             'funding_stages': funding_stages,
             'total_vcs': total_vcs,
-            'total_angels': total_angels
+            'total_angels': total_angels,
+            'all_sectors': all_sectors
         })
     except Exception as e:
         logger.error(f"Error fetching stats: {e}")
