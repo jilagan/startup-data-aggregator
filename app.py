@@ -4070,19 +4070,9 @@ def clear_person_linkedin(person_id):
             WHERE id = %s
         """, (person_id,))
         
-        # Log the change
-        cur.execute("""
-            INSERT INTO change_logs (person_id, changed_by, change_description, old_values, new_values)
-            VALUES (%s, %s, %s, %s, %s)
-        """, (
-            person_id,
-            'User',
-            'LinkedIn profile URL cleared',
-            psycopg2.extras.Json({'linkedin_url': old_linkedin_url}),
-            psycopg2.extras.Json({'linkedin_url': None})
-        ))
-        
         conn.commit()
+        
+        logger.info(f"Cleared LinkedIn URL for person {person_id}: {old_linkedin_url}")
         
         return jsonify({
             'message': 'LinkedIn profile cleared successfully'
