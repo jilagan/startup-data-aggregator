@@ -805,7 +805,9 @@ def extract_description(company_id):
             from company_auto_extractor import extract_company_news
             news_data = extract_company_news(
                 company['name'],
-                entity_type=company.get('entity_type', '')
+                entity_type=company.get('entity_type', ''),
+                website_url=company.get('website_url'),
+                description=company.get('description')
             )
             if news_data and news_data.get('description'):
                 extracted_description = news_data['description']
@@ -1285,7 +1287,9 @@ def enrich_company(company_id):
         if data_type in ['news', 'all']:
             news_articles = extract_company_news(
                 company['name'],
-                entity_type=company.get('entity_type', '')
+                entity_type=company.get('entity_type', ''),
+                website_url=company.get('website_url'),
+                description=company.get('description')
             )
             
             # Check for errors
