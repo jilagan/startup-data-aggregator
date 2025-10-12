@@ -1388,7 +1388,9 @@ def enrich_company(company_id):
                         SELECT title, url, summary
                         FROM news_articles 
                         WHERE company_id = %s 
-                        ORDER BY published_date DESC 
+                        AND summary IS NOT NULL 
+                        AND summary != ''
+                        ORDER BY LENGTH(summary) DESC, published_date DESC 
                         LIMIT 10
                     """, (company_id,))
                     
