@@ -359,7 +359,7 @@ def extract_founders_from_news(articles, company_name, entity_type='Startup'):
     # Combine news articles text (use first 5 articles)
     news_text = ""
     for i, article in enumerate(articles[:5]):
-        news_text += f"\nArticle {i+1}: {article.get('title', '')} - {article.get('description', '')}"
+        news_text += f"\nArticle {i+1}: {article.get('title', '')} - {article.get('description', '')} - {article.get('summary', '')}"
     
     if not news_text.strip():
         return []
