@@ -401,7 +401,14 @@
                     <hr style="margin: 20px 0; border: none; border-top: 1px solid #ddd;">
                     
                     <h3 style="margin-bottom: 10px;">📍 Set Map Location</h3>
-                    <p style="color: #666; margin: 10px 0; font-size: 0.9em;">Click on the map to set precise coordinates</p>
+                    <p style="color: #666; margin: 10px 0; font-size: 0.9em;">Search for a location or click on the map to set precise coordinates</p>
+                    
+                    <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                        <input type="text" id="location-search" placeholder="Search for address or place..." style="flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                        <button type="button" id="search-location-btn" class="btn btn-primary" style="padding: 10px 20px;">🔍 Search</button>
+                    </div>
+                    <div id="search-results" style="max-height: 150px; overflow-y: auto; margin-bottom: 10px; display: none;"></div>
+                    
                     <div id="address-map" style="height: 400px; margin: 15px 0; border-radius: 8px;"></div>
                     <div style="background: #f5f5f5; padding: 15px; border-radius: 8px; margin: 15px 0;">
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">

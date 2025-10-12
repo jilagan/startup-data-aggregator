@@ -2040,6 +2040,72 @@ async function showEditAddressModal(companyId) {
     }
 }
 
+// Location search using Nominatim (OpenStreetMap)
+document.getElementById('search-location-btn').addEventListener('click', async () => {
+    const query = document.getElementById('location-search').value.trim();
+    
+    if (!query) {
+        alert('Please enter a location to search');
+        return;
+    }
+    
+    try {
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5`);
+        const results = await response.json();
+        
+        const resultsDiv = document.getElementById('search-results');
+        
+        if (results.length === 0) {
+            resultsDiv.innerHTML = '<p style="padding: 10px; color: #666;">No results found. Try a different search term.</p>';
+            resultsDiv.style.display = 'block';
+            return;
+        }
+        
+        resultsDiv.innerHTML = results.map(result => `
+            <div style="padding: 10px; border-bottom: 1px solid #eee; cursor: pointer; hover: background: #f5f5f5;" 
+                 onclick="selectSearchLocation(${result.lat}, ${result.lon}, '${result.display_name.replace(/'/g, "\\'")}')">
+                <strong>${result.display_name}</strong>
+                <div style="font-size: 0.85em; color: #666;">Type: ${result.type || 'unknown'}</div>
+            </div>
+        `).join('');
+        
+        resultsDiv.style.display = 'block';
+    } catch (error) {
+        console.error('Error searching location:', error);
+        alert('Failed to search location. Please try again.');
+    }
+});
+
+// Allow Enter key to trigger search
+document.getElementById('location-search').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('search-location-btn').click();
+    }
+});
+
+// Select a location from search results
+function selectSearchLocation(lat, lng, displayName) {
+    // Update coordinate fields
+    document.getElementById('address-lat').value = parseFloat(lat).toFixed(6);
+    document.getElementById('address-lng').value = parseFloat(lng).toFixed(6);
+    
+    // Update map view and marker
+    if (addressMap) {
+        addressMap.setView([lat, lng], 15);
+        
+        if (addressMarker) {
+            addressMap.removeLayer(addressMarker);
+        }
+        addressMarker = L.marker([lat, lng]).addTo(addressMap)
+            .bindPopup(displayName).openPopup();
+    }
+    
+    // Hide search results
+    document.getElementById('search-results').style.display = 'none';
+    document.getElementById('location-search').value = '';
+}
+
 document.getElementById('edit-address-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     
