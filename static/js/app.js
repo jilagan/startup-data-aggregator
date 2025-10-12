@@ -2166,22 +2166,43 @@ async function selectSearchLocation(lat, lng, displayName) {
     document.getElementById('address-lat').value = parseFloat(lat).toFixed(6);
     document.getElementById('address-lng').value = parseFloat(lng).toFixed(6);
     
-    // Parse displayName to extract address and country
+    // Parse displayName to extract address, city, and country
     // Format: "Name, Street, District, City, Region, Country"
     const parts = displayName.split(',').map(p => p.trim());
     
     const addressField = document.getElementById('edit-address');
+    const cityField = document.getElementById('edit-city');
     const countryField = document.getElementById('edit-country');
     
     if (parts.length >= 2) {
-        // Take first 2-3 parts as address (e.g., "University Name, Street Name")
-        const address = parts.slice(0, Math.min(3, parts.length - 1)).join(', ');
-        const country = parts[parts.length - 1]; // Last part is usually the country
+        // Last part is country
+        const country = parts[parts.length - 1];
+        
+        // Look for city-like names (contains "City" or is a known major city)
+        let cityIndex = -1;
+        let city = '';
+        
+        for (let i = parts.length - 2; i >= 0; i--) {
+            if (parts[i].includes('City') || parts[i].includes('Municipality')) {
+                cityIndex = i;
+                city = parts[i];
+                break;
+            }
+        }
+        
+        // Build address from parts before the city (or first 2-3 parts if no city found)
+        let address;
+        if (cityIndex > 0) {
+            address = parts.slice(0, cityIndex).join(', ');
+        } else {
+            address = parts.slice(0, Math.min(3, parts.length - 1)).join(', ');
+        }
         
         addressField.value = address;
+        if (city) cityField.value = city;
         countryField.value = country;
         
-        console.log('Auto-filled from search - Address:', address, 'Country:', country);
+        console.log('Auto-filled from search - Address:', address, 'City:', city, 'Country:', country);
     }
     
     // Update map view and marker
