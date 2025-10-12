@@ -76,6 +76,7 @@ async function showCompanyDetails(companyId) {
                 <button onclick="showEditModal(${company.id})" class="btn btn-edit" style="float: right; margin-left: 10px;">✏️ Edit</button>
                 <button onclick="showMergeModal(${company.id}, '${company.name.replace(/'/g, "\\'")}')" class="btn btn-edit" style="float: right; margin-left: 10px; background: #e67e22;">🔗 Merge</button>
                 <button onclick="deleteCompany(${company.id}, '${company.name.replace(/'/g, "\\'")}')" class="btn btn-delete" style="float: right; margin-left: 10px; background: #e74c3c;">🗑️ Delete</button>
+                <button onclick="validateCompanyData(${company.id})" class="btn btn-edit" style="float: right; margin-left: 10px; background: #9b59b6;">🔍 Validate Data</button>
                 <a href="/api/companies/${company.id}/export-pdf" download class="btn btn-edit" style="float: right; background: #27ae60; color: white; text-decoration: none;">📄 Export PDF</a>
             </h2>
             ${!company.website_url ? `
@@ -1221,6 +1222,51 @@ async function extractDescription(companyId, existingDescription) {
         }
     } catch (error) {
         console.error('Error extracting description:', error);
+        alert('Network error: Unable to connect to server');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+    }
+}
+
+// Validate Company Data Function
+async function validateCompanyData(companyId) {
+    if (!confirm('This will use AI to verify all funding rounds and investors against news articles. Invalid data will be automatically deleted. Continue?')) {
+        return;
+    }
+    
+    const btn = event.target;
+    btn.disabled = true;
+    const originalText = btn.textContent;
+    btn.textContent = '⏳ Validating...';
+    
+    try {
+        const response = await fetch(`/api/companies/${companyId}/validate-data`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            let message = result.summary + '\n\n';
+            
+            if (result.details && result.details.length > 0) {
+                message += 'Details:\n';
+                result.details.forEach(detail => {
+                    message += `\n❌ Deleted ${detail.type}: ${detail.data}\n   Reason: ${detail.reason}\n`;
+                });
+            }
+            
+            alert(message);
+            showCompanyDetails(companyId); // Refresh to show updated data
+        } else {
+            alert(`Validation failed: ${result.error || 'Unknown error'}`);
+        }
+    } catch (error) {
+        console.error('Error validating company data:', error);
         alert('Network error: Unable to connect to server');
     } finally {
         btn.disabled = false;

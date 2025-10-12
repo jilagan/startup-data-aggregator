@@ -2045,8 +2045,8 @@ def web_search_enrich(company_id):
         
         # If a specific URL was selected, extract from that URL
         if selected_url:
-            from company_auto_extractor import extract_from_url_selection
-            web_data = extract_from_url_selection(
+            from company_auto_extractor import extract_from_selected_url
+            web_data = extract_from_selected_url(
                 selected_url,
                 company['name'],
                 entity_type=company.get('entity_type', '')
@@ -2088,6 +2088,26 @@ def web_search_enrich(company_id):
                 results['description'] = web_data['description']
             else:
                 logger.info(f"Skipped updating description: current source '{current_source}' has higher priority than '{new_source}'")
+        
+        # Update sectors if found and not already set
+        if web_data.get('sector'):
+            # Convert to array if it's a string
+            new_sectors = web_data['sector'] if isinstance(web_data['sector'], list) else [web_data['sector']]
+            current_sectors = company.get('sector') or []
+            
+            # Add new sectors that aren't already present
+            sectors_added = []
+            for sector in new_sectors:
+                if sector and sector not in current_sectors:
+                    current_sectors.append(sector)
+                    sectors_added.append(sector)
+            
+            if sectors_added:
+                old_values['sector'] = company.get('sector')
+                new_values['sector'] = current_sectors
+                cur.execute("UPDATE companies SET sector = %s WHERE id = %s", 
+                           (current_sectors, company_id))
+                results['sector'] = sectors_added
         
         # Update location fields (country, city) if found - accept partial data
         location_fields = ['country', 'city', 'address']
@@ -2169,6 +2189,9 @@ def web_search_enrich(company_id):
                 change_descriptions.append(f"Website: Found via web search")
             if 'description' in new_values:
                 change_descriptions.append(f"Description: Extracted from web")
+            if 'sector' in new_values:
+                sectors_list = ', '.join(results.get('sector', []))
+                change_descriptions.append(f"Sectors: Added {sectors_list}")
             if 'country' in new_values:
                 change_descriptions.append(f"Country: {new_values['country']}")
             if 'city' in new_values:
@@ -2769,6 +2792,182 @@ def delete_company(company_id):
         
     except Exception as e:
         logger.error(f"Error deleting company: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+@app.route('/api/companies/<int:company_id>/validate-data', methods=['POST'])
+def validate_company_data(company_id):
+    """Manually validate funding rounds and investors using AI"""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get company details
+        cur.execute("SELECT * FROM companies WHERE id = %s", (company_id,))
+        company = cur.fetchone()
+        
+        if not company:
+            return jsonify({'error': 'Company not found'}), 404
+        
+        # Get news articles for validation
+        cur.execute("SELECT * FROM news_articles WHERE company_id = %s", (company_id,))
+        news_articles = cur.fetchall()
+        
+        if not news_articles:
+            return jsonify({'error': 'No news articles to validate against. Add news first.'}), 400
+        
+        from data_validator import validate_funding_round, validate_investor_relationship
+        
+        validation_results = {
+            'company_id': company_id,
+            'company_name': company['name'],
+            'funding_rounds_validated': 0,
+            'funding_rounds_deleted': 0,
+            'investors_validated': 0,
+            'investors_deleted': 0,
+            'details': []
+        }
+        
+        # Validate funding rounds
+        cur.execute("SELECT * FROM funding_rounds WHERE company_id = %s", (company_id,))
+        funding_rounds = cur.fetchall()
+        
+        for fr in funding_rounds:
+            validation_results['funding_rounds_validated'] += 1
+            is_valid, reason = validate_funding_round(company['name'], dict(fr), news_articles)
+            
+            if not is_valid:
+                # Delete invalid funding round
+                cur.execute("DELETE FROM funding_rounds WHERE id = %s", (fr['id'],))
+                validation_results['funding_rounds_deleted'] += 1
+                validation_results['details'].append({
+                    'type': 'funding_round',
+                    'action': 'deleted',
+                    'data': f"{fr['round_name']} - {fr['currency']} {fr['amount']}",
+                    'reason': reason
+                })
+                logger.info(f"Deleted invalid funding round {fr['id']}: {reason}")
+        
+        # Validate investors
+        cur.execute("""
+            SELECT vp.id, vp.vc_id, c.name as investor_name, c.entity_type
+            FROM vc_portfolio vp
+            JOIN companies c ON vp.vc_id = c.id
+            WHERE vp.startup_id = %s
+        """, (company_id,))
+        investors = cur.fetchall()
+        
+        for inv in investors:
+            validation_results['investors_validated'] += 1
+            is_valid, reason = validate_investor_relationship(
+                company['name'], 
+                inv['investor_name'], 
+                inv['entity_type'],
+                news_articles
+            )
+            
+            if not is_valid:
+                # Delete invalid investor relationship
+                cur.execute("DELETE FROM vc_portfolio WHERE id = %s", (inv['id'],))
+                validation_results['investors_deleted'] += 1
+                validation_results['details'].append({
+                    'type': 'investor',
+                    'action': 'deleted',
+                    'data': f"{inv['investor_name']} ({inv['entity_type']})",
+                    'reason': reason
+                })
+                logger.info(f"Deleted invalid investor relationship {inv['id']}: {reason}")
+        
+        conn.commit()
+        
+        # Create summary message
+        summary = f"Validation complete: "
+        if validation_results['funding_rounds_deleted'] > 0 or validation_results['investors_deleted'] > 0:
+            summary += f"Deleted {validation_results['funding_rounds_deleted']} invalid funding round(s) and {validation_results['investors_deleted']} invalid investor(s)"
+        else:
+            summary += "All data validated successfully, no deletions needed"
+        
+        validation_results['summary'] = summary
+        
+        return jsonify(validation_results), 200
+        
+    except Exception as e:
+        logger.error(f"Error validating company data: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+@app.route('/api/companies/<int:company_id>/extract-investment-thesis', methods=['POST'])
+def extract_investment_thesis_endpoint(company_id):
+    """Extract investment thesis for VCs and Angels"""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get company details
+        cur.execute("SELECT * FROM companies WHERE id = %s", (company_id,))
+        company = cur.fetchone()
+        
+        if not company:
+            return jsonify({'error': 'Company not found'}), 404
+        
+        if company['entity_type'] not in ['VC', 'Angel']:
+            return jsonify({'error': 'Investment thesis extraction only available for VCs and Angels'}), 400
+        
+        # Get news articles
+        cur.execute("SELECT * FROM news_articles WHERE company_id = %s", (company_id,))
+        news_articles = cur.fetchall()
+        
+        # Extract investment thesis
+        thesis_result = extract_investment_thesis(
+            company['name'],
+            company['entity_type'],
+            company.get('website_url'),
+            news_articles
+        )
+        
+        if not thesis_result:
+            return jsonify({'error': 'Could not extract investment thesis from available sources'}), 404
+        
+        # Update database
+        cur.execute("""
+            UPDATE companies 
+            SET investment_thesis = %s, thesis_source = %s
+            WHERE id = %s
+        """, (thesis_result['investment_thesis'], thesis_result['thesis_source'], company_id))
+        
+        # Log the change
+        changed_by = request.json.get('changed_by', 'AI Auto-Extract') if request.json else 'AI Auto-Extract'
+        cur.execute("""
+            INSERT INTO change_logs (company_id, changed_by, change_description)
+            VALUES (%s, %s, %s)
+        """, (company_id, changed_by, f"Investment thesis: AI-extracted from {thesis_result['thesis_source']}"))
+        
+        conn.commit()
+        
+        return jsonify({
+            'investment_thesis': thesis_result['investment_thesis'],
+            'thesis_source': thesis_result['thesis_source'],
+            'themes': thesis_result.get('themes', [])
+        }), 200
+        
+    except Exception as e:
+        logger.error(f"Error extracting investment thesis: {e}")
         if conn:
             conn.rollback()
         return jsonify({'error': str(e)}), 500

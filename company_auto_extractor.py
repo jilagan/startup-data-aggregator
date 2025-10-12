@@ -869,6 +869,21 @@ def search_for_web_results(company_name, context="", result_count=8):
     
     return []
 
+# Alias for backward compatibility
+def get_web_search_options(company_name, sector="", country="", entity_type="", result_count=8):
+    """Alias for search_for_web_results with additional context parameters"""
+    context_parts = []
+    if sector:
+        if isinstance(sector, list):
+            context_parts.extend(sector)
+        else:
+            context_parts.append(sector)
+    if country:
+        context_parts.append(country)
+    
+    context = " ".join(context_parts) if context_parts else ""
+    return search_for_web_results(company_name, context, result_count)
+
 def extract_from_selected_url(url, company_name, entity_type='Startup'):
     """Extract company information from a user-selected web search result URL"""
     
