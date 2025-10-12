@@ -1233,8 +1233,12 @@ def enrich_company(company_id):
                             logger.info(f"Skipping invalid founder name: {founder_name}")
                             continue
                         
-                        # Check if founder already exists
-                        cur.execute("SELECT id FROM co_founders WHERE name = %s", (founder_name,))
+                        # Check if founder already exists (check both name and aliases, case-insensitive)
+                        cur.execute("""
+                            SELECT id FROM co_founders 
+                            WHERE LOWER(name) = LOWER(%s) 
+                               OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                        """, (founder_name, founder_name))
                         existing = cur.fetchone()
                         
                         if existing:
@@ -1319,8 +1323,12 @@ def enrich_company(company_id):
                                         logger.info(f"Skipping invalid founder name from news: {founder_name}")
                                         continue
                                     
-                                    # Check if founder already exists
-                                    cur.execute("SELECT id FROM co_founders WHERE name = %s", (founder_name,))
+                                    # Check if founder already exists (check both name and aliases, case-insensitive)
+                                    cur.execute("""
+                                        SELECT id FROM co_founders 
+                                        WHERE LOWER(name) = LOWER(%s) 
+                                           OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                                    """, (founder_name, founder_name))
                                     existing = cur.fetchone()
                                     
                                     if existing:
@@ -1449,8 +1457,12 @@ def enrich_company(company_id):
                                 logger.info(f"Skipping invalid person name from news: {person_name}")
                                 continue
                             
-                            # Check if person already exists
-                            cur.execute("SELECT id FROM co_founders WHERE LOWER(name) = LOWER(%s)", (person_name,))
+                            # Check if person already exists (check both name and aliases, case-insensitive)
+                            cur.execute("""
+                                SELECT id FROM co_founders 
+                                WHERE LOWER(name) = LOWER(%s) 
+                                   OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                            """, (person_name, person_name))
                             existing = cur.fetchone()
                             
                             if existing:
@@ -1556,9 +1568,13 @@ def enrich_company(company_id):
                     if investors_data and len(investors_data) > 0:
                         investors_added = []
                         for investor_info in investors_data:
-                            # Check if investor already exists (check both name and aliases)
-                            cur.execute("SELECT id FROM companies WHERE (name = %s OR %s = ANY(aliases)) AND entity_type && ARRAY['VC', 'Angel']", 
-                                       (investor_info.get('name'), investor_info.get('name')))
+                            # Check if investor already exists (check both name and aliases, case-insensitive)
+                            cur.execute("""
+                                SELECT id FROM companies 
+                                WHERE (LOWER(name) = LOWER(%s) 
+                                   OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases))))
+                                   AND entity_type && ARRAY['VC', 'Angel']
+                            """, (investor_info.get('name'), investor_info.get('name')))
                             existing = cur.fetchone()
                             
                             if existing:
@@ -1653,9 +1669,12 @@ def enrich_company(company_id):
                         
                         if all_portfolio_data and len(all_portfolio_data) > 0:
                             for portfolio_info in all_portfolio_data:
-                                # Check if portfolio company already exists (check both name and aliases)
-                                cur.execute("SELECT id FROM companies WHERE name = %s OR %s = ANY(aliases)", 
-                                           (portfolio_info.get('name'), portfolio_info.get('name')))
+                                # Check if portfolio company already exists (check both name and aliases, case-insensitive)
+                                cur.execute("""
+                                    SELECT id FROM companies 
+                                    WHERE LOWER(name) = LOWER(%s) 
+                                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                                """, (portfolio_info.get('name'), portfolio_info.get('name')))
                                 existing = cur.fetchone()
                                 
                                 if existing:
@@ -1814,9 +1833,12 @@ def extract_portfolio(company_id):
         
         if all_portfolio_data and len(all_portfolio_data) > 0:
             for portfolio_info in all_portfolio_data:
-                # Check if portfolio company already exists (check both name and aliases)
-                cur.execute("SELECT id FROM companies WHERE name = %s OR %s = ANY(aliases)", 
-                           (portfolio_info.get('name'), portfolio_info.get('name')))
+                # Check if portfolio company already exists (check both name and aliases, case-insensitive)
+                cur.execute("""
+                    SELECT id FROM companies 
+                    WHERE LOWER(name) = LOWER(%s) 
+                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                """, (portfolio_info.get('name'), portfolio_info.get('name')))
                 existing = cur.fetchone()
                 
                 if existing:
@@ -1954,8 +1976,12 @@ def extract_from_article():
                 if not company_name:
                     continue
                 
-                # Check if company already exists
-                cur.execute("SELECT id, name FROM companies WHERE LOWER(name) = LOWER(%s)", (company_name,))
+                # Check if company already exists (check both name and aliases)
+                cur.execute("""
+                    SELECT id, name FROM companies 
+                    WHERE LOWER(name) = LOWER(%s) 
+                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                """, (company_name, company_name))
                 existing = cur.fetchone()
                 
                 if existing:
@@ -1977,8 +2003,12 @@ def extract_from_article():
                             if not is_valid_founder_name(person_name):
                                 continue
                             
-                            # Check if person exists
-                            cur.execute("SELECT id FROM co_founders WHERE LOWER(name) = LOWER(%s)", (person_name,))
+                            # Check if person exists (check both name and aliases, case-insensitive)
+                            cur.execute("""
+                                SELECT id FROM co_founders 
+                                WHERE LOWER(name) = LOWER(%s) 
+                                   OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                            """, (person_name, person_name))
                             existing_person = cur.fetchone()
                             
                             if existing_person:
@@ -2069,8 +2099,12 @@ def extract_from_article():
                         if not is_valid_founder_name(person_name):
                             continue
                         
-                        # Check if person exists
-                        cur.execute("SELECT id FROM co_founders WHERE LOWER(name) = LOWER(%s)", (person_name,))
+                        # Check if person exists (check both name and aliases, case-insensitive)
+                        cur.execute("""
+                            SELECT id FROM co_founders 
+                            WHERE LOWER(name) = LOWER(%s) 
+                               OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                        """, (person_name, person_name))
                         existing_person = cur.fetchone()
                         
                         if existing_person:
@@ -2308,8 +2342,12 @@ def web_search_enrich(company_id):
                     continue
                 
                 if founder_name:
-                    # Check if co-founder already exists
-                    cur.execute("SELECT id FROM co_founders WHERE LOWER(name) = LOWER(%s)", (founder_name,))
+                    # Check if co-founder already exists (check both name and aliases, case-insensitive)
+                    cur.execute("""
+                        SELECT id FROM co_founders 
+                        WHERE LOWER(name) = LOWER(%s) 
+                           OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                    """, (founder_name, founder_name))
                     existing_founder = cur.fetchone()
                     
                     if existing_founder:
