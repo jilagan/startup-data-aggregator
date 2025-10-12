@@ -6,6 +6,7 @@ let currentFilters = {
     funding_stage: '',
     entity_type: ''
 };
+let allSectors = []; // Store sectors globally for reuse
 
 async function loadStats() {
     try {
@@ -17,24 +18,46 @@ async function loadStats() {
         document.getElementById('total-angels').textContent = stats.total_angels;
         document.getElementById('total-sectors').textContent = stats.total_sectors;
         
-        // Populate sectors dropdown dynamically
+        // Store sectors globally and populate dropdowns
         if (stats.all_sectors && stats.all_sectors.length > 0) {
-            const sectorFilter = document.getElementById('sector-filter');
-            const currentValue = sectorFilter.value; // Preserve current selection
+            allSectors = stats.all_sectors;
             
-            // Keep "All Sectors" option and add dynamic sectors
+            // Populate sector filter dropdown
+            const sectorFilter = document.getElementById('sector-filter');
+            const currentValue = sectorFilter.value;
+            
             sectorFilter.innerHTML = '<option value="">All Sectors</option>' + 
-                stats.all_sectors.map(sector => 
+                allSectors.map(sector => 
                     `<option value="${sector}">${sector}</option>`
                 ).join('');
             
-            // Restore previous selection if it still exists
-            if (currentValue && stats.all_sectors.includes(currentValue)) {
+            if (currentValue && allSectors.includes(currentValue)) {
                 sectorFilter.value = currentValue;
             }
+            
+            // Populate edit modal sector dropdown
+            populateEditSectorDropdown();
         }
     } catch (error) {
         console.error('Error loading stats:', error);
+    }
+}
+
+function populateEditSectorDropdown() {
+    const editSectorSelect = document.getElementById('edit-company-sector');
+    if (editSectorSelect && allSectors.length > 0) {
+        // Store current selection
+        const currentSelections = Array.from(editSectorSelect.selectedOptions).map(opt => opt.value);
+        
+        // Populate with dynamic sectors
+        editSectorSelect.innerHTML = allSectors.map(sector => 
+            `<option value="${sector}">${sector}</option>`
+        ).join('');
+        
+        // Restore selections
+        Array.from(editSectorSelect.options).forEach(option => {
+            option.selected = currentSelections.includes(option.value);
+        });
     }
 }
 
