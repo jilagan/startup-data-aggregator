@@ -33,7 +33,9 @@ def is_private_ip(hostname):
 def is_blocked_host(hostname):
     """Check if hostname is in blocked list"""
     hostname_lower = hostname.lower()
-    return any(blocked in hostname_lower for blocked in BLOCKED_HOSTS)
+    # Use exact match for IP addresses to avoid false positives
+    # (e.g., ::1 should not match 2620:cb:2000::1)
+    return hostname_lower in [blocked.lower() for blocked in BLOCKED_HOSTS]
 
 def validate_url_safe(url):
     """

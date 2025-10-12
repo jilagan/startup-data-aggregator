@@ -907,8 +907,8 @@ def enrich_company(company_id):
             
             # Try dedicated multi-page contact extraction first (crawls About Us, Contact pages)
             if company['website_url']:
-                from company_auto_extractor import extract_contact_from_website
-                contact_data = extract_contact_from_website(company['website_url'])
+                from company_auto_extractor import extract_contact_info
+                contact_data = extract_contact_info(company['website_url'])
             
             # Fallback to basic single-page extraction if multi-page failed
             if not contact_data or not any(contact_data.get(f) for f in ['email', 'facebook_url', 'linkedin_url', 'phone']):
