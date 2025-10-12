@@ -164,7 +164,7 @@ def extract_company_news(company_name, entity_type='Startup', limit=10, website_
     # For single-word company names, add keywords from description (NOT domain - too restrictive)
     if company_word_count == 1 and description:
         # Extract key keywords from description (first 3-4 words after common words)
-        desc_words = [w for w in description.split()[:10] if len(w) > 4 and w.lower() not in ['startup', 'company', 'platform', 'provides', 'offers', 'technology', 'solutions']]
+        desc_words = [w for w in description.split()[:10] if len(w) > 4 and w.lower() not in ['startup', 'company', 'platform', 'provides', 'offers', 'technology', 'solutions', 'online', 'delivery', 'service', 'digital', 'mobile', 'based']]
         if desc_words:
             additional_context = f' {desc_words[0]}'
     
