@@ -1381,11 +1381,33 @@ def enrich_company(company_id):
                 results['news_articles'] = len(news_articles)
                 new_values['news_articles'] = f"{len(news_articles)} articles added"
                 
-                # Try to extract people with roles from news articles
+                # Try to extract people with roles from news articles - use DATABASE news (has full summaries)
                 try:
+                    # Fetch news articles from DATABASE (has complete summaries)
+                    cur.execute("""
+                        SELECT title, url, summary, description
+                        FROM news_articles 
+                        WHERE company_id = %s 
+                        ORDER BY published_date DESC 
+                        LIMIT 10
+                    """, (company_id,))
+                    
+                    db_news_articles = cur.fetchall()
+                    
+                    # Convert to list of dicts
+                    db_news_list = [
+                        {
+                            'title': article['title'],
+                            'url': article['url'],
+                            'summary': article.get('summary', ''),
+                            'description': article.get('description', '')
+                        }
+                        for article in db_news_articles
+                    ]
+                    
                     from company_auto_extractor import extract_founders_from_news
                     people_with_roles = extract_founders_from_news(
-                        news_articles, 
+                        db_news_list,  # Use DATABASE news, not fresh Brave API results
                         company['name'], 
                         company.get('entity_type', 'Startup')
                     )
