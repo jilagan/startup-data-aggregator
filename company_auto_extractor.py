@@ -157,13 +157,17 @@ If a field cannot be determined, use null. For sectors, list up to 2 most releva
 def extract_company_news(company_name, entity_type='Startup', limit=10, website_url=None, description=None):
     """Extract news articles about a company using Brave News Search API"""
     
-    # For generic company names, add website domain or description keywords for specificity
+    # Only add context for very short/generic company names (1 word) to prevent false positives
     additional_context = ""
-    if website_url:
+    company_word_count = len(company_name.split())
+    
+    # Only add domain for single-word company names (most likely to be generic)
+    if company_word_count == 1 and website_url:
         # Extract domain name (e.g., "swarm.work" from "https://www.swarm.work/")
         domain = website_url.replace('https://', '').replace('http://', '').replace('www.', '').split('/')[0]
         additional_context = f' "{domain}"'
-    elif description and len(company_name.split()) <= 2:  # Short/generic names like "Swarm"
+    # Or add keywords from description for single-word names without website
+    elif company_word_count == 1 and description:
         # Extract key keywords from description (first 3-4 words after common words)
         desc_words = [w for w in description.split()[:10] if len(w) > 4 and w.lower() not in ['startup', 'company', 'platform', 'provides', 'offers']]
         if desc_words:
