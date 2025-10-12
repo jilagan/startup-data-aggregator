@@ -89,6 +89,20 @@ def extract_from_website(url):
     # Extract text from the website
     website_text = extract_text_from_website(url)
     
+    # If normal extraction failed, try screenshot OCR fallback
+    if not website_text:
+        print(f"Normal extraction failed, trying screenshot OCR fallback for: {url}")
+        try:
+            from screenshot_ocr import capture_screenshot, extract_text_from_screenshot
+            screenshot_base64 = capture_screenshot(url)
+            if screenshot_base64:
+                screenshot_text = extract_text_from_screenshot(screenshot_base64, extraction_type='general')
+                if screenshot_text:
+                    website_text = screenshot_text
+                    print(f"Successfully extracted text via screenshot OCR")
+        except Exception as e:
+            print(f"Screenshot OCR fallback failed: {e}")
+    
     if not website_text:
         return {"error": "Failed to extract text from website"}
     
