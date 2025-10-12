@@ -1997,20 +1997,27 @@ async function showEditAddressModal(companyId) {
         
         // Initialize map after modal is visible
         setTimeout(() => {
+            const defaultLat = company.latitude || 14.5995;  // Manila default
+            const defaultLng = company.longitude || 120.9842;
+            const zoom = company.latitude ? 16 : 5;  // Zoom in close if coords exist, world view otherwise
+            
             if (!addressMap) {
-                const defaultLat = company.latitude || 14.5995;  // Manila default
-                const defaultLng = company.longitude || 120.9842;
-                const zoom = company.latitude ? 16 : 5;  // Zoom in close if coords exist, world view otherwise
-                
                 addressMap = L.map('address-map').setView([defaultLat, defaultLng], zoom);
                 
                 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                     attribution: '© OpenStreetMap contributors',
                     maxZoom: 19
                 }).addTo(addressMap);
-                
-                // Add click handler
-                addressMap.on('click', async function(e) {
+            } else {
+                addressMap.setView([defaultLat, defaultLng], zoom);
+                addressMap.invalidateSize();
+            }
+            
+            // Remove all existing click handlers to avoid duplicates
+            addressMap.off('click');
+            
+            // Add fresh click handler
+            addressMap.on('click', async function(e) {
                     const lat = e.latlng.lat;
                     const lng = e.latlng.lng;
                     
@@ -2075,15 +2082,7 @@ async function showEditAddressModal(companyId) {
                     addressMarker = L.marker([lat, lng])
                         .bindTooltip(tooltipText, { permanent: false, direction: 'top' })
                         .addTo(addressMap);
-                });
-            } else {
-                addressMap.invalidateSize();
-                
-                // Update view if coordinates exist
-                if (company.latitude && company.longitude) {
-                    addressMap.setView([company.latitude, company.longitude], 16);
-                }
-            }
+            });
             
             // Add existing marker if coordinates exist
             if (company.latitude && company.longitude) {
