@@ -1366,18 +1366,18 @@ def enrich_company(company_id):
             
             if news_articles and isinstance(news_articles, list) and len(news_articles) > 0:
                 for article in news_articles:
+                    # Safely extract all values
+                    title = article.get('title', '')
+                    url = article.get('url', '')
+                    summary = article.get('summary') or article.get('description', '')
+                    content = article.get('content', '')
+                    source = article.get('source', '')
+                    
                     cur.execute("""
                         INSERT INTO news_articles (company_id, title, url, summary, content, source)
                         VALUES (%s, %s, %s, %s, %s, %s)
                         ON CONFLICT DO NOTHING
-                    """, (
-                        company_id,
-                        article.get('title'),
-                        article.get('url'),
-                        article.get('summary') or article.get('description'),  # Brief summary
-                        article.get('content', ''),  # Full article content
-                        article.get('source')
-                    ))
+                    """, (company_id, title, url, summary, content, source))
                 
                 results['news_articles'] = len(news_articles)
                 new_values['news_articles'] = f"{len(news_articles)} articles added"
