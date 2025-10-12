@@ -427,6 +427,9 @@ Return valid JSON only."""
         
         founders_data = json.loads(content)
         
+        # DEBUG: Print what AI returned
+        print(f"DEBUG - AI returned for {company_name}: {founders_data}")
+        
         if isinstance(founders_data, list):
             print(f"Extracted {len(founders_data)} {role_label} from news for {company_name}")
             return founders_data
