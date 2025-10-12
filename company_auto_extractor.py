@@ -1253,7 +1253,7 @@ Return JSON:
             "description": "Brief 1-sentence description",
             "role_in_article": "What they did in the article",
             "people": [
-                {{"name": "Full Name", "role": "Founder/CEO/Partner/VP/etc"}},
+                {{"name": "Full Name", "roles": ["Founder", "CEO"]}},
                 ...
             ]
         }},
@@ -1268,6 +1268,7 @@ Rules:
 - People must be clearly associated with their company
 - Use empty array [] if no people found for a company
 - Names must be real full names
+- Put ALL roles for each person in the "roles" array (e.g., ["Co-Founder", "CEO"] if someone has both titles)
 
 Return valid JSON only."""
 

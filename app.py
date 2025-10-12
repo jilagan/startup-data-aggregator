@@ -1934,7 +1934,13 @@ def extract_from_article():
                     if people:
                         for person_data in people:
                             person_name = person_data.get('name')
-                            person_roles = person_data.get('roles', ['Co-Founder'])
+                            # Handle both "roles" (new format) and "role" (old format) for backward compatibility
+                            if 'roles' in person_data:
+                                person_roles = person_data['roles'] if isinstance(person_data['roles'], list) else [person_data['roles']]
+                            elif 'role' in person_data:
+                                person_roles = [person_data['role']]
+                            else:
+                                person_roles = ['Co-Founder']
                             
                             if not is_valid_founder_name(person_name):
                                 continue
@@ -1978,6 +1984,23 @@ def extract_from_article():
                             
                             people_added.append(f"{person_name} ({', '.join(person_roles)})")
                     
+                    # Log changes if people were added to existing company
+                    if people_added:
+                        cur.execute("""
+                            INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                            VALUES (%s, %s, %s, %s, %s)
+                        """, (
+                            company_id,
+                            changed_by,
+                            f'Added {len(people_added)} key people from article: {", ".join(people_added)}',
+                            psycopg2.extras.Json({}),
+                            psycopg2.extras.Json({
+                                'people_added': people_added,
+                                'source_article': article_url,
+                                'article_context': company_data.get('role_in_article')
+                            })
+                        ))
+                    
                     skipped_companies.append({
                         'name': company_name,
                         'id': existing['id'],
@@ -2003,7 +2026,13 @@ def extract_from_article():
                 if people:
                     for person_data in people:
                         person_name = person_data.get('name')
-                        person_roles = person_data.get('roles', ['Co-Founder'])
+                        # Handle both "roles" (new format) and "role" (old format) for backward compatibility
+                        if 'roles' in person_data:
+                            person_roles = person_data['roles'] if isinstance(person_data['roles'], list) else [person_data['roles']]
+                        elif 'role' in person_data:
+                            person_roles = [person_data['role']]
+                        else:
+                            person_roles = ['Co-Founder']
                         
                         if not is_valid_founder_name(person_name):
                             continue
