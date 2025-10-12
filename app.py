@@ -309,8 +309,21 @@ def export_company_pdf(company_id):
         
         # Title
         story.append(Paragraph(safe_xml_escape(company['name']), title_style))
-        story.append(Paragraph(f"<i>{safe_xml_escape(company.get('entity_type', 'Startup'))}</i>", styles['Normal']))
+        
+        # Entity Type as tags
+        entity_types = company.get('entity_type', ['Startup'])
+        if isinstance(entity_types, list):
+            entity_type_text = ' + '.join(entity_types)
+        else:
+            entity_type_text = entity_types
+        story.append(Paragraph(f"<i>{safe_xml_escape(entity_type_text)}</i>", styles['Normal']))
         story.append(Spacer(1, 12))
+        
+        # Aliases if present
+        if company.get('aliases') and len(company['aliases']) > 0:
+            aliases_text = f"<i>Also known as: {safe_xml_escape(', '.join(company['aliases']))}</i>"
+            story.append(Paragraph(aliases_text, styles['Normal']))
+            story.append(Spacer(1, 12))
         
         # Description
         if company.get('description'):
@@ -377,13 +390,35 @@ def export_company_pdf(company_id):
             story.append(contact_table)
             story.append(Spacer(1, 12))
         
-        # Co-Founders
-        if company.get('founders') and len(company['founders']) > 0 and company['founders'][0].get('id'):
-            story.append(Paragraph("Co-Founders", heading_style))
-            for founder in company['founders']:
+        # Get co-founders with roles from junction table
+        cur.execute("""
+            SELECT cf.id, cf.name, cf.source, cfr.roles
+            FROM company_founders cfr
+            JOIN co_founders cf ON cfr.founder_id = cf.id
+            WHERE cfr.company_id = %s
+        """, (company_id,))
+        founders_with_roles = cur.fetchall()
+        
+        # Co-Founders / Key People
+        if founders_with_roles and len(founders_with_roles) > 0:
+            # Check entity type for label
+            entity_types = company.get('entity_type', ['Startup'])
+            if isinstance(entity_types, list):
+                is_vc_or_angel = any(et in ['VC', 'Angel'] for et in entity_types)
+            else:
+                is_vc_or_angel = entity_types in ['VC', 'Angel']
+            
+            label = "Partners" if is_vc_or_angel else "Key People"
+            story.append(Paragraph(label, heading_style))
+            
+            for founder in founders_with_roles:
                 founder_text = f"<b>{safe_xml_escape(founder['name'])}</b>"
-                if founder.get('title'):
-                    founder_text += f" - {safe_xml_escape(founder['title'])}"
+                
+                # Add roles as tags if present
+                if founder.get('roles') and len(founder['roles']) > 0:
+                    roles_text = ', '.join(founder['roles'])
+                    founder_text += f" - {safe_xml_escape(roles_text)}"
+                
                 if founder.get('source'):
                     founder_text += f"<br/><i>Source: {safe_xml_escape(founder['source'])}</i>"
                 story.append(Paragraph(founder_text, styles['BodyText']))
@@ -409,7 +444,13 @@ def export_company_pdf(company_id):
         if company.get('vcs') and len(company['vcs']) > 0 and company['vcs'][0].get('id'):
             story.append(Paragraph("Investors", heading_style))
             for vc in company['vcs']:
-                story.append(Paragraph(f"• {safe_xml_escape(vc['name'])} ({safe_xml_escape(vc.get('entity_type', 'VC'))})", styles['BodyText']))
+                # Handle entity_type array
+                vc_type = vc.get('entity_type', ['VC'])
+                if isinstance(vc_type, list):
+                    vc_type_text = ' + '.join(vc_type)
+                else:
+                    vc_type_text = vc_type
+                story.append(Paragraph(f"• {safe_xml_escape(vc['name'])} ({safe_xml_escape(vc_type_text)})", styles['BodyText']))
             story.append(Spacer(1, 12))
         
         # Portfolio Companies (for VCs/Angels)
@@ -1465,12 +1506,15 @@ def enrich_company(company_id):
                                 investor_id = existing['id']
                             else:
                                 # Create new investor entity
+                                investor_type = investor_info.get('entity_type', 'VC')
+                                # Ensure entity_type is an array
+                                investor_type_array = [investor_type] if isinstance(investor_type, str) else investor_type
                                 cur.execute("""
                                     INSERT INTO companies (name, entity_type, description, source)
                                     VALUES (%s, %s, %s, %s) RETURNING id
                                 """, (
                                     investor_info.get('name'),
-                                    investor_info.get('entity_type', 'VC'),
+                                    investor_type_array,
                                     investor_info.get('description'),
                                     f"Extracted from {company['name']} news"
                                 ))
@@ -1541,10 +1585,9 @@ def enrich_company(company_id):
                                     # Create new startup entity
                                     cur.execute("""
                                         INSERT INTO companies (name, entity_type, description, source)
-                                        VALUES (%s, %s, %s, %s) RETURNING id
+                                        VALUES (%s, ARRAY['Startup'], %s, %s) RETURNING id
                                     """, (
                                         portfolio_info.get('name'),
-                                        'Startup',
                                         portfolio_info.get('description'),
                                         f"Extracted from {company['name']} portfolio"
                                     ))
@@ -1701,10 +1744,9 @@ def extract_portfolio(company_id):
                     description_source = 'Company Website' if description else None
                     cur.execute("""
                         INSERT INTO companies (name, entity_type, description, description_source, source)
-                        VALUES (%s, %s, %s, %s, %s) RETURNING id
+                        VALUES (%s, ARRAY['Startup'], %s, %s, %s) RETURNING id
                     """, (
                         portfolio_info.get('name'),
-                        'Startup',
                         description,
                         description_source,
                         f"Extracted from {company['name']} portfolio"
@@ -1894,11 +1936,13 @@ def extract_from_article():
                     continue
                 
                 # Create new company
+                # Ensure entity_type is an array
+                entity_type_array = [entity_type] if isinstance(entity_type, str) else entity_type
                 cur.execute("""
                     INSERT INTO companies (name, entity_type, description, description_source, source_article_url)
                     VALUES (%s, %s, %s, %s, %s)
                     RETURNING id, name, entity_type
-                """, (company_name, entity_type, description, 'Article Extraction', article_url))
+                """, (company_name, entity_type_array, description, 'Article Extraction', article_url))
                 
                 new_company = cur.fetchone()
                 company_id = new_company['id']
