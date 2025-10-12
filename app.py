@@ -202,7 +202,7 @@ def get_company(company_id):
         
         cur.execute("""
             SELECT c.*, 
-                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', cf.id, 'name', cf.name, 'title', cf.title, 'bio', cf.bio, 'roles', cfr.roles)) 
+                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', cf.id, 'name', cf.name, 'title', cf.title, 'bio', cf.bio, 'roles', cfr.roles, 'aliases', cf.aliases)) 
                        FILTER (WHERE cf.id IS NOT NULL), '[]'::json) as founders,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', fr.id, 'round_name', fr.round_name, 'amount', fr.amount, 
                        'currency', fr.currency, 'round_date', fr.round_date, 'investors', fr.investors)) 

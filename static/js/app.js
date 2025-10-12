@@ -438,6 +438,7 @@ async function showCompanyDetails(companyId) {
                         <li>
                             <strong><a href="#" onclick="showPersonDetails(${founder.id}); return false;" style="color: #2196F3; text-decoration: none; cursor: pointer;">${founder.name}</a></strong>
                             ${roleDisplay}
+                            ${founder.aliases && founder.aliases.length > 0 ? `<br><small style="color: #7f8c8d;">Also known as: ${founder.aliases.join(', ')}</small>` : ''}
                             ${founder.bio ? `<br><small>${founder.bio}</small>` : ''}
                             ${founder.source ? `<br><small style="color: #7f8c8d;">📍 Source: ${founder.source}</small>` : ''}
                             <button onclick="deleteFounder(${founder.id}, ${company.id}, '${founder.name.replace(/'/g, "\\'")}')" class="btn btn-delete" style="float: right; margin-top: -5px; margin-left: 5px; background-color: #e74c3c;">🗑️ Delete</button>
@@ -2212,6 +2213,7 @@ async function showPersonDetails(personId) {
         
         document.getElementById('person-detail-content').innerHTML = `
             <h2>${person.name}</h2>
+            ${person.aliases && person.aliases.length > 0 ? `<p style="color: #7f8c8d; font-style: italic; margin-top: 5px;">Also known as: ${person.aliases.join(', ')}</p>` : ''}
             ${person.title ? `<p style="color: #666; font-size: 1.1em; margin-top: 10px;">${person.title}</p>` : ''}
             ${person.bio ? `<p style="margin-top: 15px;">${person.bio}</p>` : ''}
             
