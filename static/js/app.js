@@ -59,7 +59,10 @@ function renderCompanies() {
                 ${company.funding_stage ? `<span class="badge badge-funding">${company.funding_stage}</span>` : ''}
                 ${company.year_founded ? `<span class="badge badge-year">Founded ${company.year_founded}</span>` : ''}
                 ${company.vcs && company.vcs.length > 0 && company.vcs[0].id ? 
-                    company.vcs.map(vc => `<span class="badge badge-vc-investor">${vc.entity_type === 'Angel' ? '👼' : '💼'} ${vc.name}</span>`).join(' ') : ''}
+                    company.vcs.map(vc => {
+                        const isAngel = Array.isArray(vc.entity_type) ? vc.entity_type.includes('Angel') : vc.entity_type === 'Angel';
+                        return `<span class="badge badge-vc-investor">${isAngel ? '👼' : '💼'} ${vc.name}</span>`;
+                    }).join(' ') : ''}
                 ${company.website_url ? `<a href="${company.website_url}" target="_blank" onclick="event.stopPropagation()" class="badge badge-link">🔗 Website</a>` : ''}
             </div>
         </div>
@@ -140,12 +143,16 @@ async function showCompanyDetails(companyId) {
                 <div class="detail-section">
                     <h4>Investors</h4>
                     <ul class="vc-list">
-                        ${company.vcs.map(vc => `
+                        ${company.vcs.map(vc => {
+                            const isAngel = Array.isArray(vc.entity_type) ? vc.entity_type.includes('Angel') : vc.entity_type === 'Angel';
+                            const entityTypeDisplay = Array.isArray(vc.entity_type) ? vc.entity_type.join(' + ') : vc.entity_type;
+                            return `
                             <li>
-                                <strong>${vc.entity_type === 'Angel' ? '👼' : '💼'} ${vc.name}</strong> (${vc.entity_type})
+                                <strong>${isAngel ? '👼' : '💼'} ${vc.name}</strong> (${entityTypeDisplay})
                                 ${vc.website_url ? `<br><a href="${vc.website_url}" target="_blank">${vc.website_url}</a>` : ''}
                             </li>
-                        `).join('')}
+                            `;
+                        }).join('')}
                     </ul>
                 </div>
             `;
@@ -356,7 +363,7 @@ async function showCompanyDetails(companyId) {
                             ${founder.bio ? `<br><small>${founder.bio}</small>` : ''}
                             ${founder.source ? `<br><small style="color: #7f8c8d;">📍 Source: ${founder.source}</small>` : ''}
                             <button onclick="deleteFounder(${founder.id}, ${company.id}, '${founder.name.replace(/'/g, "\\'")}')" class="btn btn-delete" style="float: right; margin-top: -5px; margin-left: 5px; background-color: #e74c3c;">🗑️ Delete</button>
-                            <button onclick="showEditFounderModal(${founder.id}, '${company.entity_type}')" class="btn btn-edit" style="float: right; margin-top: -5px;">✏️ Edit</button>
+                            <button onclick="showEditFounderModal(${founder.id}, '${Array.isArray(company.entity_type) ? company.entity_type[0] : company.entity_type}')" class="btn btn-edit" style="float: right; margin-top: -5px;">✏️ Edit</button>
                         </li>
                         `;
                     }).join('')}
@@ -1884,7 +1891,7 @@ document.getElementById('article-extract-form').addEventListener('submit', async
                                     ${created ? `<a href="#" onclick="viewCompany(${created.id}); return false;" style="color: #2196F3; text-decoration: none;">${company.name}</a>` : company.name}
                                 </td>
                                 <td style="padding: 10px;">
-                                    <span class="entity-badge entity-${(company.entity_type || 'Startup').toLowerCase()}">${company.entity_type || 'Startup'}</span>
+                                    <span class="entity-badge entity-${(Array.isArray(company.entity_type) ? company.entity_type[0] : (company.entity_type || 'Startup')).toLowerCase()}">${Array.isArray(company.entity_type) ? company.entity_type.join(' + ') : (company.entity_type || 'Startup')}</span>
                                 </td>
                                 <td style="padding: 10px;">${company.role_in_article || 'mentioned'}</td>
                                 ${autoCreate ? `<td style="padding: 10px;">${
