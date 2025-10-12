@@ -364,17 +364,28 @@ def extract_founders_from_news(articles, company_name, entity_type='Startup'):
     if not articles:
         return []
     
-    # Combine ALL news articles text
+    # Combine ALL news articles text - USE CONTENT (full article body)
     news_text = ""
     for i, article in enumerate(articles):
-        news_text += f"\nArticle {i+1}: {article.get('title', '')} - {article.get('description', '')} - {article.get('summary', '')}"
+        # Get the full article content
+        article_text = article.get('content', '')
+        
+        # Clean out template junk
+        article_text = re.sub(r'Verify Your Email Address.*?Send Email Verification', '', article_text, flags=re.DOTALL)
+        article_text = re.sub(r'\{\{.*?\}\}', '', article_text)  # Remove {{name}}, {{round}}, etc.
+        article_text = re.sub(r'ADVERTISEMENT - CONTINUE READING BELOW', '', article_text)
+        article_text = re.sub(r'Pro Connect Membership.*?e27 Pro membership', '', article_text, flags=re.DOTALL)
+        article_text = re.sub(r'RECOMMENDED POSTS.*?View all (Posts|Startups)', '', article_text, flags=re.DOTALL)
+        
+        news_text += f"\nArticle {i+1}: {article.get('title', '')} - {article_text.strip()}"
     
     if not news_text.strip():
         return []
     
     # DEBUG: Print what we're sending to AI
     print(f"DEBUG - News text being sent to AI for {company_name} ({len(articles)} articles):")
-    print(news_text[:500])
+    print(f"Total length: {len(news_text)} chars")
+    print(news_text[:800])
     
     client = get_client()
     
@@ -391,7 +402,7 @@ def extract_founders_from_news(articles, company_name, entity_type='Startup'):
     
     prompt = f"""Extract {role_label} for {company_name} from these news articles:
 
-{news_text[:6000]}
+{news_text[:12000]}
 
 Return a JSON array of people with their roles:
 [
