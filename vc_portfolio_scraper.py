@@ -108,10 +108,10 @@ class VCPortfolioScraper:
         return total_added
     
     def save_company(self, company_data, vc_name):
-        # Check if company already exists
+        # Check if company already exists (check name, aliases, and website)
         self.cur.execute("""
-            SELECT id FROM companies WHERE name = %s OR website_url = %s
-        """, (company_data['name'], company_data['url']))
+            SELECT id FROM companies WHERE name = %s OR %s = ANY(aliases) OR website_url = %s
+        """, (company_data['name'], company_data['name'], company_data['url']))
         
         if self.cur.fetchone():
             print(f"⏭️  {company_data['name']} already exists, skipping")

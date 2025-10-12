@@ -182,8 +182,8 @@ class StartupScraper:
     
     def save_company(self, company_data):
         self.cur.execute("""
-            SELECT id FROM companies WHERE name = %s
-        """, (company_data['name'],))
+            SELECT id FROM companies WHERE name = %s OR %s = ANY(aliases)
+        """, (company_data['name'], company_data['name']))
         
         if self.cur.fetchone():
             print(f"Company {company_data['name']} already exists, skipping")

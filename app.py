@@ -1452,9 +1452,9 @@ def enrich_company(company_id):
                     if investors_data and len(investors_data) > 0:
                         investors_added = []
                         for investor_info in investors_data:
-                            # Check if investor already exists
-                            cur.execute("SELECT id FROM companies WHERE name = %s AND entity_type IN ('VC', 'Angel')", 
-                                       (investor_info.get('name'),))
+                            # Check if investor already exists (check both name and aliases)
+                            cur.execute("SELECT id FROM companies WHERE (name = %s OR %s = ANY(aliases)) AND entity_type IN ('VC', 'Angel')", 
+                                       (investor_info.get('name'), investor_info.get('name')))
                             existing = cur.fetchone()
                             
                             if existing:
@@ -1524,9 +1524,9 @@ def enrich_company(company_id):
                         
                         if all_portfolio_data and len(all_portfolio_data) > 0:
                             for portfolio_info in all_portfolio_data:
-                                # Check if portfolio company already exists
-                                cur.execute("SELECT id FROM companies WHERE name = %s", 
-                                           (portfolio_info.get('name'),))
+                                # Check if portfolio company already exists (check both name and aliases)
+                                cur.execute("SELECT id FROM companies WHERE name = %s OR %s = ANY(aliases)", 
+                                           (portfolio_info.get('name'), portfolio_info.get('name')))
                                 existing = cur.fetchone()
                                 
                                 if existing:
@@ -1669,9 +1669,9 @@ def extract_portfolio(company_id):
         
         if all_portfolio_data and len(all_portfolio_data) > 0:
             for portfolio_info in all_portfolio_data:
-                # Check if portfolio company already exists
-                cur.execute("SELECT id FROM companies WHERE name = %s", 
-                           (portfolio_info.get('name'),))
+                # Check if portfolio company already exists (check both name and aliases)
+                cur.execute("SELECT id FROM companies WHERE name = %s OR %s = ANY(aliases)", 
+                           (portfolio_info.get('name'), portfolio_info.get('name')))
                 existing = cur.fetchone()
                 
                 if existing:
@@ -2676,6 +2676,20 @@ def merge_companies():
         cur.execute("UPDATE company_founders SET company_id = %s WHERE company_id = %s", (target_id, source_id))
         if cur.rowcount > 0:
             transfers.append(f"{cur.rowcount} co-founder links")
+        
+        # Add source company name (and any of its aliases) to target company's aliases
+        # This prevents re-extracting the merged/deleted company name
+        cur.execute("""
+            UPDATE companies 
+            SET aliases = ARRAY(
+                SELECT DISTINCT unnest(
+                    COALESCE(aliases, ARRAY[]::text[]) || 
+                    ARRAY[%s] || 
+                    COALESCE((SELECT aliases FROM companies WHERE id = %s), ARRAY[]::text[])
+                )
+            )
+            WHERE id = %s
+        """, (source['name'], source_id, target_id))
         
         # Delete source company
         cur.execute("DELETE FROM companies WHERE id = %s", (source_id,))
