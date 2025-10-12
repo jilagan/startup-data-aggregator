@@ -1128,19 +1128,19 @@ async function extractDescription(companyId, existingDescription) {
     }
 }
 
-// Edit Co-Founder Functions
+// Edit Key Person Functions
 async function showEditFounderModal(founderId, entityType = 'Startup') {
     try {
         const response = await fetch(`/api/co-founders/${founderId}`);
         const founder = await response.json();
         
         if (!response.ok) {
-            alert(`Error: ${founder.error || 'Failed to load co-founder'}`);
+            alert(`Error: ${founder.error || 'Failed to load key person'}`);
             return;
         }
         
         // Update modal title based on entity type
-        const label = (entityType === 'VC' || entityType === 'Angel') ? 'Partner' : 'Co-Founder';
+        const label = 'Key Person';
         const modalTitle = document.querySelector('#edit-founder-modal h2');
         if (modalTitle) {
             modalTitle.textContent = `✏️ Edit ${label}`;
@@ -1153,8 +1153,8 @@ async function showEditFounderModal(founderId, entityType = 'Startup') {
         
         document.getElementById('edit-founder-modal').style.display = 'block';
     } catch (error) {
-        console.error('Error loading co-founder:', error);
-        alert('Failed to load co-founder information');
+        console.error('Error loading key person:', error);
+        alert('Failed to load key person information');
     }
 }
 
@@ -1193,11 +1193,11 @@ document.getElementById('edit-founder-form').addEventListener('submit', async (e
                 }
             }
         } else {
-            alert(`Error: ${result.error || 'Failed to update co-founder'}`);
+            alert(`Error: ${result.error || 'Failed to update key person'}`);
         }
     } catch (error) {
-        console.error('Error updating co-founder:', error);
-        alert('Failed to update co-founder');
+        console.error('Error updating key person:', error);
+        alert('Failed to update key person');
     }
 });
 
@@ -1215,9 +1215,9 @@ window.addEventListener('click', (e) => {
     }
 });
 
-// Delete Co-Founder Function
+// Delete Key Person Function
 async function deleteFounder(founderId, companyId, founderName) {
-    if (!confirm(`Are you sure you want to delete co-founder "${founderName}"? This action cannot be undone.`)) {
+    if (!confirm(`Are you sure you want to delete "${founderName}" from Key People? This action cannot be undone.`)) {
         return;
     }
     
@@ -1240,11 +1240,11 @@ async function deleteFounder(founderId, companyId, founderName) {
             // Refresh the company details to show updated founder list
             showCompanyDetails(companyId);
         } else {
-            alert(`Error: ${result.error || 'Failed to delete co-founder'}`);
+            alert(`Error: ${result.error || 'Failed to delete key person'}`);
         }
     } catch (error) {
-        console.error('Error deleting co-founder:', error);
-        alert('Failed to delete co-founder');
+        console.error('Error deleting key person:', error);
+        alert('Failed to delete key person');
     }
 }
 
