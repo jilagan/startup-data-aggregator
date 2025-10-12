@@ -1404,15 +1404,18 @@ def enrich_company(company_id):
                 db_news_articles = cur.fetchall()
                 
                 # Convert to list of dicts - prioritize full content over summary
-                db_news_list = [
-                    {
+                db_news_list = []
+                for article in db_news_articles:
+                    content = article['content'] if 'content' in article and article['content'] else ''
+                    summary = article['summary'] if 'summary' in article and article['summary'] else ''
+                    text = content or summary  # Prioritize content over summary
+                    
+                    db_news_list.append({
                         'title': article['title'],
                         'url': article['url'],
-                        'summary': (article['content'] if article.get('content') else article.get('summary', '')),  # Use full content
-                        'description': (article['content'] if article.get('content') else article.get('summary', ''))  # Use full content
-                    }
-                    for article in db_news_articles
-                ]
+                        'summary': text,
+                        'description': text
+                    })
                 
                 # Try to extract people with roles from news articles
                 try:
