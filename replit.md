@@ -39,6 +39,7 @@ None specified yet.
   - **Comprehensive People Extraction**: Extracts ALL key people at all levels (executives, VPs, directors, managers, heads, leads, associates, analysts) from news and websites, not just C-level/founders.
   - **LinkedIn Profile Discovery**: Automatically finds and saves LinkedIn profiles for people using web search with company context. Displayed in person detail pages with one-click extraction.
   - **Source Statistics Dashboard**: Comprehensive analytics tracking article sources and domains. Shows companies extracted per source, news articles by source, article categorization, and total extraction metrics for data quality analysis.
+  - **Acquisition Relationship Detection**: AI automatically detects acquisition/investment relationships from news articles. When extracting companies from articles, identifies "Company A acquired Company B" or "VC invested in Startup" patterns and creates portfolio relationships in database with full change logging.
 
 ### System Design Choices
 - Unified `companies` table for all entity types.
