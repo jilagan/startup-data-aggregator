@@ -391,12 +391,16 @@ async function showCompanyDetails(companyId) {
                     <button onclick="showEditAddressModal(${company.id})" class="btn btn-edit" style="margin-left: 5px;">✏️ Edit</button>
                 </h4>
                 <p>${locationDisplay}</p>
-                ${company.latitude && company.longitude ? `
-                    <p style="margin-top: 10px;">
-                        <strong>📌 Coordinates:</strong> ${company.latitude.toFixed(6)}, ${company.longitude.toFixed(6)}
-                        ${company.osm_link ? `<br><strong>🗺️ Map:</strong> <a href="${company.osm_link}" target="_blank">View on OpenStreetMap</a>` : ''}
-                    </p>
-                ` : ''}
+                ${company.latitude && company.longitude ? (() => {
+                    const lat = Number(company.latitude);
+                    const lng = Number(company.longitude);
+                    return Number.isFinite(lat) && Number.isFinite(lng) ? `
+                        <p style="margin-top: 10px;">
+                            <strong>📌 Coordinates:</strong> ${lat.toFixed(6)}, ${lng.toFixed(6)}
+                            ${company.osm_link ? `<br><strong>🗺️ Map:</strong> <a href="${company.osm_link}" target="_blank">View on OpenStreetMap</a>` : ''}
+                        </p>
+                    ` : '';
+                })() : ''}
                 ${company.address_source ? `<small style="color: #7f8c8d;">📍 Source: ${company.address_source}</small>` : ''}
                 ${locationParts.length === 0 ? '<small>Extract location from company website, Wikipedia, or web search</small>' : ''}
             </div>
