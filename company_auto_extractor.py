@@ -1254,7 +1254,8 @@ def extract_address_from_website(url):
             address_keywords = [
                 'contact', 'about', 'about-us', 'aboutus', 'about_us',
                 'location', 'locations', 'address', 'find-us', 'findus',
-                'office', 'offices', 'reach-us', 'get-in-touch'
+                'office', 'offices', 'reach-us', 'get-in-touch',
+                'sales', 'contact-sales', 'contactsales', 'contact_sales'
             ]
             
             # Find relevant links
@@ -1393,7 +1394,8 @@ def extract_contact_from_website(url):
             contact_keywords = [
                 'contact', 'about', 'about-us', 'aboutus', 'about_us',
                 'reach-us', 'get-in-touch', 'connect', 'team',
-                'office', 'offices', 'location', 'locations'
+                'office', 'offices', 'location', 'locations',
+                'sales', 'contact-sales', 'contactsales', 'contact_sales'
             ]
             
             # Find relevant links
