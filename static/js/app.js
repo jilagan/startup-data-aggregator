@@ -52,7 +52,7 @@ function renderCompanies() {
             <h3>${company.name}</h3>
             <p>${company.description ? company.description.substring(0, 150) + '...' : 'No description available'}</p>
             <div class="company-meta">
-                ${company.entity_type ? `<span class="badge badge-entity-type">${company.entity_type}</span>` : ''}
+                ${company.entity_type ? `<span class="badge badge-entity-type">${Array.isArray(company.entity_type) ? company.entity_type.join(' + ') : company.entity_type}</span>` : ''}
                 ${company.sector ? (Array.isArray(company.sector) 
                     ? company.sector.map(s => `<span class="badge badge-sector">${s}</span>`).join(' ')
                     : `<span class="badge badge-sector">${company.sector}</span>`) : ''}
@@ -101,7 +101,8 @@ async function showCompanyDetails(companyId) {
         `;
         
         // Add Investment Thesis section for VCs and Angels
-        if (company.entity_type === 'VC' || company.entity_type === 'Angel') {
+        const entityTypes = Array.isArray(company.entity_type) ? company.entity_type : [company.entity_type];
+        if (entityTypes.includes('VC') || entityTypes.includes('Angel')) {
             detailsHTML += `
                 <div class="enrich-section">
                     <h4>
@@ -120,7 +121,8 @@ async function showCompanyDetails(companyId) {
                 <div class="detail-section">
                     <h4>Company Information</h4>
                     <p>
-                        ${company.entity_type ? `<strong>Type:</strong> ${company.entity_type}<br>` : ''}
+                        ${company.entity_type ? `<strong>Type:</strong> ${Array.isArray(company.entity_type) ? company.entity_type.join(' + ') : company.entity_type}<br>` : ''}
+                        ${company.aliases && company.aliases.length > 0 ? `<strong>Also known as:</strong> <span style="color: #6c757d; font-style: italic;">${company.aliases.join(', ')}</span><br>` : ''}
                         ${company.year_founded ? `<strong>Founded:</strong> ${company.year_founded}<br>` : ''}
                         ${company.sector ? `<strong>Sector:</strong> ${Array.isArray(company.sector) ? company.sector.join(', ') : company.sector}<br>` : ''}
                         ${company.funding_stage ? `<strong>Funding Stage:</strong> ${company.funding_stage}<br>` : ''}
@@ -149,7 +151,7 @@ async function showCompanyDetails(companyId) {
             `;
         }
         
-        if (company.entity_type === 'VC' || company.entity_type === 'Angel') {
+        if (entityTypes.includes('VC') || entityTypes.includes('Angel')) {
             detailsHTML += `
                 <div class="enrich-section">
                     <h4>
@@ -1559,7 +1561,7 @@ document.getElementById('merge-search').addEventListener('input', async (e) => {
         
         document.getElementById('merge-results').innerHTML = filtered.map(c => `
             <div class="merge-result-item" style="padding: 10px; border: 1px solid #ddd; border-radius: 5px; margin-bottom: 10px; cursor: pointer;" onclick="selectMergeSource(${c.id}, '${c.name.replace(/'/g, "\\'")}')">
-                <strong>${c.name}</strong> ${c.entity_type ? `<span class="badge badge-entity-type" style="font-size: 0.8em;">${c.entity_type}</span>` : ''}
+                <strong>${c.name}</strong> ${c.entity_type ? `<span class="badge badge-entity-type" style="font-size: 0.8em;">${Array.isArray(c.entity_type) ? c.entity_type.join(' + ') : c.entity_type}</span>` : ''}
                 ${c.description ? `<br><small style="color: #666;">${c.description.substring(0, 100)}...</small>` : ''}
             </div>
         `).join('');

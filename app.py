@@ -263,7 +263,7 @@ def export_company_pdf(company_id):
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', vc.id, 'name', vc.name, 'entity_type', vc.entity_type)) 
                        FILTER (WHERE vc.id IS NOT NULL AND 'Startup' = ANY(c.entity_type)), '[]'::json) as vcs,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', pc.id, 'name', pc.name, 'entity_type', pc.entity_type)) 
-                       FILTER (WHERE pc.id IS NOT NULL AND c.entity_type IN ('VC', 'Angel')), '[]'::json) as portfolio_companies
+                       FILTER (WHERE pc.id IS NOT NULL AND c.entity_type && ARRAY['VC', 'Angel']), '[]'::json) as portfolio_companies
             FROM companies c
             LEFT JOIN company_founders cfr ON c.id = cfr.company_id
             LEFT JOIN co_founders cf ON cfr.founder_id = cf.id
@@ -690,22 +690,22 @@ def get_stats():
         conn = get_db_connection()
         cur = conn.cursor(cursor_factory=RealDictCursor)
         
-        cur.execute("SELECT COUNT(*) as total_companies FROM companies WHERE entity_type = 'Startup'")
+        cur.execute("SELECT COUNT(*) as total_companies FROM companies WHERE 'Startup' = ANY(entity_type)")
         total_companies = cur.fetchone()['total_companies']
         
-        cur.execute("SELECT COUNT(DISTINCT sector) as total_sectors FROM companies WHERE sector IS NOT NULL AND entity_type = 'Startup'")
+        cur.execute("SELECT COUNT(DISTINCT sector) as total_sectors FROM companies WHERE sector IS NOT NULL AND 'Startup' = ANY(entity_type)")
         total_sectors = cur.fetchone()['total_sectors']
         
-        cur.execute("SELECT sector, COUNT(*) as count FROM companies WHERE sector IS NOT NULL AND entity_type = 'Startup' GROUP BY sector ORDER BY count DESC LIMIT 5")
+        cur.execute("SELECT sector, COUNT(*) as count FROM companies WHERE sector IS NOT NULL AND 'Startup' = ANY(entity_type) GROUP BY sector ORDER BY count DESC LIMIT 5")
         top_sectors = cur.fetchall()
         
-        cur.execute("SELECT funding_stage, COUNT(*) as count FROM companies WHERE funding_stage IS NOT NULL AND entity_type = 'Startup' GROUP BY funding_stage ORDER BY count DESC")
+        cur.execute("SELECT funding_stage, COUNT(*) as count FROM companies WHERE funding_stage IS NOT NULL AND 'Startup' = ANY(entity_type) GROUP BY funding_stage ORDER BY count DESC")
         funding_stages = cur.fetchall()
         
-        cur.execute("SELECT COUNT(*) as total_vcs FROM companies WHERE entity_type = 'VC'")
+        cur.execute("SELECT COUNT(*) as total_vcs FROM companies WHERE 'VC' = ANY(entity_type)")
         total_vcs = cur.fetchone()['total_vcs']
         
-        cur.execute("SELECT COUNT(*) as total_angels FROM companies WHERE entity_type = 'Angel'")
+        cur.execute("SELECT COUNT(*) as total_angels FROM companies WHERE 'Angel' = ANY(entity_type)")
         total_angels = cur.fetchone()['total_angels']
         
         return jsonify({
@@ -1453,7 +1453,7 @@ def enrich_company(company_id):
                         investors_added = []
                         for investor_info in investors_data:
                             # Check if investor already exists (check both name and aliases)
-                            cur.execute("SELECT id FROM companies WHERE (name = %s OR %s = ANY(aliases)) AND entity_type IN ('VC', 'Angel')", 
+                            cur.execute("SELECT id FROM companies WHERE (name = %s OR %s = ANY(aliases)) AND entity_type && ARRAY['VC', 'Angel']", 
                                        (investor_info.get('name'), investor_info.get('name')))
                             existing = cur.fetchone()
                             
@@ -2654,7 +2654,15 @@ def merge_companies():
         if cur.rowcount > 0:
             transfers.append(f"{cur.rowcount} investors")
         
-        # Transfer news articles
+        # Transfer news articles - handle duplicates (unique constraint on company_id, url)
+        # First, delete any source news articles that would create duplicates with target
+        cur.execute("""
+            DELETE FROM news_articles 
+            WHERE company_id = %s 
+            AND url IN (SELECT url FROM news_articles WHERE company_id = %s)
+        """, (source_id, target_id))
+        
+        # Now safely transfer remaining news articles
         cur.execute("UPDATE news_articles SET company_id = %s WHERE company_id = %s", (target_id, source_id))
         if cur.rowcount > 0:
             transfers.append(f"{cur.rowcount} news articles")
@@ -2682,11 +2690,13 @@ def merge_companies():
         cur.execute("""
             UPDATE companies 
             SET aliases = ARRAY(
-                SELECT DISTINCT unnest(
+                SELECT DISTINCT alias 
+                FROM unnest(
                     COALESCE(aliases, ARRAY[]::text[]) || 
                     ARRAY[%s] || 
                     COALESCE((SELECT aliases FROM companies WHERE id = %s), ARRAY[]::text[])
-                )
+                ) AS alias
+                WHERE alias IS NOT NULL AND alias != ''
             )
             WHERE id = %s
         """, (source['name'], source_id, target_id))
