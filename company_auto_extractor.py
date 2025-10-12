@@ -1585,8 +1585,13 @@ Look carefully in the about section, contact info section, or company details. R
 def extract_investment_thesis(company_name, entity_type, website_url=None, news_articles=None):
     """Extract investment thesis/focus themes for VCs and Angels from multiple sources"""
     
-    if entity_type not in ['VC', 'Angel']:
+    # Handle entity_type as array or string
+    entity_types = entity_type if isinstance(entity_type, list) else [entity_type]
+    if not any(et in ['VC', 'Angel'] for et in entity_types):
         return None
+    
+    # Get the primary entity type for labeling
+    primary_type = 'VC' if 'VC' in entity_types else 'Angel'
     
     print(f"Extracting investment thesis for {company_name} ({entity_type})")
     
@@ -1653,7 +1658,7 @@ def extract_investment_thesis(company_name, entity_type, website_url=None, news_
     combined_content = "\n\n".join(all_content)[:12000]
     
     # AI extraction prompt
-    entity_label = "VC firm" if entity_type == 'VC' else "angel investor"
+    entity_label = "VC firm" if primary_type == 'VC' else "angel investor"
     
     prompt = f"""Extract the investment thesis and focus themes for {company_name}, a {entity_label}, from the following sources:
 

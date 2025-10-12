@@ -3397,6 +3397,10 @@ def extract_investment_thesis_endpoint(company_id):
         cur.execute("SELECT * FROM news_articles WHERE company_id = %s", (company_id,))
         news_articles = cur.fetchall()
         
+        # Check if we have news articles or website
+        if not news_articles and not company.get('website_url'):
+            return jsonify({'error': 'No news articles or website available. Please add news or a website URL first to extract investment thesis.'}), 400
+        
         # Extract investment thesis
         thesis_result = extract_investment_thesis(
             company['name'],
@@ -3406,7 +3410,7 @@ def extract_investment_thesis_endpoint(company_id):
         )
         
         if not thesis_result:
-            return jsonify({'error': 'Could not extract investment thesis from available sources'}), 404
+            return jsonify({'error': 'Could not extract investment thesis. Try adding more news articles or updating the website URL.'}), 404
         
         # Update database
         cur.execute("""
