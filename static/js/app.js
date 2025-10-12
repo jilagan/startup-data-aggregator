@@ -2005,7 +2005,7 @@ async function showEditAddressModal(companyId) {
                 }).addTo(addressMap);
                 
                 // Add click handler
-                addressMap.on('click', function(e) {
+                addressMap.on('click', async function(e) {
                     const lat = e.latlng.lat;
                     const lng = e.latlng.lng;
                     
@@ -2020,6 +2020,36 @@ async function showEditAddressModal(companyId) {
                     
                     // Add new marker
                     addressMarker = L.marker([lat, lng]).addTo(addressMap);
+                    
+                    // Reverse geocode to get address if fields are empty
+                    const addressField = document.getElementById('edit-address');
+                    const countryField = document.getElementById('edit-country');
+                    
+                    if (!addressField.value || !countryField.value) {
+                        try {
+                            const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+                            const data = await response.json();
+                            
+                            if (data && data.address) {
+                                // Fill address if empty
+                                if (!addressField.value && data.display_name) {
+                                    const addressParts = [];
+                                    if (data.address.road) addressParts.push(data.address.road);
+                                    if (data.address.house_number) addressParts.unshift(data.address.house_number);
+                                    if (data.address.suburb) addressParts.push(data.address.suburb);
+                                    addressField.value = addressParts.join(', ') || data.display_name.split(',')[0];
+                                }
+                                
+                                // Fill country if empty
+                                if (!countryField.value && data.address.country) {
+                                    countryField.value = data.address.country;
+                                }
+                            }
+                        } catch (error) {
+                            console.error('Reverse geocoding failed:', error);
+                            // Silently fail - coordinates are still captured
+                        }
+                    }
                 });
             } else {
                 addressMap.invalidateSize();
