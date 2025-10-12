@@ -3537,9 +3537,9 @@ def extract_person_linkedin(person_id):
         # Add company context if available
         cur.execute("""
             SELECT c.name as company_name
-            FROM company_people cp
-            JOIN companies c ON cp.company_id = c.id
-            WHERE cp.person_id = %s
+            FROM co_founders cf
+            JOIN companies c ON cf.company_id = c.id
+            WHERE cf.id = %s
             LIMIT 1
         """, (person_id,))
         company_context = cur.fetchone()
