@@ -1385,12 +1385,22 @@ def enrich_company(company_id):
                 # Try to extract people with roles from news articles - use DATABASE news (has full content)
                 try:
                     # Fetch news articles from DATABASE (has complete content)
+                    # Prioritize actual news sources over blog/shop pages
                     cur.execute("""
                         SELECT title, url, summary, content
                         FROM news_articles 
                         WHERE company_id = %s 
                         AND (content IS NOT NULL AND content != '' OR summary IS NOT NULL AND summary != '')
-                        ORDER BY LENGTH(COALESCE(content, summary)) DESC, published_date DESC 
+                        ORDER BY 
+                            CASE 
+                                WHEN source NOT LIKE '%blog%' AND source NOT LIKE '%shop%' 
+                                     AND (title ILIKE '%funding%' OR title ILIKE '%raise%' OR title ILIKE '%series%' 
+                                          OR title ILIKE '%investment%' OR title ILIKE '%million%' OR title ILIKE '%founder%') 
+                                THEN 1
+                                WHEN source NOT LIKE '%blog%' AND source NOT LIKE '%shop%' THEN 2
+                                ELSE 3
+                            END,
+                            LENGTH(COALESCE(content, summary)) DESC
                         LIMIT 10
                     """, (company_id,))
                     
