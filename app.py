@@ -4042,6 +4042,63 @@ def extract_person_linkedin(person_id):
         if conn:
             conn.close()
 
+@app.route('/api/people/<int:person_id>/clear-linkedin', methods=['DELETE'])
+def clear_person_linkedin(person_id):
+    """Clear LinkedIn profile URL for a person"""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get person details
+        cur.execute("SELECT * FROM co_founders WHERE id = %s", (person_id,))
+        person = cur.fetchone()
+        
+        if not person:
+            return jsonify({'error': 'Person not found'}), 404
+        
+        old_linkedin_url = person.get('linkedin_url')
+        
+        if not old_linkedin_url:
+            return jsonify({'message': 'No LinkedIn URL to clear'}), 200
+        
+        # Clear LinkedIn URL
+        cur.execute("""
+            UPDATE co_founders 
+            SET linkedin_url = NULL
+            WHERE id = %s
+        """, (person_id,))
+        
+        # Log the change
+        cur.execute("""
+            INSERT INTO change_logs (person_id, changed_by, change_description, old_values, new_values)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (
+            person_id,
+            'User',
+            'LinkedIn profile URL cleared',
+            psycopg2.extras.Json({'linkedin_url': old_linkedin_url}),
+            psycopg2.extras.Json({'linkedin_url': None})
+        ))
+        
+        conn.commit()
+        
+        return jsonify({
+            'message': 'LinkedIn profile cleared successfully'
+        }), 200
+        
+    except Exception as e:
+        logger.error(f"Error clearing LinkedIn profile: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 if __name__ == '__main__':
     debug_mode = os.environ.get('FLASK_DEBUG', 'False').lower() == 'true'
     app.run(host='0.0.0.0', port=5000, debug=debug_mode)

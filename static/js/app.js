@@ -2642,9 +2642,14 @@ async function showPersonDetails(personId) {
             <div style="margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
                 <h4 style="margin: 0 0 10px 0; color: #1a1a1a;">LinkedIn Profile</h4>
                 ${person.linkedin_url ? `
-                    <a href="${person.linkedin_url}" target="_blank" style="color: #0077b5; text-decoration: none; font-weight: 500;">
-                        🔗 ${person.linkedin_url}
-                    </a>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <a href="${person.linkedin_url}" target="_blank" style="color: #0077b5; text-decoration: none; font-weight: 500; flex: 1; min-width: 200px;">
+                            🔗 ${person.linkedin_url}
+                        </a>
+                        <button onclick="clearLinkedInProfile(${person.id})" class="btn btn-secondary" style="background: #dc3545; color: white;">
+                            ✕ Clear
+                        </button>
+                    </div>
                 ` : `
                     <p style="color: #999; margin: 0 0 10px 0;">No LinkedIn profile found</p>
                     <button onclick="extractLinkedInProfile(${person.id})" class="btn btn-primary" style="background: #0077b5;">
@@ -2731,6 +2736,38 @@ async function extractLinkedInProfile(personId) {
         alert('Failed to extract LinkedIn profile');
         btn.disabled = false;
         btn.textContent = '🔍 Find LinkedIn Profile';
+    }
+}
+
+async function clearLinkedInProfile(personId) {
+    if (!confirm('Are you sure you want to clear this LinkedIn profile URL?')) {
+        return;
+    }
+    
+    const btn = event.target;
+    btn.disabled = true;
+    btn.textContent = 'Clearing...';
+    
+    try {
+        const response = await fetch(`/api/people/${personId}/clear-linkedin`, {
+            method: 'DELETE'
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            alert('LinkedIn profile cleared successfully!');
+            showPersonDetails(personId);
+        } else {
+            alert(`Error: ${result.error || 'Failed to clear LinkedIn profile'}`);
+            btn.disabled = false;
+            btn.textContent = '✕ Clear';
+        }
+    } catch (error) {
+        console.error('Error clearing LinkedIn:', error);
+        alert('Failed to clear LinkedIn profile');
+        btn.disabled = false;
+        btn.textContent = '✕ Clear';
     }
 }
 
