@@ -321,9 +321,34 @@ async function showCompanyDetails(companyId) {
                         </table>
                     </div>
                     
-                    <!-- Investors Tab (placeholder) -->
+                    <!-- Investors Tab -->
                     <div id="funding-investors-tab" class="funding-tab-content" style="display: none;">
-                        <p style="color: #6c757d; padding: 20px; text-align: center;">Investor details will be displayed here</p>
+                        ${(() => {
+                            // Get all unique investors from funding rounds
+                            const allInvestors = company.funding_rounds
+                                .map(r => r.investors)
+                                .filter(inv => inv)
+                                .join(', ')
+                                .split(',')
+                                .map(inv => inv.trim())
+                                .filter(inv => inv);
+                            
+                            const uniqueInvestors = [...new Set(allInvestors)];
+                            
+                            if (uniqueInvestors.length === 0) {
+                                return '<p style="color: #6c757d; padding: 20px; text-align: center;">No investor information available</p>';
+                            }
+                            
+                            return `
+                                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px; padding: 10px 0;">
+                                    ${uniqueInvestors.map(investor => `
+                                        <div style="padding: 12px 16px; background: #f8f9fa; border-left: 3px solid #5469d4; border-radius: 4px;">
+                                            <div style="font-weight: 600; color: #1a1a1a;">💼 ${investor}</div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            `;
+                        })()}
                     </div>
                 </div>
             `;
