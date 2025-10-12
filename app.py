@@ -2737,6 +2737,109 @@ def get_co_founder_changes(founder_id):
         if conn:
             conn.close()
 
+@app.route('/api/people/merge', methods=['POST'])
+def merge_people():
+    """Merge two duplicate people/founders into one"""
+    conn = None
+    cur = None
+    try:
+        data = request.json
+        source_id = data.get('source_id')  # The person to remove
+        target_id = data.get('target_id')  # The person to keep
+        changed_by = data.get('changed_by', 'User')
+        
+        if not source_id or not target_id:
+            return jsonify({'error': 'Both source_id and target_id are required'}), 400
+        
+        if source_id == target_id:
+            return jsonify({'error': 'Cannot merge a person with themselves'}), 400
+        
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get both people
+        cur.execute("SELECT * FROM co_founders WHERE id IN (%s, %s)", (source_id, target_id))
+        people = cur.fetchall()
+        
+        if len(people) != 2:
+            return jsonify({'error': 'One or both people not found'}), 404
+        
+        source = next(p for p in people if p['id'] == source_id)
+        target = next(p for p in people if p['id'] == target_id)
+        
+        # Transfer company relationships with role merging
+        transfers = []
+        
+        # Get all companies the source person is linked to
+        cur.execute("""
+            SELECT company_id, roles 
+            FROM company_founders 
+            WHERE founder_id = %s
+        """, (source_id,))
+        source_companies = cur.fetchall()
+        
+        for company_rel in source_companies:
+            company_id = company_rel['company_id']
+            source_roles = company_rel['roles'] or []
+            
+            # Check if target is already linked to this company
+            cur.execute("""
+                SELECT roles FROM company_founders 
+                WHERE company_id = %s AND founder_id = %s
+            """, (company_id, target_id))
+            target_rel = cur.fetchone()
+            
+            if target_rel:
+                # Merge roles
+                target_roles = target_rel['roles'] or []
+                merged_roles = list(set(source_roles + target_roles))
+                cur.execute("""
+                    UPDATE company_founders 
+                    SET roles = %s 
+                    WHERE company_id = %s AND founder_id = %s
+                """, (merged_roles, company_id, target_id))
+                transfers.append(f"Merged roles for company ID {company_id}")
+            else:
+                # Transfer the relationship
+                cur.execute("""
+                    UPDATE company_founders 
+                    SET founder_id = %s 
+                    WHERE company_id = %s AND founder_id = %s
+                """, (target_id, company_id, source_id))
+                transfers.append(f"Transferred relationship with company ID {company_id}")
+        
+        # Delete source person
+        cur.execute("DELETE FROM co_founders WHERE id = %s", (source_id,))
+        
+        # Log the merge in co_founder_change_logs
+        cur.execute("""
+            INSERT INTO co_founder_change_logs (co_founder_id, changed_by, change_description, old_values, new_values)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (
+            target_id,
+            changed_by,
+            f"Merged person '{source['name']}' (ID {source_id}) into '{target['name']}' (ID {target_id}). {', '.join(transfers) if transfers else 'No relationships transferred'}",
+            psycopg2.extras.Json({'source_id': source_id, 'source_name': source['name']}),
+            psycopg2.extras.Json({'transfers': transfers})
+        ))
+        
+        conn.commit()
+        return jsonify({
+            'message': f"Successfully merged '{source['name']}' into '{target['name']}'",
+            'transfers': transfers
+        }), 200
+        
+    except Exception as e:
+        logger.error(f"Error merging people: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 @app.route('/api/companies/merge', methods=['POST'])
 def merge_companies():
     """Merge two duplicate companies into one"""

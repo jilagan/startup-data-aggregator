@@ -25,7 +25,7 @@ None specified yet.
   - **Alias Tracking**: Prevents re-extraction of merged/deleted companies by checking `name` and `aliases`.
   - **Comprehensive Search & Filtering**: Filters by entity type, sector, funding stage, and full-text search.
   - **Change Tracking**: Extensive logging of all data modifications and extractions (including people and their roles).
-  - **Entity Merge Tool**: UI-driven tool for combining duplicate entities.
+  - **Entity Merge Tool**: UI-driven tool for combining duplicate companies and people. Merge function supports transferring all relationships, merging roles when the same person is linked to the same company, and full change logging.
   - **Automated Relationship Creation**: Links VCs to portfolio companies and startups to investors.
   - **Screenshot OCR Fallback**: Uses Playwright + OpenAI Vision API to extract data from blocked pages via screenshots.
   - **Contact Info Extraction**: Multi-source extraction (Website → Web Search → News Articles → Social Media).
