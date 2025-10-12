@@ -364,16 +364,16 @@ def extract_founders_from_news(articles, company_name, entity_type='Startup'):
     if not articles:
         return []
     
-    # Combine news articles text (use first 5 articles)
+    # Combine ALL news articles text
     news_text = ""
-    for i, article in enumerate(articles[:5]):
+    for i, article in enumerate(articles):
         news_text += f"\nArticle {i+1}: {article.get('title', '')} - {article.get('description', '')} - {article.get('summary', '')}"
     
     if not news_text.strip():
         return []
     
     # DEBUG: Print what we're sending to AI
-    print(f"DEBUG - News text being sent to AI for {company_name}:")
+    print(f"DEBUG - News text being sent to AI for {company_name} ({len(articles)} articles):")
     print(news_text[:500])
     
     client = get_client()
@@ -442,13 +442,15 @@ def extract_funding_from_news(articles, company_name):
     if not articles:
         return []
     
-    # Combine news articles
+    # Combine ALL news articles
     news_text = ""
-    for i, article in enumerate(articles[:5]):
+    for i, article in enumerate(articles):
         news_text += f"\nArticle {i+1}: {article.get('title', '')} - {article.get('description', '')}"
     
     if not news_text.strip():
         return []
+    
+    print(f"Extracting funding from {len(articles)} articles for {company_name}")
     
     client = get_client()
     
@@ -514,13 +516,15 @@ def extract_investors_from_news(articles, company_name):
     if not articles:
         return []
     
-    # Combine news articles
+    # Combine ALL news articles
     news_text = ""
-    for i, article in enumerate(articles[:5]):
+    for i, article in enumerate(articles):
         news_text += f"\nArticle {i+1}: {article.get('title', '')} - {article.get('description', '')}"
     
     if not news_text.strip():
         return []
+    
+    print(f"Extracting investors from {len(articles)} articles for {company_name}")
     
     client = get_client()
     

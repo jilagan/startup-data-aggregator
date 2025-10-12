@@ -1384,7 +1384,7 @@ def enrich_company(company_id):
                 
                 # Try to extract people with roles from news articles - use DATABASE news (has full content)
                 try:
-                    # Fetch news articles from DATABASE (has complete content)
+                    # Fetch ALL news articles from DATABASE (has complete content)
                     # Prioritize actual news sources over blog/shop pages
                     cur.execute("""
                         SELECT title, url, summary, content
@@ -1401,7 +1401,6 @@ def enrich_company(company_id):
                                 ELSE 3
                             END,
                             LENGTH(COALESCE(content, summary)) DESC
-                        LIMIT 10
                     """, (company_id,))
                     
                     db_news_articles = cur.fetchall()
