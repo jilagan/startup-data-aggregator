@@ -884,6 +884,24 @@ def get_web_search_options(company_name, sector="", country="", entity_type="", 
     context = " ".join(context_parts) if context_parts else ""
     return search_for_web_results(company_name, context, result_count)
 
+def search_web_for_company(company_name, sector="", country="", entity_type=""):
+    """Search web and automatically extract data from the best result"""
+    # Get web search results
+    search_results = get_web_search_options(company_name, sector, country, entity_type, result_count=5)
+    
+    if not search_results:
+        return None
+    
+    # Try the first result (usually the most relevant)
+    best_result = search_results[0]
+    url = best_result.get('url')
+    
+    if not url:
+        return None
+    
+    # Extract data from the selected URL
+    return extract_from_selected_url(url, company_name, entity_type)
+
 def extract_from_selected_url(url, company_name, entity_type='Startup'):
     """Extract company information from a user-selected web search result URL"""
     
@@ -901,11 +919,13 @@ def extract_from_selected_url(url, company_name, entity_type='Startup'):
     if not website_text:
         print(f"Normal extraction failed, trying screenshot OCR fallback for: {url}")
         try:
-            from screenshot_ocr import extract_from_screenshot
-            screenshot_text = extract_from_screenshot(url, company_name)
-            if screenshot_text:
-                website_text = screenshot_text
-                print(f"Successfully extracted text via screenshot OCR")
+            from screenshot_ocr import capture_screenshot, extract_text_from_screenshot
+            screenshot_base64 = capture_screenshot(url)
+            if screenshot_base64:
+                screenshot_text = extract_text_from_screenshot(screenshot_base64, extraction_type='general')
+                if screenshot_text:
+                    website_text = screenshot_text
+                    print(f"Successfully extracted text via screenshot OCR")
         except Exception as e:
             print(f"Screenshot OCR fallback failed: {e}")
         
