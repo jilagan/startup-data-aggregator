@@ -99,6 +99,21 @@ async function showCompanyDetails(companyId) {
             </div>
         `;
         
+        // Add Investment Thesis section for VCs and Angels
+        if (company.entity_type === 'VC' || company.entity_type === 'Angel') {
+            detailsHTML += `
+                <div class="enrich-section">
+                    <h4>
+                        💡 Investment Thesis & Focus
+                        ${company.website_url ? `<button onclick="extractInvestmentThesis(${company.id})" class="btn btn-enrich">🤖 Extract</button>` : ''}
+                    </h4>
+                    <p>${company.investment_thesis || 'No investment thesis available'}</p>
+                    ${company.thesis_source ? `<small style="color: #666;">Source: ${company.thesis_source}</small><br>` : ''}
+                    ${company.website_url ? '<small>Extract investment focus and themes from website, news, and web search using AI</small>' : ''}
+                </div>
+            `;
+        }
+        
         if (company.year_founded || company.sector || company.funding_stage || company.entity_type || company.source_article_url) {
             detailsHTML += `
                 <div class="detail-section">
@@ -1206,6 +1221,46 @@ async function extractDescription(companyId, existingDescription) {
         }
     } catch (error) {
         console.error('Error extracting description:', error);
+        alert('Network error: Unable to connect to server');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+    }
+}
+
+// Extract Investment Thesis Function
+async function extractInvestmentThesis(companyId) {
+    const btn = event.target;
+    
+    btn.disabled = true;
+    const originalText = btn.textContent;
+    btn.textContent = '⏳ Extracting...';
+    
+    try {
+        const response = await fetch(`/api/companies/${companyId}/extract-investment-thesis`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                changed_by: 'AI Auto-Extract'
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            if (result.investment_thesis) {
+                alert(`Successfully extracted investment thesis:\n\nThesis: ${result.investment_thesis}\n\nSource: ${result.thesis_source}`);
+            } else {
+                alert('No investment thesis found. Try adding more news articles or checking the website.');
+            }
+            showCompanyDetails(companyId);
+        } else {
+            alert(`Extraction failed: ${result.error || 'Unknown error'}`);
+        }
+    } catch (error) {
+        console.error('Error extracting investment thesis:', error);
         alert('Network error: Unable to connect to server');
     } finally {
         btn.disabled = false;
