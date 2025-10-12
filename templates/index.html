@@ -74,6 +74,7 @@
                 <button class="btn btn-admin" id="add-vc-btn">+ Add VC/Angel to Crawl</button>
                 <button class="btn btn-admin" id="extract-descriptions-btn">🤖 Auto-Extract Missing Descriptions</button>
                 <button class="btn btn-admin" id="extract-article-btn">📰 Extract Companies from Article</button>
+                <button class="btn btn-admin" id="source-stats-btn">📊 View Source Statistics</button>
             </div>
         </div>
 
@@ -457,6 +458,17 @@
             <div class="modal-content">
                 <span class="close-person-detail">&times;</span>
                 <div id="person-detail-content"></div>
+            </div>
+        </div>
+
+        <!-- Source Statistics Modal -->
+        <div id="source-stats-modal" class="modal">
+            <div class="modal-content" style="max-width: 1000px;">
+                <span class="close-source-stats">&times;</span>
+                <h2>📊 Source Statistics</h2>
+                <div id="source-stats-content">
+                    <div class="loading">Loading source statistics...</div>
+                </div>
             </div>
         </div>
     </div>

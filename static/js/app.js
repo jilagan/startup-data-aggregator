@@ -2186,3 +2186,102 @@ document.querySelectorAll('.close-person-detail').forEach(btn => {
         document.getElementById('person-detail-modal').style.display = 'none';
     };
 });
+
+// Source Statistics Modal
+document.getElementById('source-stats-btn')?.addEventListener('click', async () => {
+    const modal = document.getElementById('source-stats-modal');
+    const content = document.getElementById('source-stats-content');
+    
+    modal.style.display = 'block';
+    content.innerHTML = '<div class="loading">Loading source statistics...</div>';
+    
+    try {
+        const response = await fetch('/api/source-stats');
+        const data = await response.json();
+        
+        content.innerHTML = `
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                <div>
+                    <div style="font-size: 12px; color: #6c757d; margin-bottom: 4px; text-transform: uppercase; font-weight: bold;">Total Extracted Companies</div>
+                    <div style="font-size: 24px; font-weight: 700; color: #1a1a1a;">${data.total_extracted_companies || 0}</div>
+                </div>
+                <div>
+                    <div style="font-size: 12px; color: #6c757d; margin-bottom: 4px; text-transform: uppercase; font-weight: bold;">Total News Articles</div>
+                    <div style="font-size: 24px; font-weight: 700; color: #1a1a1a;">${data.total_news_articles || 0}</div>
+                </div>
+                <div>
+                    <div style="font-size: 12px; color: #6c757d; margin-bottom: 4px; text-transform: uppercase; font-weight: bold;">Unique Sources</div>
+                    <div style="font-size: 24px; font-weight: 700; color: #1a1a1a;">${(data.news_by_source?.length || 0)}</div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 30px; margin-bottom: 15px;">Companies Extracted by Source Domain</h3>
+            <div style="background: white; border: 1px solid #e1e4e8; border-radius: 8px; overflow: hidden; margin-bottom: 30px;">
+                <table style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr style="background: #f8f9fa; border-bottom: 2px solid #e1e4e8;">
+                            <th style="padding: 12px; text-align: left; font-size: 13px; color: #6c757d; font-weight: 600;">Source Domain</th>
+                            <th style="padding: 12px; text-align: right; font-size: 13px; color: #6c757d; font-weight: 600;">Company Count</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${data.companies_by_source?.map(item => `
+                            <tr style="border-bottom: 1px solid #e1e4e8;">
+                                <td style="padding: 12px; font-size: 14px; color: #1a1a1a;">${item.source_domain || 'Unknown'}</td>
+                                <td style="padding: 12px; text-align: right; font-size: 14px; font-weight: 600; color: #5469d4;">${item.company_count}</td>
+                            </tr>
+                        `).join('') || '<tr><td colspan="2" style="padding: 20px; text-align: center; color: #999;">No data available</td></tr>'}
+                    </tbody>
+                </table>
+            </div>
+
+            <h3 style="margin-top: 30px; margin-bottom: 15px;">News Articles by Source</h3>
+            <div style="background: white; border: 1px solid #e1e4e8; border-radius: 8px; overflow: hidden; margin-bottom: 30px;">
+                <table style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr style="background: #f8f9fa; border-bottom: 2px solid #e1e4e8;">
+                            <th style="padding: 12px; text-align: left; font-size: 13px; color: #6c757d; font-weight: 600;">Source Domain</th>
+                            <th style="padding: 12px; text-align: right; font-size: 13px; color: #6c757d; font-weight: 600;">Article Count</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${data.news_by_source?.map(item => `
+                            <tr style="border-bottom: 1px solid #e1e4e8;">
+                                <td style="padding: 12px; font-size: 14px; color: #1a1a1a;">${item.source || 'Unknown'}</td>
+                                <td style="padding: 12px; text-align: right; font-size: 14px; font-weight: 600; color: #5469d4;">${item.article_count}</td>
+                            </tr>
+                        `).join('') || '<tr><td colspan="2" style="padding: 20px; text-align: center; color: #999;">No data available</td></tr>'}
+                    </tbody>
+                </table>
+            </div>
+
+            <h3 style="margin-top: 30px; margin-bottom: 15px;">News Articles by Category</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px;">
+                ${data.news_by_category?.map(item => `
+                    <div style="padding: 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px; color: white; text-align: center;">
+                        <div style="font-size: 14px; opacity: 0.9; text-transform: capitalize;">${item.category || 'Uncategorized'}</div>
+                        <div style="font-size: 32px; font-weight: bold; margin-top: 8px;">${item.count}</div>
+                    </div>
+                `).join('') || '<p style="color: #999;">No categorized articles</p>'}
+            </div>
+        `;
+    } catch (error) {
+        console.error('Error loading source statistics:', error);
+        content.innerHTML = '<p style="color: red; text-align: center; padding: 20px;">Failed to load source statistics</p>';
+    }
+});
+
+// Close source stats modal
+document.querySelectorAll('.close-source-stats').forEach(btn => {
+    btn.onclick = () => {
+        document.getElementById('source-stats-modal').style.display = 'none';
+    };
+});
+
+// Close modal when clicking outside
+window.addEventListener('click', (e) => {
+    const modal = document.getElementById('source-stats-modal');
+    if (e.target === modal) {
+        modal.style.display = 'none';
+    }
+});

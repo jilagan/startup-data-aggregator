@@ -797,6 +797,72 @@ def get_stats():
         if conn:
             conn.close()
 
+@app.route('/api/source-stats', methods=['GET'])
+def get_source_stats():
+    """Get statistics on article sources and domains."""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get companies extracted from articles by source domain
+        cur.execute("""
+            SELECT 
+                CASE 
+                    WHEN source_article_url IS NULL THEN 'Direct Entry'
+                    ELSE SUBSTRING(source_article_url FROM '://([^/]+)')
+                END as source_domain,
+                COUNT(*) as company_count
+            FROM companies
+            GROUP BY source_domain
+            ORDER BY company_count DESC
+        """)
+        companies_by_source = cur.fetchall()
+        
+        # Get news articles by source
+        cur.execute("""
+            SELECT source, COUNT(*) as article_count
+            FROM news_articles
+            WHERE source IS NOT NULL
+            GROUP BY source
+            ORDER BY article_count DESC
+        """)
+        news_by_source = cur.fetchall()
+        
+        # Get news articles by category
+        cur.execute("""
+            SELECT category, COUNT(*) as count
+            FROM news_articles
+            WHERE category IS NOT NULL
+            GROUP BY category
+            ORDER BY count DESC
+        """)
+        news_by_category = cur.fetchall()
+        
+        # Get total counts
+        cur.execute("SELECT COUNT(*) as total FROM companies WHERE source_article_url IS NOT NULL")
+        total_extracted_companies = cur.fetchone()['total']
+        
+        cur.execute("SELECT COUNT(*) as total FROM news_articles")
+        total_news_articles = cur.fetchone()['total']
+        
+        return jsonify({
+            'companies_by_source': companies_by_source,
+            'news_by_source': news_by_source,
+            'news_by_category': news_by_category,
+            'total_extracted_companies': total_extracted_companies,
+            'total_news_articles': total_news_articles
+        })
+    except Exception as e:
+        logger.error(f"Error fetching source stats: {e}")
+        return jsonify({'error': 'Failed to fetch source statistics'}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 @app.route('/api/companies/missing-descriptions', methods=['GET'])
 def get_missing_descriptions():
     """Get companies that have no description."""
