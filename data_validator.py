@@ -38,7 +38,9 @@ ARTICLE TO VALIDATE:
 VALIDATION TASK:
 1. Check if the article is specifically about "{company_name}"
 2. Watch for similar but different company names (e.g., "Sage Group" is NOT "Sagesoft Solutions")
-3. Check if the article mentions the exact company name or a very close variation
+3. Accept variations with legal suffixes: "Inc.", "LLC", "Ltd.", "Corporation", "Corp.", "Limited", "Pte Ltd", etc.
+   - Example: "Sagesoft Solutions Inc." IS the same as "Sagesoft Solutions" ✓
+   - Example: "Ninja Van Ltd." IS the same as "Ninja Van" ✓
 
 Return JSON:
 {{
@@ -48,10 +50,14 @@ Return JSON:
 }}
 
 RED FLAGS (mark as FALSE):
-- Article is about a different company with similar name
+- Article is about a different company with similar name (e.g., "Sage Group" vs "Sagesoft Solutions")
 - Article is about a person/topic, not the company
 - Company name doesn't match (partial matches like "Sage" for "Sagesoft Solutions" are NOT valid)
 - Generic industry news that doesn't mention this specific company
+
+ACCEPT AS VALID:
+- Same company name with/without legal suffixes (Inc., LLC, Ltd., Corp., etc.)
+- Same company with minor capitalization differences
 
 Return valid JSON only."""
 

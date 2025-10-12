@@ -1356,8 +1356,8 @@ def enrich_company(company_id):
                 
                 # Try to extract people with roles from news articles
                 try:
-                    from company_auto_extractor import extract_people_with_roles_from_news
-                    people_with_roles = extract_people_with_roles_from_news(
+                    from company_auto_extractor import extract_founders_from_news
+                    people_with_roles = extract_founders_from_news(
                         news_articles, 
                         company['name'], 
                         company.get('entity_type', 'Startup')
