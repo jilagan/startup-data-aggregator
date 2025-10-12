@@ -291,6 +291,65 @@ Only extract if clearly visible. Use null if not found."""
         print(f"Contact extraction failed: {e}")
         return None
 
+def extract_contact_from_news(articles, company_name):
+    """Extract email and phone from news articles about the company using AI"""
+    
+    if not articles:
+        return None
+    
+    # Combine news articles text (use first 10 articles for better coverage)
+    news_text = ""
+    for i, article in enumerate(articles[:10]):
+        news_text += f"\nArticle {i+1}: {article.get('title', '')} - {article.get('description', '')} - {article.get('summary', '')}"
+    
+    if not news_text.strip():
+        return None
+    
+    client = get_client()
+    
+    prompt = f"""Extract contact information for "{company_name}" from these news articles:
+
+{news_text[:12000]}
+
+Return a JSON object with:
+{{
+    "email": "Contact email address or null",
+    "phone": "Phone number or null"
+}}
+
+Only extract if clearly mentioned in the articles. Use null if not found."""
+
+    try:
+        response = client.chat.completions.create(
+            model=get_model(),
+            messages=[
+                {"role": "system", "content": "You are a contact information extractor. Return valid JSON only."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.2
+        )
+        
+        content = response.choices[0].message.content
+        
+        if content.startswith("```"):
+            content = re.sub(r'^```json?\s*', '', content)
+            content = re.sub(r'\s*```$', '', content)
+        
+        contact_data = json.loads(content)
+        
+        # Filter out null/empty values
+        result = {k: v for k, v in contact_data.items() if v}
+        
+        if result:
+            print(f"Extracted contact info from news: {result}")
+            return result
+        
+        return None
+        
+    except Exception as e:
+        print(f"Contact extraction from news failed: {e}")
+        return None
+
 def extract_founders_from_news(articles, company_name, entity_type='Startup'):
     """Extract founders/partners from news articles about the company using AI"""
     

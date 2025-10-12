@@ -968,6 +968,32 @@ def enrich_company(company_id):
                 if web_data:
                     contact_data = web_data if contact_data is None else {**contact_data, **web_data}
             
+            # Try extracting from existing news articles as additional fallback
+            if not contact_data or not any(contact_data.get(f) for f in ['email', 'phone']):
+                cur.execute("""
+                    SELECT title, url, summary 
+                    FROM news_articles 
+                    WHERE company_id = %s 
+                    ORDER BY published_date DESC 
+                    LIMIT 10
+                """, (company_id,))
+                
+                existing_news = cur.fetchall()
+                if existing_news and len(existing_news) > 0:
+                    news_articles_list = [
+                        {
+                            'title': article['title'],
+                            'url': article['url'],
+                            'summary': article.get('summary', '')
+                        }
+                        for article in existing_news
+                    ]
+                    
+                    from company_auto_extractor import extract_contact_from_news
+                    news_contact = extract_contact_from_news(news_articles_list, company['name'])
+                    if news_contact:
+                        contact_data = news_contact if contact_data is None else {**contact_data, **news_contact}
+            
             # If website is missing, try social media as final fallback
             if not company['website_url'] and not contact_data:
                 from company_auto_extractor import extract_from_social_media
