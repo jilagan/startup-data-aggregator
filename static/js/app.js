@@ -377,7 +377,7 @@ async function showCompanyDetails(companyId) {
                         
                         return `
                         <li>
-                            <strong>${founder.name}</strong>
+                            <strong><a href="#" onclick="showPersonDetails(${founder.id}); return false;" style="color: #2196F3; text-decoration: none; cursor: pointer;">${founder.name}</a></strong>
                             ${roleDisplay}
                             ${founder.bio ? `<br><small>${founder.bio}</small>` : ''}
                             ${founder.source ? `<br><small style="color: #7f8c8d;">📍 Source: ${founder.source}</small>` : ''}
@@ -2059,4 +2059,82 @@ document.getElementById('article-extract-form').addEventListener('submit', async
     } finally {
         submitBtn.disabled = false;
     }
+});
+
+// Person Detail Modal Functions
+async function showPersonDetails(personId) {
+    try {
+        const response = await fetch(`/api/co-founders/${personId}`);
+        const person = await response.json();
+        
+        if (!response.ok) {
+            alert(`Error: ${person.error || 'Failed to load person'}`);
+            return;
+        }
+        
+        const companies = person.companies || [];
+        
+        document.getElementById('person-detail-content').innerHTML = `
+            <h2>${person.name}</h2>
+            ${person.title ? `<p style="color: #666; font-size: 1.1em; margin-top: 10px;">${person.title}</p>` : ''}
+            ${person.bio ? `<p style="margin-top: 15px;">${person.bio}</p>` : ''}
+            
+            <h3 style="margin-top: 30px; border-bottom: 2px solid #ddd; padding-bottom: 10px;">
+                Company Affiliations (${companies.length})
+            </h3>
+            
+            ${companies.length > 0 ? `
+                <div style="margin-top: 20px;">
+                    ${companies.map(company => `
+                        <div style="padding: 15px; border: 1px solid #e0e0e0; border-radius: 8px; margin-bottom: 15px; background: #f9f9f9;">
+                            <h4 style="margin: 0;">
+                                <a href="#" onclick="viewCompany(${company.id}); return false;" style="color: #2196F3; text-decoration: none;">
+                                    ${company.name}
+                                </a>
+                            </h4>
+                            <div style="margin-top: 8px;">
+                                ${company.entity_type ? 
+                                    (Array.isArray(company.entity_type) ? 
+                                        company.entity_type.map(type => 
+                                            `<span class="badge badge-entity-type">${type}</span>`
+                                        ).join(' ') : 
+                                        `<span class="badge badge-entity-type">${company.entity_type}</span>`
+                                    ) : ''
+                                }
+                                ${company.roles && company.roles.length > 0 ? 
+                                    company.roles.map(role => 
+                                        `<span class="badge" style="background: #9c27b0; color: white; margin-left: 5px;">${role}</span>`
+                                    ).join(' ') : ''
+                                }
+                            </div>
+                            ${company.website_url ? `
+                                <a href="${company.website_url}" target="_blank" style="color: #666; font-size: 0.9em; display: inline-block; margin-top: 8px;">
+                                    🔗 ${company.website_url}
+                                </a>
+                            ` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+            ` : `
+                <p style="color: #999; margin-top: 20px;">No company affiliations found.</p>
+            `}
+        `;
+        
+        document.getElementById('person-detail-modal').style.display = 'block';
+    } catch (error) {
+        console.error('Error loading person details:', error);
+        alert('Failed to load person information');
+    }
+}
+
+function viewCompany(companyId) {
+    document.getElementById('person-detail-modal').style.display = 'none';
+    showCompanyDetails(companyId);
+}
+
+// Close person detail modal
+document.querySelectorAll('.close-person-detail').forEach(btn => {
+    btn.onclick = () => {
+        document.getElementById('person-detail-modal').style.display = 'none';
+    };
 });
