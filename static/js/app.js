@@ -164,19 +164,100 @@ async function showCompanyDetails(companyId) {
         
         // Funding Rounds Section
         if (company.funding_rounds && company.funding_rounds.length > 0 && company.funding_rounds[0].round_name) {
+            // Calculate summary stats
+            const totalFunding = company.funding_rounds.reduce((sum, round) => {
+                return sum + (parseFloat(round.amount) || 0);
+            }, 0);
+            const numRounds = company.funding_rounds.length;
+            
+            // Check if there are multiple currencies
+            const currencies = [...new Set(company.funding_rounds.map(r => r.currency).filter(c => c))];
+            const hasMixedCurrencies = currencies.length > 1;
+            const singleCurrency = currencies.length === 1 ? currencies[0] : '$';
+            
+            // Format total funding display
+            let totalFundingDisplay = 'N/A';
+            if (totalFunding > 0) {
+                if (hasMixedCurrencies) {
+                    totalFundingDisplay = `${totalFunding.toLocaleString()} <small style="color: #6c757d;">(Mixed currencies)</small>`;
+                } else {
+                    totalFundingDisplay = `${singleCurrency} ${totalFunding.toLocaleString()}`;
+                }
+            }
+            
+            // Get all unique lead investors
+            const leadInvestors = [...new Set(
+                company.funding_rounds
+                    .map(r => r.investors)
+                    .filter(inv => inv)
+                    .join(', ')
+                    .split(',')
+                    .map(i => i.trim())
+            )].slice(0, 3); // Show top 3 lead investors
+            
             detailsHTML += `
-                <div class="detail-section">
-                    <h4>💰 Funding Rounds</h4>
-                    <ul class="funding-list">
-                        ${company.funding_rounds.map(round => `
-                            <li>
-                                <strong>${round.round_name}</strong>
-                                ${round.amount ? ` - ${round.currency || 'USD'} ${Number(round.amount).toLocaleString()}` : ''}
-                                ${round.round_date ? `<br><small>Date: ${new Date(round.round_date).toLocaleDateString()}</small>` : ''}
-                                ${round.investors ? `<br><small>Investors: ${round.investors}</small>` : ''}
-                            </li>
-                        `).join('')}
-                    </ul>
+                <div class="detail-section" style="border-top: 1px solid #e1e4e8; padding-top: 20px; margin-top: 20px;">
+                    <!-- Tabs -->
+                    <div style="display: flex; border-bottom: 2px solid #e1e4e8; margin-bottom: 20px;">
+                        <button class="funding-tab active" data-tab="rounds" style="padding: 12px 24px; background: none; border: none; border-bottom: 3px solid #5469d4; color: #5469d4; font-weight: 600; cursor: pointer;">Funding Rounds</button>
+                        <button class="funding-tab" data-tab="investors" style="padding: 12px 24px; background: none; border: none; color: #6c757d; font-weight: 600; cursor: pointer;">Investors</button>
+                    </div>
+                    
+                    <!-- Summary Stats -->
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 25px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                        <div>
+                            <div style="font-size: 12px; color: #6c757d; margin-bottom: 4px;">Total Funding Amount</div>
+                            <div style="font-size: 20px; font-weight: 700; color: #1a1a1a;">${totalFundingDisplay}</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 12px; color: #6c757d; margin-bottom: 4px;">Number of Funding Rounds</div>
+                            <div style="font-size: 20px; font-weight: 700; color: #1a1a1a;">${numRounds}</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 12px; color: #6c757d; margin-bottom: 4px;">Lead Investors</div>
+                            <div style="font-size: 14px; font-weight: 600; color: #1a1a1a;">${leadInvestors.join(', ') || 'N/A'}</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Funding Rounds Table -->
+                    <div id="funding-rounds-tab" class="funding-tab-content">
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <thead>
+                                <tr style="border-bottom: 2px solid #e1e4e8; text-align: left;">
+                                    <th style="padding: 12px 8px; font-size: 13px; color: #6c757d; font-weight: 600;">Announced Date</th>
+                                    <th style="padding: 12px 8px; font-size: 13px; color: #6c757d; font-weight: 600;">Transaction Name</th>
+                                    <th style="padding: 12px 8px; font-size: 13px; color: #6c757d; font-weight: 600;">Number of Investors</th>
+                                    <th style="padding: 12px 8px; font-size: 13px; color: #6c757d; font-weight: 600;">Money Raised</th>
+                                    <th style="padding: 12px 8px; font-size: 13px; color: #6c757d; font-weight: 600;">Lead Investors</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${company.funding_rounds.map(round => {
+                                    const investorList = round.investors ? round.investors.split(',').map(i => i.trim()) : [];
+                                    const numInvestors = investorList.length;
+                                    const leadInv = investorList.slice(0, 2).join(', ');
+                                    
+                                    return `
+                                    <tr style="border-bottom: 1px solid #e1e4e8;">
+                                        <td style="padding: 16px 8px; font-size: 14px; color: #1a1a1a;">${round.round_date ? new Date(round.round_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'N/A'}</td>
+                                        <td style="padding: 16px 8px; font-size: 14px; color: #1a1a1a;">
+                                            <span style="color: #e91e63; margin-right: 6px;">💡</span>
+                                            ${round.round_name}
+                                        </td>
+                                        <td style="padding: 16px 8px; font-size: 14px; color: #1a1a1a; text-align: center;">${numInvestors || '—'}</td>
+                                        <td style="padding: 16px 8px; font-size: 14px; color: #1a1a1a; font-weight: 600;">${round.amount ? `${round.currency || '$'}${Number(round.amount).toLocaleString()}` : '—'}</td>
+                                        <td style="padding: 16px 8px; font-size: 14px; color: #5469d4;">${leadInv || '—'}</td>
+                                    </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Investors Tab (placeholder) -->
+                    <div id="funding-investors-tab" class="funding-tab-content" style="display: none;">
+                        <p style="color: #6c757d; padding: 20px; text-align: center;">Investor details will be displayed here</p>
+                    </div>
                 </div>
             `;
         }
@@ -299,24 +380,6 @@ async function showCompanyDetails(companyId) {
             </div>
         `;
         
-        if (company.funding_rounds && company.funding_rounds.length > 0 && company.funding_rounds[0].round_name) {
-            detailsHTML += `
-                <div class="detail-section">
-                    <h4>Funding History</h4>
-                    <ul class="funding-list">
-                        ${company.funding_rounds.map(round => `
-                            <li>
-                                <strong>${round.round_name || 'Funding Round'}</strong>
-                                ${round.amount ? ` - ${round.currency || '$'}${round.amount}M` : ''}
-                                ${round.round_date ? `<br><small>Date: ${round.round_date}</small>` : ''}
-                                ${round.investors ? `<br><small>Investors: ${round.investors}</small>` : ''}
-                            </li>
-                        `).join('')}
-                    </ul>
-                </div>
-            `;
-        }
-        
         if (company.change_logs && company.change_logs.length > 0 && company.change_logs[0].id) {
             detailsHTML += `
                 <div class="detail-section">
@@ -335,6 +398,28 @@ async function showCompanyDetails(companyId) {
         
         document.getElementById('company-details').innerHTML = detailsHTML;
         document.getElementById('company-modal').style.display = 'block';
+        
+        // Add tab switching functionality for funding rounds
+        const fundingTabs = document.querySelectorAll('.funding-tab');
+        fundingTabs.forEach(tab => {
+            tab.addEventListener('click', function() {
+                const targetTab = this.getAttribute('data-tab');
+                
+                // Update active tab styling
+                fundingTabs.forEach(t => {
+                    t.classList.remove('active');
+                    t.style.borderBottom = 'none';
+                    t.style.color = '#6c757d';
+                });
+                this.classList.add('active');
+                this.style.borderBottom = '3px solid #5469d4';
+                this.style.color = '#5469d4';
+                
+                // Show/hide tab content
+                document.getElementById('funding-rounds-tab').style.display = targetTab === 'rounds' ? 'block' : 'none';
+                document.getElementById('funding-investors-tab').style.display = targetTab === 'investors' ? 'block' : 'none';
+            });
+        });
     } catch (error) {
         console.error('Error loading company details:', error);
     }
