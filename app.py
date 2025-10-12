@@ -665,17 +665,20 @@ def update_company(company_id):
         params = []
         
         for field in updatable_fields:
-            if field in data and data[field] != old_company.get(field):
-                old_values[field] = serialize_for_json(old_company.get(field))
+            if field in data:
+                old_value = old_company.get(field)
                 new_value = data[field]
                 
                 # Handle sector as array
                 if field == 'sector' and new_value and not isinstance(new_value, list):
                     new_value = [new_value] if new_value else None
                 
-                new_values[field] = serialize_for_json(new_value)
-                update_parts.append(f"{field} = %s")
-                params.append(new_value)
+                # Only update if values are actually different
+                if new_value != old_value:
+                    old_values[field] = serialize_for_json(old_value)
+                    new_values[field] = serialize_for_json(new_value)
+                    update_parts.append(f"{field} = %s")
+                    params.append(new_value)
                 
                 # Track source for description changes (manual edits have highest priority)
                 if field == 'description':

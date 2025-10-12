@@ -2034,6 +2034,8 @@ async function showEditAddressModal(companyId) {
                             const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
                             const data = await response.json();
                             
+                            console.log('Reverse geocoding result:', data);
+                            
                             if (data && data.address) {
                                 // Fill address if empty
                                 if (!addressField.value && data.display_name) {
@@ -2041,12 +2043,15 @@ async function showEditAddressModal(companyId) {
                                     if (data.address.road) addressParts.push(data.address.road);
                                     if (data.address.house_number) addressParts.unshift(data.address.house_number);
                                     if (data.address.suburb) addressParts.push(data.address.suburb);
-                                    addressField.value = addressParts.join(', ') || data.display_name.split(',')[0];
+                                    const address = addressParts.join(', ') || data.display_name.split(',')[0];
+                                    addressField.value = address;
+                                    console.log('Auto-filled address:', address);
                                 }
                                 
                                 // Fill country if empty
                                 if (!countryField.value && data.address.country) {
                                     countryField.value = data.address.country;
+                                    console.log('Auto-filled country:', data.address.country);
                                 }
                                 
                                 // Use display name for tooltip
