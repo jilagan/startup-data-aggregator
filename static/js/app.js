@@ -124,6 +124,17 @@ async function showCompanyDetails(companyId) {
                 <button onclick="validateCompanyData(${company.id})" class="btn btn-edit" style="float: right; margin-left: 10px; background: #9b59b6;">🔍 Validate Data</button>
                 <a href="/api/companies/${company.id}/export-pdf" download class="btn btn-edit" style="float: right; background: #27ae60; color: white; text-decoration: none;">📄 Export PDF</a>
             </h2>
+            ${company.website_url ? `
+                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <div style="color: white;">
+                            <strong>✨ Auto-Enrich Company Data</strong>
+                            <p style="margin: 5px 0 0 0; font-size: 0.9em; opacity: 0.9;">Extract all missing information (description, key people, contact info, etc.) in one click</p>
+                        </div>
+                        <button onclick="enrichAll(${company.id})" class="btn" style="background: white; color: #667eea; font-weight: bold; font-size: 1.1em; padding: 12px 24px;">🤖 Enrich All</button>
+                    </div>
+                </div>
+            ` : ''}
             ${!company.website_url ? `
                 <div class="enrich-section" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 15px; border-radius: 8px; margin-bottom: 20px;">
                     <div style="display: flex; align-items: center; justify-content: space-between;">
@@ -1174,6 +1185,75 @@ async function enrichCompany(companyId, dataType) {
         } else {
             alert(`Extraction failed: ${result.error || 'Unknown error'}`);
         }
+    } catch (error) {
+        console.error('Error enriching company:', error);
+        alert('Network error: Unable to connect to server');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+    }
+}
+
+async function enrichAll(companyId) {
+    const btn = event.target;
+    btn.disabled = true;
+    const originalText = btn.textContent;
+    btn.textContent = '⏳ Enriching...';
+    
+    try {
+        const dataTypes = ['co_founders', 'contact', 'address', 'news'];
+        let totalExtracted = [];
+        
+        for (const dataType of dataTypes) {
+            const response = await fetch(`/api/companies/${companyId}/enrich`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    data_type: dataType,
+                    changed_by: 'AI Auto-Enrich All'
+                })
+            });
+            
+            if (!response.ok) {
+                let errorMsg = 'Unknown error';
+                try {
+                    const errorData = await response.json();
+                    errorMsg = errorData.error || errorData.message || errorMsg;
+                } catch (e) {
+                    errorMsg = await response.text() || errorMsg;
+                }
+                alert(`❌ Enrichment failed at ${dataType}:\n${errorMsg}`);
+                btn.disabled = false;
+                btn.textContent = originalText;
+                return;
+            }
+            
+            const result = await response.json();
+            
+            if (result.results) {
+                if (result.results.email) totalExtracted.push(`Email: ${result.results.email}`);
+                if (result.results.facebook_url) totalExtracted.push(`Facebook`);
+                if (result.results.linkedin_url) totalExtracted.push(`LinkedIn`);
+                if (result.results.address) totalExtracted.push(`Address: ${result.results.address}`);
+                if (result.results.co_founders && result.results.co_founders.length > 0) {
+                    totalExtracted.push(`${result.results.co_founders.length} key people from website`);
+                }
+                if (result.results.co_founders_from_news && result.results.co_founders_from_news.length > 0) {
+                    totalExtracted.push(`${result.results.co_founders_from_news.length} key people from news`);
+                }
+                if (result.results.news_articles) totalExtracted.push(`${result.results.news_articles} news articles`);
+            }
+        }
+        
+        if (totalExtracted.length > 0) {
+            alert('🎉 Enrichment complete!\n\nExtracted:\n' + totalExtracted.join('\n'));
+        } else {
+            alert('✓ Enrichment complete!\n\nNo new data found. All available information has already been extracted.');
+        }
+        
+        showCompanyDetails(companyId);
     } catch (error) {
         console.error('Error enriching company:', error);
         alert('Network error: Unable to connect to server');
