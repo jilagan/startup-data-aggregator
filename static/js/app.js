@@ -1224,10 +1224,18 @@ async function enrichAll(companyId) {
                 } catch (e) {
                     errorMsg = await response.text() || errorMsg;
                 }
-                alert(`❌ Enrichment failed at ${dataType}:\n${errorMsg}`);
-                btn.disabled = false;
-                btn.textContent = originalText;
-                return;
+                
+                // If it's just a "not found" error (404), continue with other data types
+                // Only abort on real errors (500, network issues, etc.)
+                if (response.status === 404 || errorMsg.toLowerCase().includes('not found') || errorMsg.toLowerCase().includes('no ')) {
+                    console.log(`No ${dataType} found, continuing...`);
+                    continue;
+                } else {
+                    alert(`❌ Enrichment failed at ${dataType}:\n${errorMsg}`);
+                    btn.disabled = false;
+                    btn.textContent = originalText;
+                    return;
+                }
             }
             
             const result = await response.json();
