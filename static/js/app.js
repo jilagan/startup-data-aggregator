@@ -571,7 +571,8 @@ async function showEditModal(companyId) {
         investors.forEach(investor => {
             const option = document.createElement('option');
             option.value = investor.id;
-            option.textContent = `${investor.name} (${investor.entity_type})`;
+            const entityTypeDisplay = Array.isArray(investor.entity_type) ? investor.entity_type.join(' + ') : investor.entity_type;
+            option.textContent = `${investor.name} (${entityTypeDisplay})`;
             if (currentInvestorIds.includes(investor.id)) {
                 option.selected = true;
             }
@@ -730,7 +731,7 @@ document.getElementById('extract-descriptions-btn').addEventListener('click', as
                 <ul style="max-height: 300px; overflow-y: auto; list-style: none; padding: 0;">
                     ${companies.map(c => `
                         <li style="padding: 8px; margin: 5px 0; background: #f5f5f5; border-radius: 4px;">
-                            <strong>${c.name}</strong> (${c.entity_type}) - ${c.website_url}
+                            <strong>${c.name}</strong> (${Array.isArray(c.entity_type) ? c.entity_type.join(' + ') : c.entity_type}) - ${c.website_url}
                         </li>
                     `).join('')}
                 </ul>
