@@ -2475,7 +2475,7 @@ def get_co_founders():
 
 @app.route('/api/co-founders/<int:founder_id>', methods=['GET'])
 def get_co_founder(founder_id):
-    """Get a single co-founder's details"""
+    """Get a single co-founder's details with all company affiliations"""
     conn = None
     cur = None
     try:
@@ -2484,8 +2484,15 @@ def get_co_founder(founder_id):
         
         cur.execute("""
             SELECT cf.*, 
-                   json_agg(DISTINCT jsonb_build_object('id', c.id, 'name', c.name)) 
-                       FILTER (WHERE c.id IS NOT NULL) as companies
+                   json_agg(
+                       jsonb_build_object(
+                           'id', c.id, 
+                           'name', c.name,
+                           'entity_type', c.entity_type,
+                           'roles', cfr.roles,
+                           'website_url', c.website_url
+                       ) ORDER BY c.name
+                   ) FILTER (WHERE c.id IS NOT NULL) as companies
             FROM co_founders cf
             LEFT JOIN company_founders cfr ON cf.id = cfr.founder_id
             LEFT JOIN companies c ON cfr.company_id = c.id
