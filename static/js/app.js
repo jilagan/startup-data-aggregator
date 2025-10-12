@@ -1996,8 +1996,9 @@ async function showEditAddressModal(companyId) {
             if (!addressMap) {
                 const defaultLat = company.latitude || 14.5995;  // Manila default
                 const defaultLng = company.longitude || 120.9842;
+                const zoom = company.latitude ? 16 : 5;  // Zoom in close if coords exist, world view otherwise
                 
-                addressMap = L.map('address-map').setView([defaultLat, defaultLng], 13);
+                addressMap = L.map('address-map').setView([defaultLat, defaultLng], zoom);
                 
                 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                     attribution: '© OpenStreetMap contributors',
@@ -2018,12 +2019,11 @@ async function showEditAddressModal(companyId) {
                         addressMap.removeLayer(addressMarker);
                     }
                     
-                    // Add new marker
-                    addressMarker = L.marker([lat, lng]).addTo(addressMap);
-                    
                     // Reverse geocode to get address if fields are empty
                     const addressField = document.getElementById('edit-address');
                     const countryField = document.getElementById('edit-country');
+                    
+                    let tooltipText = 'Selected Location';
                     
                     if (!addressField.value || !countryField.value) {
                         try {
@@ -2044,19 +2044,35 @@ async function showEditAddressModal(companyId) {
                                 if (!countryField.value && data.address.country) {
                                     countryField.value = data.address.country;
                                 }
+                                
+                                // Use display name for tooltip
+                                if (data.display_name) {
+                                    tooltipText = data.display_name;
+                                }
                             }
                         } catch (error) {
                             console.error('Reverse geocoding failed:', error);
                             // Silently fail - coordinates are still captured
                         }
+                    } else {
+                        // Build tooltip from existing fields
+                        const parts = [];
+                        if (addressField.value) parts.push(addressField.value);
+                        if (countryField.value) parts.push(countryField.value);
+                        tooltipText = parts.join(', ') || 'Selected Location';
                     }
+                    
+                    // Add new marker with tooltip
+                    addressMarker = L.marker([lat, lng])
+                        .bindTooltip(tooltipText, { permanent: false, direction: 'top' })
+                        .addTo(addressMap);
                 });
             } else {
                 addressMap.invalidateSize();
                 
                 // Update view if coordinates exist
                 if (company.latitude && company.longitude) {
-                    addressMap.setView([company.latitude, company.longitude], 13);
+                    addressMap.setView([company.latitude, company.longitude], 16);
                 }
             }
             
@@ -2065,7 +2081,17 @@ async function showEditAddressModal(companyId) {
                 if (addressMarker) {
                     addressMap.removeLayer(addressMarker);
                 }
-                addressMarker = L.marker([company.latitude, company.longitude]).addTo(addressMap);
+                
+                // Build address display for tooltip
+                const addressParts = [];
+                if (company.address) addressParts.push(company.address);
+                if (company.city) addressParts.push(company.city);
+                if (company.country) addressParts.push(company.country);
+                const addressDisplay = addressParts.join(', ') || 'Company Location';
+                
+                addressMarker = L.marker([company.latitude, company.longitude])
+                    .bindTooltip(addressDisplay, { permanent: false, direction: 'top' })
+                    .addTo(addressMap);
             }
         }, 100);
     } catch (error) {
@@ -2126,13 +2152,16 @@ function selectSearchLocation(lat, lng, displayName) {
     
     // Update map view and marker
     if (addressMap) {
-        addressMap.setView([lat, lng], 15);
+        addressMap.setView([lat, lng], 16);
         
         if (addressMarker) {
             addressMap.removeLayer(addressMarker);
         }
-        addressMarker = L.marker([lat, lng]).addTo(addressMap)
-            .bindPopup(displayName).openPopup();
+        addressMarker = L.marker([lat, lng])
+            .bindTooltip(displayName, { permanent: false, direction: 'top' })
+            .bindPopup(displayName)
+            .addTo(addressMap)
+            .openPopup();
     }
     
     // Hide search results
