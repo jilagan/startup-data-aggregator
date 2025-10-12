@@ -222,16 +222,16 @@ async function showCompanyDetails(companyId) {
             </div>
         `;
         
-        const founderLabel = (company.entity_type === 'VC' || company.entity_type === 'Angel') ? 'Partners' : 'Co-Founders';
-        const founderLabelLower = founderLabel.toLowerCase();
+        const peopleLabel = 'Key People';
+        const peopleLabelLower = peopleLabel.toLowerCase();
         
         detailsHTML += `
             <div class="enrich-section">
                 <h4>
-                    👥 ${founderLabel}
+                    👥 ${peopleLabel}
                     <button onclick="enrichCompany(${company.id}, 'co_founders')" class="btn btn-enrich">🤖 Extract</button>
                     ${company.founders && company.founders.length > 0 && company.founders[0].id ? 
-                        `<button onclick="deleteAllFounders(${company.id}, '${founderLabel}')" class="btn btn-delete" style="background-color: #e74c3c; margin-left: 5px;">🗑️ Delete All</button>` 
+                        `<button onclick="deleteAllFounders(${company.id}, '${peopleLabel}')" class="btn btn-delete" style="background-color: #e74c3c; margin-left: 5px;">🗑️ Delete All</button>` 
                         : ''}
                 </h4>
         `;
@@ -264,7 +264,7 @@ async function showCompanyDetails(companyId) {
                 </ul>
             `;
         } else {
-            detailsHTML += `<p>No ${founderLabelLower} listed</p><small>Extract ${founderLabelLower} information from company website or web search</small>`;
+            detailsHTML += `<p>No ${peopleLabelLower} listed</p><small>Extract ${peopleLabelLower} (founders, CEOs, executives, etc.) from company website, news, or web search</small>`;
         }
         
         detailsHTML += '</div>';
@@ -1248,9 +1248,9 @@ async function deleteFounder(founderId, companyId, founderName) {
     }
 }
 
-// Delete All Co-Founders/Partners Function
-async function deleteAllFounders(companyId, founderLabel) {
-    const confirmMessage = `Are you sure you want to delete ALL ${founderLabel.toLowerCase()} from this company? This action cannot be undone.`;
+// Delete All Key People Function
+async function deleteAllFounders(companyId, peopleLabel) {
+    const confirmMessage = `Are you sure you want to delete ALL ${peopleLabel.toLowerCase()} from this company? This action cannot be undone.`;
     
     if (!confirm(confirmMessage)) {
         return;
@@ -1275,11 +1275,11 @@ async function deleteAllFounders(companyId, founderLabel) {
             showCompanyDetails(companyId);
             loadCompanies();
         } else {
-            alert(`Error: ${result.error || 'Failed to delete all co-founders'}`);
+            alert(`Error: ${result.error || 'Failed to delete all key people'}`);
         }
     } catch (error) {
-        console.error('Error deleting all co-founders:', error);
-        alert('Failed to delete all co-founders');
+        console.error('Error deleting all key people:', error);
+        alert('Failed to delete all key people');
     }
 }
 
@@ -1287,7 +1287,7 @@ async function deleteAllFounders(companyId, founderLabel) {
 async function deleteCompany(companyId, companyName) {
     const confirmMessage = `⚠️ WARNING: This will permanently delete "${companyName}" and ALL related data including:
     
-• Co-founders/Partners
+• Key People
 • Funding rounds
 • Investor relationships
 • News articles
