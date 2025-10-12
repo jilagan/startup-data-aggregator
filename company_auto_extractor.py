@@ -897,6 +897,18 @@ def extract_from_selected_url(url, company_name, entity_type='Startup'):
     # Extract text from URL
     website_text = extract_text_from_website(url)
     
+    # If normal extraction failed, try screenshot OCR fallback
+    if not website_text:
+        print(f"Normal extraction failed, trying screenshot OCR fallback for: {url}")
+        try:
+            from screenshot_ocr import extract_from_screenshot
+            screenshot_text = extract_from_screenshot(url, company_name)
+            if screenshot_text:
+                website_text = screenshot_text
+                print(f"Successfully extracted text via screenshot OCR")
+        except Exception as e:
+            print(f"Screenshot OCR fallback failed: {e}")
+        
     if not website_text:
         return {"error": "Failed to extract text from URL"}
     
