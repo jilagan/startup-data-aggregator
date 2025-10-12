@@ -1371,7 +1371,7 @@ def extract_companies_from_article(article_url):
     # Use AI to extract companies and people
     client = get_client()
     
-    prompt = f"""Extract ALL companies mentioned in this article along with their key people.
+    prompt = f"""Extract ALL companies mentioned in this article along with their key people AND any acquisition/investment relationships.
 
 Article:
 {article_text[:8000]}
@@ -1382,6 +1382,10 @@ For EACH company mentioned, extract:
 3. Brief description (1 sentence)
 4. Role in the article (e.g., "raised funding", "led investment", "acquired company")
 5. Key people associated with this company in the article (founders, CEOs, partners, VPs, executives)
+
+ALSO detect acquisition/investment relationships:
+- If Company A acquired/bought Company B → record this relationship
+- If VC/Angel invested in a startup → record this relationship
 
 Return JSON:
 {{
@@ -1397,6 +1401,14 @@ Return JSON:
             ]
         }},
         ...
+    ],
+    "acquisitions": [
+        {{
+            "acquirer": "Company A (the buyer)",
+            "acquired": "Company B (what was bought)",
+            "relationship_type": "acquisition or investment"
+        }},
+        ...
     ]
 }}
 
@@ -1408,6 +1420,8 @@ Rules:
 - Use empty array [] if no people found for a company
 - Names must be real full names
 - Put ALL roles for each person in the "roles" array (e.g., ["Co-Founder", "CEO"] if someone has both titles)
+- For acquisitions: "relationship_type" can be "acquisition" (company bought another) or "investment" (VC/Angel invested in startup)
+- Use empty array [] for acquisitions if none found
 
 Return valid JSON only."""
 
@@ -1434,9 +1448,11 @@ Return valid JSON only."""
         if isinstance(data, list):
             # Old format: direct array of companies (backward compatibility)
             companies = data
+            acquisitions = []
         elif isinstance(data, dict) and 'companies' in data:
-            # New format: object with companies array
+            # New format: object with companies array and optional acquisitions
             companies = data['companies']
+            acquisitions = data.get('acquisitions', [])
         else:
             return {"error": "AI returned invalid format"}
         
@@ -1445,6 +1461,7 @@ Return valid JSON only."""
         
         return {
             "companies": companies,
+            "acquisitions": acquisitions,
             "article_url": article_url,
             "total_found": len(companies)
         }

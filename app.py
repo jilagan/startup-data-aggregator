@@ -2262,6 +2262,71 @@ def extract_from_article():
                     'people_added': people_added
                 })
             
+            # Process acquisition/investment relationships
+            acquisitions = extraction_result.get('acquisitions', [])
+            relationships_created = []
+            
+            for acq in acquisitions:
+                acquirer_name = acq.get('acquirer')
+                acquired_name = acq.get('acquired')
+                relationship_type = acq.get('relationship_type', 'acquisition')
+                
+                if not acquirer_name or not acquired_name:
+                    continue
+                
+                # Find acquirer company (check both name and aliases)
+                cur.execute("""
+                    SELECT id, name, entity_type FROM companies 
+                    WHERE LOWER(name) = LOWER(%s) 
+                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                """, (acquirer_name, acquirer_name))
+                acquirer = cur.fetchone()
+                
+                # Find acquired company (check both name and aliases)
+                cur.execute("""
+                    SELECT id, name FROM companies 
+                    WHERE LOWER(name) = LOWER(%s) 
+                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                """, (acquired_name, acquired_name))
+                acquired = cur.fetchone()
+                
+                if acquirer and acquired:
+                    # Check if relationship already exists
+                    cur.execute("""
+                        SELECT id FROM vc_portfolio 
+                        WHERE vc_id = %s AND startup_id = %s
+                    """, (acquirer['id'], acquired['id']))
+                    
+                    if not cur.fetchone():
+                        # Create portfolio relationship
+                        cur.execute("""
+                            INSERT INTO vc_portfolio (vc_id, startup_id)
+                            VALUES (%s, %s)
+                        """, (acquirer['id'], acquired['id']))
+                        
+                        # Log the relationship creation
+                        cur.execute("""
+                            INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                            VALUES (%s, %s, %s, %s, %s)
+                        """, (
+                            acquirer['id'],
+                            changed_by,
+                            f'{relationship_type.capitalize()} relationship created from article',
+                            psycopg2.extras.Json({}),
+                            psycopg2.extras.Json({
+                                'relationship_type': relationship_type,
+                                'acquirer': acquirer_name,
+                                'acquired': acquired_name,
+                                'source_article': article_url
+                            })
+                        ))
+                        
+                        relationships_created.append({
+                            'acquirer': acquirer_name,
+                            'acquired': acquired_name,
+                            'type': relationship_type
+                        })
+            
             conn.commit()
             
             return jsonify({
@@ -2269,17 +2334,21 @@ def extract_from_article():
                 'total_found': len(companies_found),
                 'created': len(created_companies),
                 'skipped': len(skipped_companies),
+                'relationships_created': len(relationships_created),
                 'companies_found': companies_found,
                 'created_companies': created_companies,
                 'skipped_companies': skipped_companies,
+                'acquisition_relationships': relationships_created,
                 'article_url': article_url
             }), 200
         else:
             # Just return extracted data without creating companies
+            acquisitions = extraction_result.get('acquisitions', [])
             return jsonify({
                 'message': 'Companies extracted successfully',
                 'total_found': len(companies_found),
                 'companies': companies_found,
+                'acquisitions': acquisitions,
                 'article_url': article_url
             }), 200
         
@@ -3537,9 +3606,9 @@ def extract_person_linkedin(person_id):
         # Add company context if available
         cur.execute("""
             SELECT c.name as company_name
-            FROM co_founders cf
+            FROM company_founders cf
             JOIN companies c ON cf.company_id = c.id
-            WHERE cf.id = %s
+            WHERE cf.founder_id = %s
             LIMIT 1
         """, (person_id,))
         company_context = cur.fetchone()
