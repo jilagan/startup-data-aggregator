@@ -1501,8 +1501,8 @@ def extract_address_from_website(url):
                     page_text = page_soup.get_text()
                     # Clean up whitespace
                     page_text = ' '.join(page_text.split())
-                    # Increase limit to 6000 chars per page to capture footer/contact sections
-                    all_text += f"\n\n--- Content from {page_url} ---\n{page_text[:6000]}"
+                    # Increase limit to 8000 chars per page to capture footer/contact sections at bottom
+                    all_text += f"\n\n--- Content from {page_url} ---\n{page_text[:8000]}"
                     print(f"✓ Crawled {page_url}")
             except Exception as e:
                 print(f"✗ Failed to crawl {page_url}: {e}")
@@ -1516,7 +1516,7 @@ def extract_address_from_website(url):
         
         prompt = f"""Extract the physical address from this website content (from About Us, Contact, Locations and other pages):
 
-{all_text[:12000]}
+{all_text[:16000]}
 
 Return JSON with address information. Use null if not found:
 {{
