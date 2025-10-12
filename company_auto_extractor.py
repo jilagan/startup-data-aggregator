@@ -159,8 +159,28 @@ def extract_founders_from_news(news_articles, company_name, entity_type='Startup
                     # Use first 3000 chars of full content
                     article_text += f"Content: {full_content[:3000]}"
                 else:
-                    # Fall back to summary if content fetch fails
-                    article_text += f"Summary: {article.get('summary', '')}"
+                    # If LinkedIn profile URL and content fetch failed, try screenshot OCR
+                    if 'linkedin.com/in/' in url.lower():
+                        try:
+                            from screenshot_ocr import extract_linkedin_profile_info
+                            print(f"LinkedIn content blocked, trying screenshot OCR for: {url}")
+                            ocr_result = extract_linkedin_profile_info(url)
+                            if ocr_result and ocr_result.get('founders'):
+                                # Add OCR-extracted founder info to article text
+                                founder_names = ', '.join(ocr_result['founders'])
+                                company_from_ocr = ocr_result.get('company_name', '')
+                                article_text += f"Content (OCR): Profile shows {founder_names}"
+                                if company_from_ocr:
+                                    article_text += f" at {company_from_ocr}"
+                            else:
+                                # Fall back to summary
+                                article_text += f"Summary: {article.get('summary', '')}"
+                        except Exception as ocr_error:
+                            print(f"LinkedIn OCR fallback failed: {ocr_error}")
+                            article_text += f"Summary: {article.get('summary', '')}"
+                    else:
+                        # Fall back to summary if content fetch fails
+                        article_text += f"Summary: {article.get('summary', '')}"
             except Exception as e:
                 print(f"Failed to fetch full content from {url}: {e}")
                 article_text += f"Summary: {article.get('summary', '')}"
@@ -1302,7 +1322,10 @@ def extract_address_from_website(url):
                         script.decompose()
                     
                     page_text = page_soup.get_text()
-                    all_text += f"\n\n--- Content from {page_url} ---\n{page_text[:2000]}"
+                    # Clean up whitespace
+                    page_text = ' '.join(page_text.split())
+                    # Increase limit to 6000 chars per page to capture footer/contact sections
+                    all_text += f"\n\n--- Content from {page_url} ---\n{page_text[:6000]}"
                     print(f"✓ Crawled {page_url}")
             except Exception as e:
                 print(f"✗ Failed to crawl {page_url}: {e}")
@@ -1314,9 +1337,9 @@ def extract_address_from_website(url):
         # Use AI to extract address from all collected text
         client = get_client()
         
-        prompt = f"""Extract the physical address from this website content (from About Us, Contact, and other pages):
+        prompt = f"""Extract the physical address from this website content (from About Us, Contact, Locations and other pages):
 
-{all_text[:6000]}
+{all_text[:12000]}
 
 Return JSON with address information. Use null if not found:
 {{
@@ -1532,7 +1555,52 @@ def extract_from_social_media(social_url, data_type='all'):
         page_text = ' '.join(page_text.split())[:8000]  # Limit to 8000 chars
         
         if not page_text or len(page_text) < 100:
-            print("Not enough content extracted")
+            print("Not enough content extracted - trying screenshot OCR fallback")
+            
+            # Try screenshot OCR fallback for blocked pages (LinkedIn, etc.)
+            try:
+                from screenshot_ocr import capture_screenshot, extract_text_from_screenshot
+                
+                screenshot = capture_screenshot(social_url)
+                if screenshot:
+                    print("✓ Screenshot captured, extracting with OCR...")
+                    
+                    # Determine extraction type based on data_type parameter
+                    if data_type == 'address':
+                        ocr_result = extract_text_from_screenshot(screenshot, extraction_type='address')
+                    elif data_type == 'contact':
+                        ocr_result = extract_text_from_screenshot(screenshot, extraction_type='contact')
+                    else:
+                        # For 'all', try address first, then contact
+                        ocr_result = extract_text_from_screenshot(screenshot, extraction_type='address')
+                        if ocr_result:
+                            contact_result = extract_text_from_screenshot(screenshot, extraction_type='contact')
+                            if contact_result:
+                                ocr_result.update(contact_result)
+                    
+                    # Determine platform for source tracking
+                    platform = "social media"
+                    if 'linkedin.com' in social_url.lower():
+                        platform = "LinkedIn"
+                    elif 'facebook.com' in social_url.lower():
+                        platform = "Facebook"
+                    elif 'instagram.com' in social_url.lower():
+                        platform = "Instagram"
+                    
+                    if ocr_result:
+                        # Add source tracking
+                        result = {}
+                        for key, value in ocr_result.items():
+                            if value:
+                                result[key] = value
+                                result[f'{key}_source'] = f'{platform} Profile (OCR)'
+                        
+                        if result:
+                            print(f"✓ Data extracted via screenshot OCR: {list(result.keys())}")
+                            return result
+            except Exception as ocr_error:
+                print(f"Screenshot OCR fallback failed: {ocr_error}")
+            
             return None
         
         # Determine platform

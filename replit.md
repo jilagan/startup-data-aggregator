@@ -3,7 +3,9 @@
 ## Overview
 This project is a web application designed to aggregate and manage data for startups, VCs, Angel investors, and Government funding agencies, with a primary focus on the Philippine startup ecosystem. Its core purpose is to track companies, investors, co-founders, and funding history, providing a searchable interface with entity type classification (Startup, VC, Angel, Government). The system aims to be a comprehensive resource for understanding the landscape of startups, offering insights into funding rounds, investor portfolios, and key individuals within these entities. The ambition is to be a global resource, moving beyond a Philippine-centric bias.
 
-## Recent Changes (October 11, 2025)
+## Recent Changes (October 12, 2025)
+- **Screenshot OCR Fallback**: Integrated Playwright + OpenAI Vision API to extract data from blocked pages (LinkedIn, Facebook, Instagram). When content scraping is blocked, system captures screenshot and uses OCR to extract founder names, addresses, and contact info. Handles LinkedIn profile URLs in news articles.
+- **Contact Sales Page Crawling**: Added "sales", "contact-sales", "contactsales", "contact_sales" to page keywords for multi-page crawling. Fixes address extraction for companies like Xamun Technologies Inc. that put contact info on "Contact Sales" pages.
 - **Delete Company Feature**: Added comprehensive company deletion with cascade removal of all related data (co-founders, funding rounds, investors, news, change logs). Includes double confirmation (warning + type company name) for safety.
 - **Alias/Brand Name Website Detection**: Enhanced website URL detection to check content in parentheses (e.g., "(AC Health)" from "Ayala Healthcare Holdings (AC Health)"). Fixes cases where company uses alias/brand name in domain (e.g., achealth.com.ph).
 - **Address Extraction Fix**: Increased website text truncation from 4000 to 8000 characters to capture footer addresses that were previously cut off (fixed Kahero Apps extraction).
@@ -54,8 +56,9 @@ None specified yet.
 
 ## External Dependencies
 - **PostgreSQL**: Primary database.
-- **OpenAI API**: User's custom API key with GPT-4o model for AI-powered extraction.
+- **OpenAI API**: User's custom API key with GPT-4o model for AI-powered extraction and Vision API for screenshot OCR.
 - **BeautifulSoup**: For web scraping.
+- **Playwright + Chromium**: For screenshot capture of blocked pages (LinkedIn, Facebook, Instagram) with headless browser automation.
 - **Brave Search API**: For comprehensive web searches and news extraction.
 - **TechCrunch RSS feeds**: For news scraping.
 - **Philippine VC Portfolios**: Specific websites for portfolio scraping (e.g., Foxmont Capital Partners, Kickstart Ventures).
