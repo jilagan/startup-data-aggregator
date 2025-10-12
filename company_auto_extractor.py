@@ -467,10 +467,11 @@ Return valid JSON only."""
         print(f"Investor extraction from news failed: {e}")
         return []
 
-def extract_portfolio_companies_from_website(vc_website_url):
+def extract_portfolio_companies_from_website(vc_website_url, vc_name=None):
     """Extract portfolio companies from VC website"""
     
-    print(f"Extracting portfolio from website: {vc_website_url}")
+    vc_identifier = vc_name if vc_name else vc_website_url
+    print(f"Extracting portfolio from website for {vc_identifier}: {vc_website_url}")
     
     # Validate URL
     is_valid, error_msg = validate_url_safe(vc_website_url)
