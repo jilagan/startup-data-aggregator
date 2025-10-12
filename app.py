@@ -642,8 +642,6 @@ def update_company(company_id):
         if not data:
             return jsonify({'error': 'No data provided'}), 400
         
-        logger.info(f"Update request for company {company_id}: {data}")
-        
         conn = get_db_connection()
         cur = conn.cursor(cursor_factory=RealDictCursor)
         
