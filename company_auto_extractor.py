@@ -1365,6 +1365,20 @@ def extract_companies_from_article(article_url):
     # Extract text from article
     article_text = extract_text_from_website(article_url)
     
+    # If normal extraction failed, try screenshot OCR fallback
+    if not article_text:
+        print(f"Normal extraction failed, trying screenshot OCR fallback for article: {article_url}")
+        try:
+            from screenshot_ocr import capture_screenshot, extract_text_from_screenshot
+            screenshot_base64 = capture_screenshot(article_url)
+            if screenshot_base64:
+                screenshot_text = extract_text_from_screenshot(screenshot_base64, extraction_type='general')
+                if screenshot_text:
+                    article_text = screenshot_text
+                    print(f"Successfully extracted article text via screenshot OCR")
+        except Exception as e:
+            print(f"Screenshot OCR fallback failed: {e}")
+    
     if not article_text:
         return {"error": "Failed to extract text from article"}
     
