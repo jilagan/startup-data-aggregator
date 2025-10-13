@@ -164,6 +164,120 @@ async function showCompanyDetails(companyId) {
             </div>
         `;
         
+        // Add Mission and Vision sections
+        if (company.mission || company.vision) {
+            detailsHTML += `
+                <div class="detail-section" style="background: #f0f7ff; border-left: 4px solid #2196F3; padding: 15px; border-radius: 4px; margin-bottom: 15px;">
+                    ${company.mission ? `
+                        <h4 style="color: #1976D2; margin-bottom: 10px;">🎯 Mission</h4>
+                        <p style="color: #333; margin-bottom: ${company.vision ? '15px' : '0'};">${company.mission}</p>
+                    ` : ''}
+                    ${company.vision ? `
+                        <h4 style="color: #1976D2; margin-bottom: 10px;">🔭 Vision</h4>
+                        <p style="color: #333; margin: 0;">${company.vision}</p>
+                    ` : ''}
+                </div>
+            `;
+        }
+        
+        // Add Financial Highlights section
+        if (company.financial_highlights && Object.keys(company.financial_highlights).length > 0) {
+            const fh = company.financial_highlights;
+            detailsHTML += `
+                <div class="detail-section" style="background: #f0fdf4; border-left: 4px solid #10b981; padding: 15px; border-radius: 4px; margin-bottom: 15px;">
+                    <h4 style="color: #059669; margin-bottom: 10px;">💰 Financial Highlights</h4>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                        ${fh.revenue ? `
+                            <div>
+                                <div style="font-size: 12px; color: #6c757d; margin-bottom: 4px;">Revenue</div>
+                                <div style="font-size: 16px; font-weight: 600; color: #059669;">${fh.revenue}</div>
+                            </div>
+                        ` : ''}
+                        ${fh.funding ? `
+                            <div>
+                                <div style="font-size: 12px; color: #6c757d; margin-bottom: 4px;">Funding</div>
+                                <div style="font-size: 16px; font-weight: 600; color: #059669;">${fh.funding}</div>
+                            </div>
+                        ` : ''}
+                        ${fh.valuation ? `
+                            <div>
+                                <div style="font-size: 12px; color: #6c757d; margin-bottom: 4px;">Valuation</div>
+                                <div style="font-size: 16px; font-weight: 600; color: #059669;">${fh.valuation}</div>
+                            </div>
+                        ` : ''}
+                        ${fh.growth_metrics ? `
+                            <div>
+                                <div style="font-size: 12px; color: #6c757d; margin-bottom: 4px;">Growth</div>
+                                <div style="font-size: 16px; font-weight: 600; color: #059669;">${fh.growth_metrics}</div>
+                            </div>
+                        ` : ''}
+                    </div>
+                    ${fh.other_metrics && Object.keys(fh.other_metrics).length > 0 ? `
+                        <div style="margin-top: 10px;">
+                            ${Object.entries(fh.other_metrics).map(([key, value]) => `
+                                <p style="margin: 5px 0;"><strong>${key}:</strong> ${value}</p>
+                            `).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+        
+        // Add Target Market section
+        if (company.target_market) {
+            detailsHTML += `
+                <div class="detail-section" style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; border-radius: 4px; margin-bottom: 15px;">
+                    <h4 style="color: #d97706; margin-bottom: 10px;">🎯 Target Market</h4>
+                    <p style="color: #333; margin: 0;">${company.target_market}</p>
+                </div>
+            `;
+        }
+        
+        // Add Board Members section
+        if (company.board_members && Array.isArray(company.board_members) && company.board_members.length > 0) {
+            detailsHTML += `
+                <div class="detail-section" style="background: #f3e8ff; border-left: 4px solid #9333ea; padding: 15px; border-radius: 4px; margin-bottom: 15px;">
+                    <h4 style="color: #7c3aed; margin-bottom: 10px;">👔 Board of Directors</h4>
+                    <ul style="margin: 0; padding-left: 20px;">
+                        ${company.board_members.map(member => `
+                            <li style="margin: 8px 0;">
+                                <strong>${member.name}</strong> ${member.title ? `- ${member.title}` : ''}
+                                ${member.background ? `<br><small style="color: #666;">${member.background}</small>` : ''}
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+            `;
+        }
+        
+        // Add Top Customers section
+        if (company.top_customers && company.top_customers.length > 0) {
+            detailsHTML += `
+                <div class="detail-section" style="background: #fce7f3; border-left: 4px solid #ec4899; padding: 15px; border-radius: 4px; margin-bottom: 15px;">
+                    <h4 style="color: #db2777; margin-bottom: 10px;">🏢 Top Customers</h4>
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                        ${company.top_customers.map(customer => `
+                            <span style="background: #fff; padding: 6px 12px; border-radius: 16px; border: 1px solid #f9a8d4; color: #db2777; font-size: 14px;">${customer}</span>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Add Partnerships section
+        if (company.partnerships && company.partnerships.length > 0) {
+            detailsHTML += `
+                <div class="detail-section" style="background: #e0f2fe; border-left: 4px solid #0ea5e9; padding: 15px; border-radius: 4px; margin-bottom: 15px;">
+                    <h4 style="color: #0284c7; margin-bottom: 10px;">🤝 Strategic Partnerships</h4>
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                        ${company.partnerships.map(partner => `
+                            <span style="background: #fff; padding: 6px 12px; border-radius: 16px; border: 1px solid #7dd3fc; color: #0284c7; font-size: 14px;">${partner}</span>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+        
         // Add Investment Thesis section for VCs and Angels
         const entityTypes = Array.isArray(company.entity_type) ? company.entity_type : [company.entity_type];
         if (entityTypes.includes('VC') || entityTypes.includes('Angel')) {

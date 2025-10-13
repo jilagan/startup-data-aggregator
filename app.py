@@ -3011,6 +3011,392 @@ Return the extracted text in a clear, organized format preserving the structure 
         if conn:
             conn.close()
 
+@app.route('/api/extract-from-pdf', methods=['POST'])
+def extract_from_pdf():
+    """Extract comprehensive business intelligence from PDF using Vision API"""
+    conn = None
+    cur = None
+    try:
+        data = request.json
+        pdf_data = data.get('pdf_data')
+        auto_create = data.get('auto_create', False)
+        changed_by = data.get('changed_by', 'PDF Extraction')
+        
+        if not pdf_data:
+            return jsonify({'error': 'PDF data is required'}), 400
+        
+        # Extract base64 PDF data
+        if 'base64,' in pdf_data:
+            pdf_base64 = pdf_data.split('base64,')[1]
+        else:
+            pdf_base64 = pdf_data
+        
+        import base64
+        import io
+        from pdf2image import convert_from_bytes
+        from openai import OpenAI
+        import os
+        
+        client = OpenAI(api_key=os.environ.get('OPENAI_API_KEY'))
+        
+        logger.info("Converting PDF to images for Vision API processing...")
+        
+        # Decode PDF
+        pdf_bytes = base64.b64decode(pdf_base64)
+        
+        # Convert PDF pages to images
+        images = convert_from_bytes(pdf_bytes, dpi=150)
+        logger.info(f"Converted PDF to {len(images)} page(s)")
+        
+        # Convert images to base64
+        page_images = []
+        for i, image in enumerate(images[:10]):  # Limit to first 10 pages
+            buffer = io.BytesIO()
+            image.save(buffer, format='PNG')
+            img_base64 = base64.b64encode(buffer.getvalue()).decode('utf-8')
+            page_images.append(img_base64)
+        
+        logger.info(f"Extracting business intelligence from {len(page_images)} PDF pages using Vision API...")
+        
+        # Comprehensive extraction prompt
+        extraction_prompt = """Analyze this PDF document and extract ALL business intelligence with citations to specific sections/pages.
+
+Extract and structure the following information:
+
+1. **Companies** - List all companies mentioned with:
+   - Name
+   - Entity type (Startup, VC, Angel, Incubator, Government, University, etc.)
+   - Description (comprehensive, with citations to document sections)
+   - Mission statement (if mentioned)
+   - Vision statement (if mentioned)
+   - Year founded
+   - Sector/industry
+   - Country and city
+   - Target market (who they serve, geographic focus, customer segments)
+   
+2. **People** - Extract ALL people mentioned with:
+   - Full name
+   - Role/title (CEO, CFO, Board Member, Partner, etc.)
+   - Company affiliation
+   - Board membership (if they're on the board)
+   
+3. **Financial Highlights** - Extract ALL financial data:
+   - Revenue (current, historical, projected)
+   - Funding rounds (amounts, dates, investors)
+   - Valuation (current, historical)
+   - Growth metrics (YoY growth, user growth, etc.)
+   - Profitability status
+   - Any other financial metrics mentioned
+   
+4. **Board Members** - List all board members with:
+   - Name
+   - Title/role on board
+   - Background/credentials if mentioned
+   
+5. **Top Customers/Clients** - List major customers or partnerships mentioned
+
+6. **Strategic Partnerships** - List key partnerships or collaborations
+
+7. **Investment/Acquisition Relationships** - Identify who invested in whom, or who acquired whom
+
+Return a JSON object with this structure:
+{
+  "companies": [
+    {
+      "name": "Company Name",
+      "entity_type": "Startup/VC/Angel/etc",
+      "description": "Comprehensive description with [citation to page/section]",
+      "mission": "Mission statement if available",
+      "vision": "Vision statement if available",
+      "year_founded": 2020,
+      "sector": "Technology",
+      "country": "Philippines",
+      "city": "Manila",
+      "target_market": "Description of target market, customer segments, geographic focus",
+      "financial_highlights": {
+        "revenue": "Specific revenue figures with dates",
+        "funding": "Funding details",
+        "valuation": "Valuation details",
+        "growth_metrics": "Growth data",
+        "other_metrics": {}
+      },
+      "board_members": [
+        {"name": "John Doe", "title": "Board Chairman", "background": "Former CEO of XYZ"}
+      ],
+      "top_customers": ["Customer 1", "Customer 2"],
+      "partnerships": ["Partner 1", "Partner 2"]
+    }
+  ],
+  "people": [
+    {"name": "Person Name", "roles": ["CEO", "Board Member"], "company": "Company Name"}
+  ],
+  "relationships": [
+    {"investor": "VC Name", "portfolio_company": "Startup Name", "type": "investment", "details": "Investment details"}
+  ]
+}
+
+Be thorough and extract EVERYTHING. Include citations in descriptions."""
+
+        # Send all pages to Vision API
+        vision_content = [{"type": "text", "text": extraction_prompt}]
+        for img_base64 in page_images:
+            vision_content.append({
+                "type": "image_url",
+                "image_url": {"url": f"data:image/png;base64,{img_base64}"}
+            })
+        
+        vision_response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[{"role": "user", "content": vision_content}],
+            temperature=0.2,
+            max_tokens=4000
+        )
+        
+        extracted_content = vision_response.choices[0].message.content
+        logger.info(f"Vision API extraction complete. Response: {extracted_content[:300]}...")
+        
+        # Parse JSON response
+        import json
+        import re
+        
+        if extracted_content.startswith("```"):
+            extracted_content = re.sub(r'^```json?\s*', '', extracted_content)
+            extracted_content = re.sub(r'\s*```$', '', extracted_content)
+        
+        extraction_data = json.loads(extracted_content)
+        
+        companies_found = extraction_data.get('companies', [])
+        people_found = extraction_data.get('people', [])
+        relationships_found = extraction_data.get('relationships', [])
+        
+        # If auto_create is enabled, create companies in database
+        if auto_create and companies_found:
+            conn = get_db_connection()
+            cur = conn.cursor(cursor_factory=RealDictCursor)
+            
+            created_companies = []
+            skipped_companies = []
+            
+            for company_data in companies_found:
+                company_name = company_data.get('name')
+                entity_type = company_data.get('entity_type', 'Startup')
+                description = company_data.get('description')
+                mission = company_data.get('mission')
+                vision = company_data.get('vision')
+                year_founded = company_data.get('year_founded')
+                sector = company_data.get('sector')
+                country = company_data.get('country')
+                city = company_data.get('city')
+                target_market = company_data.get('target_market')
+                financial_highlights = company_data.get('financial_highlights', {})
+                board_members = company_data.get('board_members', [])
+                top_customers = company_data.get('top_customers', [])
+                partnerships = company_data.get('partnerships', [])
+                
+                if not company_name:
+                    continue
+                
+                # Check if company already exists
+                cur.execute("""
+                    SELECT id, name FROM companies 
+                    WHERE LOWER(name) = LOWER(%s) 
+                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                """, (company_name, company_name))
+                existing = cur.fetchone()
+                
+                if existing:
+                    skipped_companies.append({'name': company_name, 'reason': 'Already exists'})
+                    continue
+                
+                # Create new company with all extracted data
+                cur.execute("""
+                    INSERT INTO companies (
+                        name, entity_type, description, mission, vision, 
+                        year_founded, sector, country, city, target_market,
+                        financial_highlights, board_members, top_customers, partnerships,
+                        description_source
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) 
+                    RETURNING id, name, entity_type
+                """, (
+                    company_name,
+                    [entity_type] if isinstance(entity_type, str) else entity_type,
+                    description,
+                    mission,
+                    vision,
+                    year_founded,
+                    [sector] if sector and isinstance(sector, str) else sector,
+                    country,
+                    city,
+                    target_market,
+                    psycopg2.extras.Json(financial_highlights) if financial_highlights else None,
+                    psycopg2.extras.Json(board_members) if board_members else None,
+                    top_customers if top_customers else None,
+                    partnerships if partnerships else None,
+                    'PDF Extraction'
+                ))
+                new_company = cur.fetchone()
+                company_id = new_company['id']
+                
+                # Extract and link people
+                people_added = []
+                company_people = [p for p in people_found if p.get('company', '').lower() == company_name.lower()]
+                
+                for person_data in company_people:
+                    person_name = person_data.get('name')
+                    person_roles = person_data.get('roles', ['Team Member'])
+                    if isinstance(person_roles, str):
+                        person_roles = [person_roles]
+                    
+                    if not is_valid_founder_name(person_name):
+                        continue
+                    
+                    # Check if person exists
+                    cur.execute("""
+                        SELECT id FROM co_founders 
+                        WHERE LOWER(name) = LOWER(%s) 
+                           OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                    """, (person_name, person_name))
+                    existing_person = cur.fetchone()
+                    
+                    if existing_person:
+                        person_id = existing_person['id']
+                    else:
+                        # Create new person
+                        cur.execute("""
+                            INSERT INTO co_founders (name, source) 
+                            VALUES (%s, %s) RETURNING id
+                        """, (person_name, 'PDF Extraction'))
+                        person_id = cur.fetchone()['id']
+                    
+                    # Create relationship
+                    cur.execute("""
+                        INSERT INTO company_founders (company_id, founder_id, roles)
+                        VALUES (%s, %s, %s)
+                        ON CONFLICT (company_id, founder_id) 
+                        DO UPDATE SET roles = EXCLUDED.roles
+                    """, (company_id, person_id, person_roles))
+                    
+                    people_added.append(f"{person_name} ({', '.join(person_roles)})")
+                
+                # Log the creation with PDF for audit
+                cur.execute("""
+                    INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                    VALUES (%s, %s, %s, %s, %s)
+                """, (
+                    company_id,
+                    changed_by,
+                    f'Company created from PDF extraction',
+                    psycopg2.extras.Json({}),
+                    psycopg2.extras.Json({
+                        'name': company_name,
+                        'entity_type': entity_type,
+                        'description': description,
+                        'mission': mission,
+                        'vision': vision,
+                        'year_founded': year_founded,
+                        'sector': sector,
+                        'target_market': target_market,
+                        'financial_highlights': financial_highlights,
+                        'board_members': board_members,
+                        'top_customers': top_customers,
+                        'partnerships': partnerships,
+                        'people_extracted': people_added,
+                        'pdf_base64': pdf_base64,  # Store full PDF for audit
+                        'pdf_pages': len(images)
+                    })
+                ))
+                
+                created_companies.append({
+                    'id': company_id,
+                    'name': company_name,
+                    'entity_type': new_company['entity_type'],
+                    'mission': mission,
+                    'vision': vision,
+                    'financial_highlights': financial_highlights,
+                    'people_added': people_added
+                })
+            
+            # Process investment/acquisition relationships
+            relationships_created = []
+            for rel in relationships_found:
+                investor_name = rel.get('investor')
+                portfolio_name = rel.get('portfolio_company')
+                rel_type = rel.get('type', 'investment')
+                
+                if not investor_name or not portfolio_name:
+                    continue
+                
+                # Find companies
+                cur.execute("""
+                    SELECT id, name FROM companies 
+                    WHERE LOWER(name) = LOWER(%s) 
+                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                """, (investor_name, investor_name))
+                investor = cur.fetchone()
+                
+                cur.execute("""
+                    SELECT id, name FROM companies 
+                    WHERE LOWER(name) = LOWER(%s) 
+                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                """, (portfolio_name, portfolio_name))
+                portfolio = cur.fetchone()
+                
+                if investor and portfolio:
+                    # Check if relationship already exists
+                    cur.execute("""
+                        SELECT id FROM vc_portfolio 
+                        WHERE vc_id = %s AND startup_id = %s
+                    """, (investor['id'], portfolio['id']))
+                    
+                    if not cur.fetchone():
+                        cur.execute("""
+                            INSERT INTO vc_portfolio (vc_id, startup_id)
+                            VALUES (%s, %s)
+                        """, (investor['id'], portfolio['id']))
+                        
+                        relationships_created.append({
+                            'investor': investor_name,
+                            'portfolio': portfolio_name,
+                            'type': rel_type
+                        })
+            
+            conn.commit()
+            
+            return jsonify({
+                'message': 'PDF processed successfully',
+                'total_found': len(companies_found),
+                'created': len(created_companies),
+                'skipped': len(skipped_companies),
+                'relationships_created': len(relationships_created),
+                'people_found': len(people_found),
+                'companies_found': companies_found,
+                'created_companies': created_companies,
+                'skipped_companies': skipped_companies,
+                'pdf_pages': len(images)
+            }), 200
+        else:
+            # Just return extracted data without creating companies
+            return jsonify({
+                'message': 'Companies extracted successfully from PDF',
+                'total_found': len(companies_found),
+                'companies': companies_found,
+                'people': people_found,
+                'relationships': relationships_found,
+                'pdf_pages': len(images)
+            }), 200
+        
+    except Exception as e:
+        logger.error(f"Error extracting from PDF: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 @app.route('/api/companies/<int:company_id>/web-search-options', methods=['POST'])
 def get_web_search_options_endpoint(company_id):
     """Get web search result options for user to choose from"""
