@@ -1086,6 +1086,7 @@ def enrich_company(company_id):
         results = {}
         old_values = {}
         new_values = {}
+        website_data = None  # Initialize to avoid UnboundLocalError
         
         # Extract contact info if requested - use multi-page crawling
         if data_type in ['contact', 'all']:
