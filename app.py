@@ -3599,7 +3599,7 @@ IMPORTANT: You MUST respond with ONLY a valid JSON object. Do not include any ex
                         'partnerships': partnerships,
                         'people_extracted': people_added,
                         'pdf_base64': pdf_base64,  # Store full PDF for audit
-                        'pdf_pages': len(images)
+                        'pdf_pages': page_count
                     })
                 ))
                 
@@ -3669,7 +3669,7 @@ IMPORTANT: You MUST respond with ONLY a valid JSON object. Do not include any ex
                 'companies_found': companies_found,
                 'created_companies': created_companies,
                 'skipped_companies': skipped_companies,
-                'pdf_pages': len(images)
+                'pdf_pages': page_count
             }), 200
         else:
             # Just return extracted data without creating companies
@@ -3679,7 +3679,7 @@ IMPORTANT: You MUST respond with ONLY a valid JSON object. Do not include any ex
                 'companies': companies_found,
                 'people': people_found,
                 'relationships': relationships_found,
-                'pdf_pages': len(images)
+                'pdf_pages': page_count
             }), 200
         
     except Exception as e:
