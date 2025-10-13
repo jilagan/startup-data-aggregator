@@ -140,10 +140,21 @@ Return a JSON object with:
     ],
     "top_customers": ["Customer 1", "Customer 2", ...] or null,
     "partnerships": ["Partner 1", "Partner 2", ...] or null,
-    "target_market": "Description of target market or null"
+    "target_market": "Description of target market or null",
+    "vc_stats": {{
+        "aum": "Assets Under Management (e.g., '$500M AUM') or null",
+        "fund_size": "Current/latest fund size (e.g., 'Fund III: $200M') or null",
+        "check_size": "Typical investment amount (e.g., '$1M-$5M') or null",
+        "investment_stages": ["Seed", "Series A", "Series B", ...] or null,
+        "geographic_focus": ["North America", "Southeast Asia", ...] or null,
+        "investments_per_year": number of investments per year as integer or null,
+        "exit_count": total number of exits as integer or null,
+        "notable_exits": ["Company 1 (acquired by X)", "Company 2 (IPO)", ...] or null
+    }}
 }}
 
-If a field cannot be determined, use null. For sectors, list up to 2 most relevant ones. Extract financial data, board members, customers, partnerships, mission/vision ONLY if explicitly mentioned on the website."""
+If a field cannot be determined, use null. For sectors, list up to 2 most relevant ones. Extract financial data, board members, customers, partnerships, mission/vision ONLY if explicitly mentioned on the website.
+For VC/investor entities, extract vc_stats ONLY if explicitly mentioned. Leave all vc_stats fields null for non-VC entities."""
 
     try:
         response = client.chat.completions.create(
@@ -1444,6 +1455,7 @@ For EACH company mentioned, extract:
 10. Top customers/clients (if mentioned)
 11. Strategic partnerships (if mentioned)
 12. Target market/audience (if mentioned)
+13. VC statistics (for VCs/Angels only: AUM, fund size, check size, stages, exits)
 
 ALSO detect acquisition/investment relationships:
 - If Company A acquired/bought Company B → record this relationship
@@ -1473,6 +1485,16 @@ Return JSON:
             "top_customers": ["Customer 1", "Customer 2", ...] or null,
             "partnerships": ["Partner 1", "Partner 2", ...] or null,
             "target_market": "Description of target market or null",
+            "vc_stats": {{
+                "aum": "Assets Under Management (e.g., '$500M AUM') or null",
+                "fund_size": "Current/latest fund size (e.g., 'Fund III: $200M') or null",
+                "check_size": "Typical investment amount (e.g., '$1M-$5M') or null",
+                "investment_stages": ["Seed", "Series A", "Series B", ...] or null,
+                "geographic_focus": ["North America", "Southeast Asia", ...] or null,
+                "investments_per_year": number of investments per year as integer or null,
+                "exit_count": total number of exits as integer or null,
+                "notable_exits": ["Company 1 (acquired by X)", "Company 2 (IPO)", ...] or null
+            }},
             "people": [
                 {{"name": "Full Name", "roles": ["Founder", "CEO"]}},
                 ...
@@ -1501,6 +1523,7 @@ Rules:
 - For acquisitions: "relationship_type" can be "acquisition" (company bought another) or "investment" (VC/Angel invested in startup)
 - Use empty array [] for acquisitions if none found
 - Extract financial data, board members, customers, partnerships, mission/vision ONLY if explicitly mentioned in the article
+- For VC/investor entities, extract vc_stats ONLY if explicitly mentioned. Leave all vc_stats fields null for non-VC entities
 - Use null for any field not found in the article
 - For financial_highlights, extract specific numbers with units (e.g., "$10M revenue", "Series A $5M", "200%% YoY growth")
 
@@ -1616,6 +1639,7 @@ For EACH company mentioned, extract:
 10. Top customers/clients (if mentioned)
 11. Strategic partnerships (if mentioned)
 12. Target market/audience (if mentioned)
+13. VC statistics (for VCs/Angels only: AUM, fund size, check size, stages, exits)
 
 ALSO detect acquisition/investment relationships:
 - If Company A acquired/bought Company B → record this relationship
@@ -1645,6 +1669,16 @@ Return JSON:
             "top_customers": ["Customer 1", "Customer 2", ...] or null,
             "partnerships": ["Partner 1", "Partner 2", ...] or null,
             "target_market": "Description of target market or null",
+            "vc_stats": {{
+                "aum": "Assets Under Management (e.g., '$500M AUM') or null",
+                "fund_size": "Current/latest fund size (e.g., 'Fund III: $200M') or null",
+                "check_size": "Typical investment amount (e.g., '$1M-$5M') or null",
+                "investment_stages": ["Seed", "Series A", "Series B", ...] or null,
+                "geographic_focus": ["North America", "Southeast Asia", ...] or null,
+                "investments_per_year": number of investments per year as integer or null,
+                "exit_count": total number of exits as integer or null,
+                "notable_exits": ["Company 1 (acquired by X)", "Company 2 (IPO)", ...] or null
+            }},
             "people": [
                 {{"name": "Full Name", "roles": ["Founder", "CEO"]}},
                 ...
@@ -1673,6 +1707,7 @@ Rules:
 - For acquisitions: "relationship_type" can be "acquisition" (company bought another) or "investment" (VC/Angel invested in startup)
 - Use empty array [] for acquisitions if none found
 - Extract financial data, board members, customers, partnerships, mission/vision ONLY if explicitly mentioned in the article
+- For VC/investor entities, extract vc_stats ONLY if explicitly mentioned. Leave all vc_stats fields null for non-VC entities
 - Use null for any field not found in the article
 - For financial_highlights, extract specific numbers with units (e.g., "$10M revenue", "Series A $5M", "200%% YoY growth")
 
