@@ -3416,16 +3416,22 @@ Return a JSON object with this structure:
   ]
 }
 
-Be thorough and extract EVERYTHING. Include citations in descriptions."""
+Be thorough and extract EVERYTHING. Include citations in descriptions.
+
+IMPORTANT: You MUST respond with ONLY a valid JSON object. Do not include any explanatory text, markdown formatting, or code blocks. Just return the raw JSON object."""
 
         # Send PDF text to OpenAI for extraction
         full_prompt = f"{extraction_prompt}\n\n=== PDF CONTENT ===\n{pdf_text}"
         
         ai_response = client.chat.completions.create(
             model="gpt-4o",
-            messages=[{"role": "user", "content": full_prompt}],
+            messages=[
+                {"role": "system", "content": "You are a business intelligence extraction system. You MUST respond ONLY with valid JSON. Never include explanations or markdown."},
+                {"role": "user", "content": full_prompt}
+            ],
             temperature=0.2,
-            max_tokens=4000
+            max_tokens=4000,
+            response_format={"type": "json_object"}
         )
         
         extracted_content = ai_response.choices[0].message.content
