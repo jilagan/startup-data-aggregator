@@ -2727,6 +2727,288 @@ def extract_from_text():
         if conn:
             conn.close()
 
+@app.route('/api/extract-from-screenshot', methods=['POST'])
+def extract_from_screenshot():
+    """Extract companies from screenshot using OCR and Vision API"""
+    conn = None
+    cur = None
+    try:
+        data = request.json
+        screenshot_data = data.get('screenshot_data')
+        auto_create = data.get('auto_create', False)
+        changed_by = data.get('changed_by', 'Screenshot Extraction')
+        
+        if not screenshot_data:
+            return jsonify({'error': 'Screenshot data is required'}), 400
+        
+        # Extract base64 image data (remove data:image/png;base64, prefix if present)
+        if 'base64,' in screenshot_data:
+            screenshot_base64 = screenshot_data.split('base64,')[1]
+        else:
+            screenshot_base64 = screenshot_data
+        
+        # Use OpenAI Vision API to extract text from screenshot
+        from openai import OpenAI
+        import os
+        
+        client = OpenAI(api_key=os.environ.get('OPENAI_API_KEY'))
+        
+        logger.info("Extracting text from screenshot using Vision API...")
+        
+        vision_response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": """Extract all text content from this screenshot. Focus on:
+- Article headlines and titles
+- Company names and descriptions
+- People names and their roles/titles
+- Any business-related information
+- Funding details, valuations, locations
+
+Return the extracted text in a clear, organized format preserving the structure of the content."""
+                        },
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": f"data:image/png;base64,{screenshot_base64}"
+                            }
+                        }
+                    ]
+                }
+            ],
+            temperature=0.2,
+            max_tokens=2000
+        )
+        
+        extracted_text = vision_response.choices[0].message.content
+        logger.info(f"Extracted text from screenshot: {extracted_text[:200]}...")
+        
+        # Now extract companies using the existing AI function
+        from company_auto_extractor import extract_companies_with_ai
+        extraction_result = extract_companies_with_ai(extracted_text, source_url='screenshot_ocr')
+        
+        if 'error' in extraction_result:
+            return jsonify({'error': extraction_result['error']}), 500
+        
+        companies_found = extraction_result.get('companies', [])
+        
+        # If auto_create is enabled, create companies in database
+        if auto_create and companies_found:
+            conn = get_db_connection()
+            cur = conn.cursor(cursor_factory=RealDictCursor)
+            
+            created_companies = []
+            skipped_companies = []
+            
+            for company_data in companies_found:
+                company_name = company_data.get('name')
+                entity_type = company_data.get('entity_type', 'Startup')
+                description = company_data.get('description')
+                people = company_data.get('people', [])
+                
+                if not company_name:
+                    continue
+                
+                # Check if company already exists (check both name and aliases)
+                cur.execute("""
+                    SELECT id, name FROM companies 
+                    WHERE LOWER(name) = LOWER(%s) 
+                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                """, (company_name, company_name))
+                existing = cur.fetchone()
+                
+                if existing:
+                    skipped_companies.append({'name': company_name, 'reason': 'Already exists'})
+                    continue
+                
+                # Create new company
+                cur.execute("""
+                    INSERT INTO companies (name, entity_type, description, description_source)
+                    VALUES (%s, %s, %s, %s) RETURNING id, name, entity_type
+                """, (
+                    company_name,
+                    [entity_type] if isinstance(entity_type, str) else entity_type,
+                    description,
+                    'Screenshot Extraction'
+                ))
+                new_company = cur.fetchone()
+                company_id = new_company['id']
+                
+                # Extract and link people
+                people_added = []
+                if people:
+                    for person_data in people:
+                        person_name = person_data.get('name')
+                        # Handle both "roles" and "role" formats
+                        if 'roles' in person_data:
+                            person_roles = person_data['roles'] if isinstance(person_data['roles'], list) else [person_data['roles']]
+                        elif 'role' in person_data:
+                            person_roles = [person_data['role']]
+                        else:
+                            person_roles = ['Co-Founder']
+                        
+                        if not is_valid_founder_name(person_name):
+                            continue
+                        
+                        # Check if person exists
+                        cur.execute("""
+                            SELECT id FROM co_founders 
+                            WHERE LOWER(name) = LOWER(%s) 
+                               OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                        """, (person_name, person_name))
+                        existing_person = cur.fetchone()
+                        
+                        if existing_person:
+                            person_id = existing_person['id']
+                        else:
+                            # Create new person
+                            cur.execute("""
+                                INSERT INTO co_founders (name, source) 
+                                VALUES (%s, %s) RETURNING id
+                            """, (person_name, 'Screenshot Extraction'))
+                            person_id = cur.fetchone()['id']
+                        
+                        # Create relationship
+                        cur.execute("""
+                            INSERT INTO company_founders (company_id, founder_id, roles)
+                            VALUES (%s, %s, %s)
+                        """, (company_id, person_id, person_roles))
+                        
+                        people_added.append(f"{person_name} ({', '.join(person_roles)})")
+                
+                # Log the creation
+                cur.execute("""
+                    INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                    VALUES (%s, %s, %s, %s, %s)
+                """, (
+                    new_company['id'],
+                    changed_by,
+                    f'Company created from screenshot extraction',
+                    psycopg2.extras.Json({}),
+                    psycopg2.extras.Json({
+                        'name': company_name,
+                        'entity_type': entity_type,
+                        'description': description,
+                        'description_source': 'Screenshot Extraction',
+                        'role_in_article': company_data.get('role_in_article'),
+                        'people_extracted': people_added,
+                        'extracted_text_preview': extracted_text[:500]
+                    })
+                ))
+                
+                created_companies.append({
+                    'id': new_company['id'],
+                    'name': new_company['name'],
+                    'entity_type': new_company['entity_type'],
+                    'role_in_article': company_data.get('role_in_article'),
+                    'people_added': people_added
+                })
+            
+            # Process acquisition/investment relationships
+            acquisitions = extraction_result.get('acquisitions', [])
+            relationships_created = []
+            
+            for acq in acquisitions:
+                acquirer_name = acq.get('acquirer')
+                acquired_name = acq.get('acquired')
+                relationship_type = acq.get('relationship_type', 'acquisition')
+                
+                if not acquirer_name or not acquired_name:
+                    continue
+                
+                # Find companies
+                cur.execute("""
+                    SELECT id, name FROM companies 
+                    WHERE LOWER(name) = LOWER(%s) 
+                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                """, (acquirer_name, acquirer_name))
+                acquirer = cur.fetchone()
+                
+                cur.execute("""
+                    SELECT id, name FROM companies 
+                    WHERE LOWER(name) = LOWER(%s) 
+                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                """, (acquired_name, acquired_name))
+                acquired = cur.fetchone()
+                
+                if acquirer and acquired:
+                    # Check if relationship already exists
+                    cur.execute("""
+                        SELECT id FROM vc_portfolio 
+                        WHERE vc_id = %s AND startup_id = %s
+                    """, (acquirer['id'], acquired['id']))
+                    
+                    if not cur.fetchone():
+                        # Create portfolio relationship
+                        cur.execute("""
+                            INSERT INTO vc_portfolio (vc_id, startup_id)
+                            VALUES (%s, %s)
+                        """, (acquirer['id'], acquired['id']))
+                        
+                        # Log the relationship creation
+                        cur.execute("""
+                            INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                            VALUES (%s, %s, %s, %s, %s)
+                        """, (
+                            acquirer['id'],
+                            changed_by,
+                            f'{relationship_type.capitalize()} relationship created from screenshot',
+                            psycopg2.extras.Json({}),
+                            psycopg2.extras.Json({
+                                'relationship_type': relationship_type,
+                                'acquirer': acquirer_name,
+                                'acquired': acquired_name,
+                                'source': 'Screenshot Extraction'
+                            })
+                        ))
+                        
+                        relationships_created.append({
+                            'acquirer': acquirer_name,
+                            'acquired': acquired_name,
+                            'type': relationship_type
+                        })
+            
+            conn.commit()
+            
+            return jsonify({
+                'message': 'Screenshot processed successfully',
+                'total_found': len(companies_found),
+                'created': len(created_companies),
+                'skipped': len(skipped_companies),
+                'relationships_created': len(relationships_created),
+                'companies_found': companies_found,
+                'created_companies': created_companies,
+                'skipped_companies': skipped_companies,
+                'acquisition_relationships': relationships_created,
+                'extracted_text_preview': extracted_text[:500]
+            }), 200
+        else:
+            # Just return extracted data without creating companies
+            acquisitions = extraction_result.get('acquisitions', [])
+            return jsonify({
+                'message': 'Companies extracted successfully',
+                'total_found': len(companies_found),
+                'companies': companies_found,
+                'acquisitions': acquisitions,
+                'extracted_text_preview': extracted_text[:500]
+            }), 200
+        
+    except Exception as e:
+        logger.error(f"Error extracting from screenshot: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 @app.route('/api/companies/<int:company_id>/web-search-options', methods=['POST'])
 def get_web_search_options_endpoint(company_id):
     """Get web search result options for user to choose from"""

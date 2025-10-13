@@ -471,6 +471,7 @@
                         <label style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
                             <input type="radio" name="extract-method" value="url" checked> Extract from URL
                             <input type="radio" name="extract-method" value="text" style="margin-left: 20px;"> Extract from Text
+                            <input type="radio" name="extract-method" value="screenshot" style="margin-left: 20px;"> Extract from Screenshot
                         </label>
                     </div>
                     <div class="form-group" id="url-input-group">
@@ -480,6 +481,18 @@
                     <div class="form-group" id="text-input-group" style="display: none;">
                         <label>Article Text *</label>
                         <textarea id="article-text" rows="10" placeholder="Paste the article text here..."></textarea>
+                    </div>
+                    <div class="form-group" id="screenshot-input-group" style="display: none;">
+                        <label>Screenshot Image *</label>
+                        <div id="screenshot-paste-area" style="border: 2px dashed #ddd; border-radius: 8px; padding: 40px; text-align: center; cursor: pointer; background: #f9f9f9; position: relative;">
+                            <p style="color: #666; margin: 0;">📋 Click to paste image from clipboard or click below to upload</p>
+                            <input type="file" id="screenshot-upload" accept="image/*" style="display: none;">
+                            <button type="button" id="screenshot-upload-btn" style="margin-top: 15px; padding: 8px 16px; background: #6366f1; color: white; border: none; border-radius: 6px; cursor: pointer;">
+                                📁 Choose Image File
+                            </button>
+                            <canvas id="screenshot-preview" style="display: none; max-width: 100%; margin-top: 15px; border-radius: 4px;"></canvas>
+                        </div>
+                        <small style="color: #666; display: block; margin-top: 8px;">Paste an image (Ctrl+V / Cmd+V) or upload a screenshot file</small>
                     </div>
                     <div class="form-group">
                         <label style="display: flex; align-items: center; gap: 8px;">

@@ -2486,12 +2486,16 @@ document.querySelectorAll('.close-article').forEach(btn => {
     });
 });
 
-// Toggle between URL and text extraction
+// Screenshot handling
+let screenshotImageData = null;
+
+// Toggle between URL, text, and screenshot extraction
 document.querySelectorAll('input[name="extract-method"]').forEach(radio => {
     radio.addEventListener('change', (e) => {
         const method = e.target.value;
         document.getElementById('url-input-group').style.display = method === 'url' ? 'block' : 'none';
         document.getElementById('text-input-group').style.display = method === 'text' ? 'block' : 'none';
+        document.getElementById('screenshot-input-group').style.display = method === 'screenshot' ? 'block' : 'none';
         
         // Clear validation
         document.getElementById('article-url').removeAttribute('required');
@@ -2499,11 +2503,76 @@ document.querySelectorAll('input[name="extract-method"]').forEach(radio => {
         
         if (method === 'url') {
             document.getElementById('article-url').setAttribute('required', 'required');
-        } else {
+        } else if (method === 'text') {
             document.getElementById('article-text').setAttribute('required', 'required');
         }
     });
 });
+
+// Handle clipboard paste for screenshots
+document.addEventListener('paste', (e) => {
+    const method = document.querySelector('input[name="extract-method"]:checked')?.value;
+    const screenshotGroup = document.getElementById('screenshot-input-group');
+    
+    if (method !== 'screenshot' || screenshotGroup.style.display === 'none') {
+        return;
+    }
+    
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    
+    for (let i = 0; i < items.length; i++) {
+        if (items[i].type.indexOf('image') !== -1) {
+            e.preventDefault();
+            const blob = items[i].getAsFile();
+            displayScreenshot(blob);
+            break;
+        }
+    }
+});
+
+// Handle file upload button
+document.getElementById('screenshot-upload-btn').addEventListener('click', () => {
+    document.getElementById('screenshot-upload').click();
+});
+
+document.getElementById('screenshot-upload').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file && file.type.startsWith('image/')) {
+        displayScreenshot(file);
+    }
+});
+
+function displayScreenshot(blob) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+            const canvas = document.getElementById('screenshot-preview');
+            const ctx = canvas.getContext('2d');
+            
+            // Set canvas size to image size (with max width)
+            const maxWidth = 800;
+            const scale = Math.min(1, maxWidth / img.width);
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            
+            // Draw image
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            
+            // Show preview
+            canvas.style.display = 'block';
+            
+            // Store base64 image data
+            screenshotImageData = canvas.toDataURL('image/png');
+            
+            // Update paste area text
+            document.querySelector('#screenshot-paste-area p').textContent = '✅ Screenshot loaded - Paste again to replace';
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(blob);
+}
 
 document.getElementById('article-extract-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -2516,21 +2585,41 @@ document.getElementById('article-extract-form').addEventListener('submit', async
     const resultsDiv = document.getElementById('article-results');
     const submitBtn = e.target.querySelector('button[type="submit"]');
     
+    // Validate screenshot if screenshot mode
+    if (method === 'screenshot' && !screenshotImageData) {
+        statusDiv.innerHTML = '<p style="color: red;">❌ Please paste or upload a screenshot first.</p>';
+        return;
+    }
+    
     submitBtn.disabled = true;
-    statusDiv.innerHTML = '<p>🤖 Extracting companies from article... Please wait...</p>';
+    statusDiv.innerHTML = '<p>🤖 Extracting companies from ' + (method === 'screenshot' ? 'screenshot' : 'article') + '... Please wait...</p>';
     resultsDiv.innerHTML = '';
     
     try {
-        const endpoint = method === 'url' ? '/api/extract-from-article' : '/api/extract-from-text';
-        const body = method === 'url' ? {
-            article_url: articleUrl,
-            auto_create: autoCreate,
-            changed_by: 'Article Extraction'
-        } : {
-            article_text: articleText,
-            auto_create: autoCreate,
-            changed_by: 'Text Extraction'
-        };
+        let endpoint, body;
+        
+        if (method === 'url') {
+            endpoint = '/api/extract-from-article';
+            body = {
+                article_url: articleUrl,
+                auto_create: autoCreate,
+                changed_by: 'Article Extraction'
+            };
+        } else if (method === 'text') {
+            endpoint = '/api/extract-from-text';
+            body = {
+                article_text: articleText,
+                auto_create: autoCreate,
+                changed_by: 'Text Extraction'
+            };
+        } else if (method === 'screenshot') {
+            endpoint = '/api/extract-from-screenshot';
+            body = {
+                screenshot_data: screenshotImageData,
+                auto_create: autoCreate,
+                changed_by: 'Screenshot Extraction'
+            };
+        }
         
         const response = await fetch(endpoint, {
             method: 'POST',
