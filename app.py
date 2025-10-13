@@ -3329,6 +3329,14 @@ def extract_from_pdf():
         
         logger.info(f"Extracted {len(pdf_text)} characters from PDF. Analyzing with AI...")
         
+        # Debug: Check if "About the Authors" exists in extracted text
+        if "about the author" in pdf_text.lower():
+            logger.info("DEBUG: Found 'About the Authors' section in PDF text")
+        else:
+            logger.warning("DEBUG: 'About the Authors' section NOT FOUND in extracted text")
+            # Log a sample of the end of the PDF (where authors usually are)
+            logger.info(f"DEBUG: Last 500 chars of PDF: {pdf_text[-500:]}")
+        
         import json
         import re
         
