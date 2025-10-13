@@ -278,8 +278,84 @@ async function showCompanyDetails(companyId) {
             `;
         }
         
-        // Add Investment Thesis section for VCs and Angels
+        // Add VC Statistics section for VCs and Angels
         const entityTypes = Array.isArray(company.entity_type) ? company.entity_type : [company.entity_type];
+        if ((entityTypes.includes('VC') || entityTypes.includes('Angel')) && 
+            (company.aum || company.fund_size || company.check_size || 
+             (company.investment_stages && company.investment_stages.length > 0) ||
+             (company.geographic_focus && company.geographic_focus.length > 0) ||
+             company.investments_per_year || company.exit_count ||
+             (company.notable_exits && company.notable_exits.length > 0))) {
+            detailsHTML += `
+                <div class="detail-section" style="background: #ede9fe; border-left: 4px solid #8b5cf6; padding: 15px; border-radius: 4px; margin-bottom: 15px;">
+                    <h4 style="color: #7c3aed; margin-bottom: 10px;">📊 VC Statistics</h4>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px;">
+                        ${company.aum ? `
+                            <div>
+                                <div style="font-size: 12px; color: #6c757d; margin-bottom: 4px;">Assets Under Management</div>
+                                <div style="font-size: 16px; font-weight: 600; color: #7c3aed;">${company.aum}</div>
+                            </div>
+                        ` : ''}
+                        ${company.fund_size ? `
+                            <div>
+                                <div style="font-size: 12px; color: #6c757d; margin-bottom: 4px;">Fund Size</div>
+                                <div style="font-size: 16px; font-weight: 600; color: #7c3aed;">${company.fund_size}</div>
+                            </div>
+                        ` : ''}
+                        ${company.check_size ? `
+                            <div>
+                                <div style="font-size: 12px; color: #6c757d; margin-bottom: 4px;">Typical Check Size</div>
+                                <div style="font-size: 16px; font-weight: 600; color: #7c3aed;">${company.check_size}</div>
+                            </div>
+                        ` : ''}
+                        ${company.investments_per_year ? `
+                            <div>
+                                <div style="font-size: 12px; color: #6c757d; margin-bottom: 4px;">Investments Per Year</div>
+                                <div style="font-size: 16px; font-weight: 600; color: #7c3aed;">${company.investments_per_year}</div>
+                            </div>
+                        ` : ''}
+                        ${company.exit_count ? `
+                            <div>
+                                <div style="font-size: 12px; color: #6c757d; margin-bottom: 4px;">Total Exits</div>
+                                <div style="font-size: 16px; font-weight: 600; color: #7c3aed;">${company.exit_count}</div>
+                            </div>
+                        ` : ''}
+                    </div>
+                    ${company.investment_stages && company.investment_stages.length > 0 ? `
+                        <div style="margin-top: 15px;">
+                            <div style="font-size: 12px; color: #6c757d; margin-bottom: 8px;">Investment Stages</div>
+                            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                                ${company.investment_stages.map(stage => `
+                                    <span style="background: #fff; padding: 6px 12px; border-radius: 16px; border: 1px solid #c4b5fd; color: #7c3aed; font-size: 14px;">${stage}</span>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    ${company.geographic_focus && company.geographic_focus.length > 0 ? `
+                        <div style="margin-top: 15px;">
+                            <div style="font-size: 12px; color: #6c757d; margin-bottom: 8px;">Geographic Focus</div>
+                            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                                ${company.geographic_focus.map(region => `
+                                    <span style="background: #fff; padding: 6px 12px; border-radius: 16px; border: 1px solid #c4b5fd; color: #7c3aed; font-size: 14px;">🌍 ${region}</span>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    ${company.notable_exits && company.notable_exits.length > 0 ? `
+                        <div style="margin-top: 15px;">
+                            <div style="font-size: 12px; color: #6c757d; margin-bottom: 8px;">Notable Exits</div>
+                            <ul style="margin: 0; padding-left: 20px;">
+                                ${company.notable_exits.map(exit => `
+                                    <li style="margin: 4px 0; color: #333;">${exit}</li>
+                                `).join('')}
+                            </ul>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+        
+        // Add Investment Thesis section for VCs and Angels
         if (entityTypes.includes('VC') || entityTypes.includes('Angel')) {
             detailsHTML += `
                 <div class="enrich-section">
