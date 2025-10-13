@@ -1937,7 +1937,9 @@ def enrich_company(company_id):
             # Get current values for change logging
             cur.execute("""
                 SELECT mission, vision, financial_highlights, board_members, 
-                       top_customers, partnerships, target_market 
+                       top_customers, partnerships, target_market,
+                       aum, fund_size, check_size, investment_stages, geographic_focus,
+                       investments_per_year, exit_count, notable_exits
                 FROM companies WHERE id = %s
             """, (company_id,))
             current_bi = cur.fetchone()
@@ -1984,6 +1986,57 @@ def enrich_company(company_id):
                 bi_old_values['target_market'] = None
                 bi_changes.append("Target Market: AI-extracted")
             
+            # Extract and save VC-specific statistics
+            vc_stats = website_data.get('vc_stats', {}) if website_data.get('vc_stats') else {}
+            
+            if vc_stats.get('aum') and not current_bi.get('aum'):
+                updates.append("aum = %s")
+                bi_new_values['aum'] = vc_stats['aum']
+                bi_old_values['aum'] = None
+                bi_changes.append("AUM: AI-extracted")
+                
+            if vc_stats.get('fund_size') and not current_bi.get('fund_size'):
+                updates.append("fund_size = %s")
+                bi_new_values['fund_size'] = vc_stats['fund_size']
+                bi_old_values['fund_size'] = None
+                bi_changes.append("Fund Size: AI-extracted")
+                
+            if vc_stats.get('check_size') and not current_bi.get('check_size'):
+                updates.append("check_size = %s")
+                bi_new_values['check_size'] = vc_stats['check_size']
+                bi_old_values['check_size'] = None
+                bi_changes.append("Check Size: AI-extracted")
+                
+            if vc_stats.get('investment_stages') and not current_bi.get('investment_stages'):
+                updates.append("investment_stages = %s")
+                bi_new_values['investment_stages'] = vc_stats['investment_stages']
+                bi_old_values['investment_stages'] = None
+                bi_changes.append("Investment Stages: AI-extracted")
+                
+            if vc_stats.get('geographic_focus') and not current_bi.get('geographic_focus'):
+                updates.append("geographic_focus = %s")
+                bi_new_values['geographic_focus'] = vc_stats['geographic_focus']
+                bi_old_values['geographic_focus'] = None
+                bi_changes.append("Geographic Focus: AI-extracted")
+                
+            if vc_stats.get('investments_per_year') and not current_bi.get('investments_per_year'):
+                updates.append("investments_per_year = %s")
+                bi_new_values['investments_per_year'] = vc_stats['investments_per_year']
+                bi_old_values['investments_per_year'] = None
+                bi_changes.append("Investments Per Year: AI-extracted")
+                
+            if vc_stats.get('exit_count') and not current_bi.get('exit_count'):
+                updates.append("exit_count = %s")
+                bi_new_values['exit_count'] = vc_stats['exit_count']
+                bi_old_values['exit_count'] = None
+                bi_changes.append("Exit Count: AI-extracted")
+                
+            if vc_stats.get('notable_exits') and not current_bi.get('notable_exits'):
+                updates.append("notable_exits = %s")
+                bi_new_values['notable_exits'] = vc_stats['notable_exits']
+                bi_old_values['notable_exits'] = None
+                bi_changes.append("Notable Exits: AI-extracted")
+            
             if updates:
                 # Build update query
                 update_query = f"UPDATE companies SET {', '.join(updates)} WHERE id = %s"
@@ -2003,6 +2056,24 @@ def enrich_company(company_id):
                     values.append(website_data['partnerships'])
                 if website_data.get('target_market') and not current_bi.get('target_market'):
                     values.append(website_data['target_market'])
+                
+                # Add VC stats values
+                if vc_stats.get('aum') and not current_bi.get('aum'):
+                    values.append(vc_stats['aum'])
+                if vc_stats.get('fund_size') and not current_bi.get('fund_size'):
+                    values.append(vc_stats['fund_size'])
+                if vc_stats.get('check_size') and not current_bi.get('check_size'):
+                    values.append(vc_stats['check_size'])
+                if vc_stats.get('investment_stages') and not current_bi.get('investment_stages'):
+                    values.append(vc_stats['investment_stages'])
+                if vc_stats.get('geographic_focus') and not current_bi.get('geographic_focus'):
+                    values.append(vc_stats['geographic_focus'])
+                if vc_stats.get('investments_per_year') and not current_bi.get('investments_per_year'):
+                    values.append(vc_stats['investments_per_year'])
+                if vc_stats.get('exit_count') and not current_bi.get('exit_count'):
+                    values.append(vc_stats['exit_count'])
+                if vc_stats.get('notable_exits') and not current_bi.get('notable_exits'):
+                    values.append(vc_stats['notable_exits'])
                 
                 values.append(company_id)
                 cur.execute(update_query, tuple(values))
@@ -2356,20 +2427,34 @@ def extract_from_article():
                 partnerships = company_data.get('partnerships')
                 target_market = company_data.get('target_market')
                 
+                # Extract VC-specific statistics
+                vc_stats = company_data.get('vc_stats', {}) if company_data.get('vc_stats') else {}
+                aum = vc_stats.get('aum')
+                fund_size = vc_stats.get('fund_size')
+                check_size = vc_stats.get('check_size')
+                investment_stages = vc_stats.get('investment_stages')
+                geographic_focus = vc_stats.get('geographic_focus')
+                investments_per_year = vc_stats.get('investments_per_year')
+                exit_count = vc_stats.get('exit_count')
+                notable_exits = vc_stats.get('notable_exits')
+                
                 cur.execute("""
                     INSERT INTO companies (
                         name, entity_type, description, description_source, source_article_url,
                         mission, vision, financial_highlights, board_members, top_customers,
-                        partnerships, target_market
+                        partnerships, target_market, aum, fund_size, check_size, investment_stages,
+                        geographic_focus, investments_per_year, exit_count, notable_exits
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING id, name, entity_type
                 """, (
                     company_name, entity_type_array, description, 'Article Extraction', article_url,
                     mission, vision, 
                     psycopg2.extras.Json(financial_highlights) if financial_highlights else None,
                     psycopg2.extras.Json(board_members) if board_members else None,
-                    top_customers, partnerships, target_market
+                    top_customers, partnerships, target_market,
+                    aum, fund_size, check_size, investment_stages, geographic_focus,
+                    investments_per_year, exit_count, notable_exits
                 ))
                 
                 new_company = cur.fetchone()
@@ -2675,13 +2760,25 @@ def extract_from_text():
                 partnerships = company_data.get('partnerships')
                 target_market = company_data.get('target_market')
                 
+                # Extract VC-specific statistics
+                vc_stats = company_data.get('vc_stats', {}) if company_data.get('vc_stats') else {}
+                aum = vc_stats.get('aum')
+                fund_size = vc_stats.get('fund_size')
+                check_size = vc_stats.get('check_size')
+                investment_stages = vc_stats.get('investment_stages')
+                geographic_focus = vc_stats.get('geographic_focus')
+                investments_per_year = vc_stats.get('investments_per_year')
+                exit_count = vc_stats.get('exit_count')
+                notable_exits = vc_stats.get('notable_exits')
+                
                 cur.execute("""
                     INSERT INTO companies (
                         name, entity_type, description, description_source,
                         mission, vision, financial_highlights, board_members, top_customers,
-                        partnerships, target_market
+                        partnerships, target_market, aum, fund_size, check_size, investment_stages,
+                        geographic_focus, investments_per_year, exit_count, notable_exits
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, name, entity_type
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, name, entity_type
                 """, (
                     company_name,
                     [entity_type] if isinstance(entity_type, str) else entity_type,
@@ -2690,7 +2787,9 @@ def extract_from_text():
                     mission, vision,
                     psycopg2.extras.Json(financial_highlights) if financial_highlights else None,
                     psycopg2.extras.Json(board_members) if board_members else None,
-                    top_customers, partnerships, target_market
+                    top_customers, partnerships, target_market,
+                    aum, fund_size, check_size, investment_stages, geographic_focus,
+                    investments_per_year, exit_count, notable_exits
                 ))
                 new_company = cur.fetchone()
                 company_id = new_company['id']
@@ -2971,13 +3070,25 @@ Return the extracted text in a clear, organized format preserving the structure 
                 partnerships = company_data.get('partnerships')
                 target_market = company_data.get('target_market')
                 
+                # Extract VC-specific statistics
+                vc_stats = company_data.get('vc_stats', {}) if company_data.get('vc_stats') else {}
+                aum = vc_stats.get('aum')
+                fund_size = vc_stats.get('fund_size')
+                check_size = vc_stats.get('check_size')
+                investment_stages = vc_stats.get('investment_stages')
+                geographic_focus = vc_stats.get('geographic_focus')
+                investments_per_year = vc_stats.get('investments_per_year')
+                exit_count = vc_stats.get('exit_count')
+                notable_exits = vc_stats.get('notable_exits')
+                
                 cur.execute("""
                     INSERT INTO companies (
                         name, entity_type, description, description_source,
                         mission, vision, financial_highlights, board_members, top_customers,
-                        partnerships, target_market
+                        partnerships, target_market, aum, fund_size, check_size, investment_stages,
+                        geographic_focus, investments_per_year, exit_count, notable_exits
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, name, entity_type
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, name, entity_type
                 """, (
                     company_name,
                     [entity_type] if isinstance(entity_type, str) else entity_type,
@@ -2986,7 +3097,9 @@ Return the extracted text in a clear, organized format preserving the structure 
                     mission, vision,
                     psycopg2.extras.Json(financial_highlights) if financial_highlights else None,
                     psycopg2.extras.Json(board_members) if board_members else None,
-                    top_customers, partnerships, target_market
+                    top_customers, partnerships, target_market,
+                    aum, fund_size, check_size, investment_stages, geographic_focus,
+                    investments_per_year, exit_count, notable_exits
                 ))
                 new_company = cur.fetchone()
                 company_id = new_company['id']
@@ -3360,15 +3473,27 @@ Be thorough and extract EVERYTHING. Include citations in descriptions."""
                     skipped_companies.append({'name': company_name, 'reason': 'Already exists'})
                     continue
                 
+                # Extract VC-specific statistics
+                vc_stats = company_data.get('vc_stats', {}) if company_data.get('vc_stats') else {}
+                aum = vc_stats.get('aum')
+                fund_size = vc_stats.get('fund_size')
+                check_size = vc_stats.get('check_size')
+                investment_stages = vc_stats.get('investment_stages')
+                geographic_focus = vc_stats.get('geographic_focus')
+                investments_per_year = vc_stats.get('investments_per_year')
+                exit_count = vc_stats.get('exit_count')
+                notable_exits = vc_stats.get('notable_exits')
+                
                 # Create new company with all extracted data
                 cur.execute("""
                     INSERT INTO companies (
                         name, entity_type, description, mission, vision, 
                         year_founded, sector, country, city, target_market,
                         financial_highlights, board_members, top_customers, partnerships,
-                        description_source
+                        description_source, aum, fund_size, check_size, investment_stages,
+                        geographic_focus, investments_per_year, exit_count, notable_exits
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) 
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) 
                     RETURNING id, name, entity_type
                 """, (
                     company_name,
@@ -3385,7 +3510,9 @@ Be thorough and extract EVERYTHING. Include citations in descriptions."""
                     psycopg2.extras.Json(board_members) if board_members else None,
                     top_customers if top_customers else None,
                     partnerships if partnerships else None,
-                    'PDF Extraction'
+                    'PDF Extraction',
+                    aum, fund_size, check_size, investment_stages, geographic_focus,
+                    investments_per_year, exit_count, notable_exits
                 ))
                 new_company = cur.fetchone()
                 company_id = new_company['id']
