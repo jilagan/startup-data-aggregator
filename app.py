@@ -3023,6 +3023,40 @@ Return the extracted text in a clear, organized format preserving the structure 
         extracted_text = vision_response.choices[0].message.content
         logger.info(f"Extracted text from screenshot: {extracted_text[:200]}...")
         
+        # Use unified author + company extraction (same as PDF)
+        from openai import OpenAI
+        import json
+        
+        client = OpenAI(api_key=os.environ.get('OPENAI_API_KEY'))
+        
+        # STAGE 0: Extract document authors
+        logger.info("Stage 0: Extracting document authors from screenshot...")
+        author_response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": "You extract document authors (creators), not people mentioned in content. Look for 'About the Authors' or author bio sections. Respond with JSON only."},
+                {"role": "user", "content": f"""Find the AUTHORS who CREATED/WROTE this document.
+
+Look for sections titled "About the Authors", "Authors", "Written by", or author bio sections.
+IMPORTANT: Do NOT extract executives or people mentioned in the body content - ONLY the document authors.
+
+Return JSON:
+{{"authors": [{{"name": "Full Name", "affiliation": "Company/Organization", "title": "Job title"}}]}}
+
+If no authors section exists, return empty array.
+
+=== TEXT ===
+{extracted_text}"""}
+            ],
+            temperature=0,
+            max_tokens=2000,
+            response_format={"type": "json_object"}
+        )
+        
+        author_data = json.loads(author_response.choices[0].message.content)
+        document_authors = author_data.get('authors', [])
+        logger.info(f"Stage 0 complete. Found {len(document_authors)} document authors: {[a.get('name') for a in document_authors]}")
+        
         # Now extract companies using the existing AI function
         from company_auto_extractor import extract_companies_with_ai
         extraction_result = extract_companies_with_ai(extracted_text, source_url='screenshot_ocr')
@@ -3031,6 +3065,19 @@ Return the extracted text in a clear, organized format preserving the structure 
             return jsonify({'error': extraction_result['error']}), 500
         
         companies_found = extraction_result.get('companies', [])
+        
+        # Add authors to people extraction
+        people_found = extraction_result.get('people', [])
+        for author in document_authors:
+            author_person = {
+                'name': author.get('name'),
+                'roles': ['Author'],
+                'company': author.get('affiliation'),
+                'affiliation': author.get('affiliation')
+            }
+            people_found.insert(0, author_person)
+        
+        logger.info(f"Total people after merging authors: {len(people_found)} (including {len(document_authors)} document authors)")
         
         # If auto_create is enabled, create companies in database
         if auto_create and companies_found:
@@ -3176,6 +3223,94 @@ Return the extracted text in a clear, organized format preserving the structure 
                     'role_in_article': company_data.get('role_in_article'),
                     'people_added': people_added
                 })
+            
+            # Process ALL people and create their affiliated institutions if needed (including authors)
+            authors_processed = []
+            for person_data in people_found:
+                person_name = person_data.get('name')
+                person_affiliation = person_data.get('company') or person_data.get('affiliation')
+                person_roles = person_data.get('roles', ['Team Member'])
+                
+                if isinstance(person_roles, str):
+                    person_roles = [person_roles]
+                
+                if not is_valid_founder_name(person_name) or not person_affiliation:
+                    continue
+                
+                # Check if affiliated institution exists
+                cur.execute("""
+                    SELECT id, name, entity_type FROM companies 
+                    WHERE LOWER(name) = LOWER(%s) 
+                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                """, (person_affiliation, person_affiliation))
+                affiliated_company = cur.fetchone()
+                
+                if not affiliated_company:
+                    # Create the affiliated institution
+                    affiliation_lower = person_affiliation.lower()
+                    if any(keyword in affiliation_lower for keyword in ['capital', 'ventures', 'partners', 'vc', 'fund']):
+                        entity_type = 'VC'
+                    elif any(keyword in affiliation_lower for keyword in ['consulting', 'bcg', 'mckinsey']):
+                        entity_type = 'Ecosystem Builder'
+                    elif any(keyword in affiliation_lower for keyword in ['university', 'college', 'institute']):
+                        entity_type = 'University'
+                    else:
+                        entity_type = 'Startup'
+                    
+                    cur.execute("""
+                        INSERT INTO companies (name, entity_type, description_source)
+                        VALUES (%s, %s, %s) RETURNING id, name
+                    """, (person_affiliation, [entity_type], 'Screenshot Extraction - Author Affiliation'))
+                    affiliated_company = cur.fetchone()
+                    
+                    # Log the institution creation
+                    cur.execute("""
+                        INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                        VALUES (%s, %s, %s, %s, %s)
+                    """, (
+                        affiliated_company['id'],
+                        changed_by,
+                        f'Institution created from author affiliation in screenshot',
+                        psycopg2.extras.Json({}),
+                        psycopg2.extras.Json({
+                            'name': person_affiliation,
+                            'entity_type': entity_type,
+                            'created_for_author': person_name
+                        })
+                    ))
+                
+                # Link the person to their affiliation
+                cur.execute("""
+                    SELECT id FROM co_founders 
+                    WHERE LOWER(name) = LOWER(%s) 
+                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                """, (person_name, person_name))
+                existing_person = cur.fetchone()
+                
+                if existing_person:
+                    person_id = existing_person['id']
+                else:
+                    cur.execute("""
+                        INSERT INTO co_founders (name, source) 
+                        VALUES (%s, %s) RETURNING id
+                    """, (person_name, 'Screenshot Extraction'))
+                    person_id = cur.fetchone()['id']
+                
+                # Create relationship to affiliated institution
+                cur.execute("""
+                    INSERT INTO company_founders (company_id, founder_id, roles)
+                    VALUES (%s, %s, %s)
+                    ON CONFLICT (company_id, founder_id) 
+                    DO UPDATE SET roles = EXCLUDED.roles
+                """, (affiliated_company['id'], person_id, person_roles))
+                
+                authors_processed.append({
+                    'name': person_name,
+                    'affiliation': person_affiliation,
+                    'roles': person_roles
+                })
+            
+            logger.info(f"Processed {len(authors_processed)} authors with affiliations from screenshot")
             
             # Process acquisition/investment relationships
             acquisitions = extraction_result.get('acquisitions', [])
