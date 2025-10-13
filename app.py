@@ -3485,7 +3485,7 @@ Extract ALL names including: CloudCFO, Taxumo, Lista, OneCFO, GCash, etc. DO NOT
         ai_response = client.chat.completions.create(
             model="gpt-4o",
             messages=[
-                {"role": "system", "content": f"You are a business intelligence extraction system. Extract detailed information for ALL {len(company_names)} companies listed. Do not skip any. Respond ONLY with valid JSON."},
+                {"role": "system", "content": f"You are a comprehensive business intelligence extraction system. Extract detailed information for ALL {len(company_names)} companies listed, PLUS extract ALL people (especially document authors with their institutional affiliations), relationships, and business intelligence. Do not skip anything. Respond ONLY with valid JSON."},
                 {"role": "user", "content": full_prompt}
             ],
             temperature=0.05,
@@ -3634,14 +3634,14 @@ Extract ALL names including: CloudCFO, Taxumo, Lista, OneCFO, GCash, etc. DO NOT
                     
                     people_added.append(f"{person_name} ({', '.join(person_roles)})")
                 
-                # Log the creation with PDF for audit
+                # Log the creation (without storing full PDF to save disk space)
                 cur.execute("""
                     INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
                     VALUES (%s, %s, %s, %s, %s)
                 """, (
                     company_id,
                     changed_by,
-                    f'Company created from PDF extraction',
+                    f'Company created from PDF extraction ({page_count} pages)',
                     psycopg2.extras.Json({}),
                     psycopg2.extras.Json({
                         'name': company_name,
@@ -3657,8 +3657,8 @@ Extract ALL names including: CloudCFO, Taxumo, Lista, OneCFO, GCash, etc. DO NOT
                         'top_customers': top_customers,
                         'partnerships': partnerships,
                         'people_extracted': people_added,
-                        'pdf_base64': pdf_base64,  # Store full PDF for audit
                         'pdf_pages': page_count
+                        # NOTE: Not storing pdf_base64 to conserve disk space
                     })
                 ))
                 
