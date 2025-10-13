@@ -3298,30 +3298,35 @@ def extract_from_pdf():
         
         import base64
         import io
-        from pdf2image import convert_from_bytes
+        from PyPDF2 import PdfReader
         from openai import OpenAI
         import os
         
         client = OpenAI(api_key=os.environ.get('OPENAI_API_KEY'))
         
-        logger.info("Converting PDF to images for Vision API processing...")
+        logger.info("Extracting text from PDF...")
         
         # Decode PDF
         pdf_bytes = base64.b64decode(pdf_base64)
         
-        # Convert PDF pages to images
-        images = convert_from_bytes(pdf_bytes, dpi=150)
-        logger.info(f"Converted PDF to {len(images)} page(s)")
+        # Extract text from PDF using PyPDF2
+        pdf_file = io.BytesIO(pdf_bytes)
+        pdf_reader = PdfReader(pdf_file)
         
-        # Convert images to base64
-        page_images = []
-        for i, image in enumerate(images[:10]):  # Limit to first 10 pages
-            buffer = io.BytesIO()
-            image.save(buffer, format='PNG')
-            img_base64 = base64.b64encode(buffer.getvalue()).decode('utf-8')
-            page_images.append(img_base64)
+        # Extract text from all pages (limit to first 20 pages)
+        pdf_text = ""
+        page_count = min(len(pdf_reader.pages), 20)
+        logger.info(f"Extracting text from {page_count} page(s)")
         
-        logger.info(f"Extracting business intelligence from {len(page_images)} PDF pages using Vision API...")
+        for i, page in enumerate(pdf_reader.pages[:page_count]):
+            page_text = page.extract_text()
+            if page_text.strip():
+                pdf_text += f"\n\n--- Page {i+1} ---\n{page_text}"
+        
+        if not pdf_text.strip():
+            return jsonify({'error': 'No text could be extracted from PDF. The PDF might be image-based or protected.'}), 400
+        
+        logger.info(f"Extracted {len(pdf_text)} characters from PDF. Analyzing with AI...")
         
         # Comprehensive extraction prompt
         extraction_prompt = """Analyze this PDF document and extract ALL business intelligence with citations to specific sections/pages.
@@ -3338,6 +3343,7 @@ Extract and structure the following information:
    - Sector/industry
    - Country and city
    - Target market (who they serve, geographic focus, customer segments)
+   - VC Statistics (for VCs/Angels only): AUM, fund size, typical check size, investment stages (Seed/Series A/B/C), geographic focus, investments per year, exit count, notable exits
    
 2. **People** - Extract ALL people mentioned with:
    - Full name
@@ -3389,7 +3395,17 @@ Return a JSON object with this structure:
         {"name": "John Doe", "title": "Board Chairman", "background": "Former CEO of XYZ"}
       ],
       "top_customers": ["Customer 1", "Customer 2"],
-      "partnerships": ["Partner 1", "Partner 2"]
+      "partnerships": ["Partner 1", "Partner 2"],
+      "vc_stats": {
+        "aum": "Assets Under Management if VC/Angel",
+        "fund_size": "Fund size if VC/Angel",
+        "check_size": "Typical check size if VC/Angel",
+        "investment_stages": ["Seed", "Series A", "Series B"],
+        "geographic_focus": ["Southeast Asia", "Global"],
+        "investments_per_year": 10,
+        "exit_count": 5,
+        "notable_exits": ["Exit Company 1 (IPO)", "Exit Company 2 (Acquisition)"]
+      }
     }
   ],
   "people": [
@@ -3402,23 +3418,18 @@ Return a JSON object with this structure:
 
 Be thorough and extract EVERYTHING. Include citations in descriptions."""
 
-        # Send all pages to Vision API
-        vision_content = [{"type": "text", "text": extraction_prompt}]
-        for img_base64 in page_images:
-            vision_content.append({
-                "type": "image_url",
-                "image_url": {"url": f"data:image/png;base64,{img_base64}"}
-            })
+        # Send PDF text to OpenAI for extraction
+        full_prompt = f"{extraction_prompt}\n\n=== PDF CONTENT ===\n{pdf_text}"
         
-        vision_response = client.chat.completions.create(
+        ai_response = client.chat.completions.create(
             model="gpt-4o",
-            messages=[{"role": "user", "content": vision_content}],
+            messages=[{"role": "user", "content": full_prompt}],
             temperature=0.2,
             max_tokens=4000
         )
         
-        extracted_content = vision_response.choices[0].message.content
-        logger.info(f"Vision API extraction complete. Response: {extracted_content[:300]}...")
+        extracted_content = ai_response.choices[0].message.content
+        logger.info(f"AI extraction complete. Response: {extracted_content[:300]}...")
         
         # Parse JSON response
         import json
