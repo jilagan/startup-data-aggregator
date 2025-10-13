@@ -2727,7 +2727,41 @@ def extract_from_text():
         if not article_text:
             return jsonify({'error': 'Article text is required'}), 400
         
-        # Extract companies using OpenAI
+        # STAGE 0: Extract document authors
+        from openai import OpenAI
+        import json
+        import os
+        
+        client = OpenAI(api_key=os.environ.get('OPENAI_API_KEY'))
+        
+        logger.info("Stage 0: Extracting document authors from text...")
+        author_response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": "You extract document authors (creators), not people mentioned in content. Look for 'About the Authors' or author bio sections. Respond with JSON only."},
+                {"role": "user", "content": f"""Find the AUTHORS who CREATED/WROTE this document.
+
+Look for sections titled "About the Authors", "Authors", "Written by", or author bio sections.
+IMPORTANT: Do NOT extract executives or people mentioned in the body content - ONLY the document authors.
+
+Return JSON:
+{{"authors": [{{"name": "Full Name", "affiliation": "Company/Organization", "title": "Job title"}}]}}
+
+If no authors section exists, return empty array.
+
+=== TEXT ===
+{article_text}"""}
+            ],
+            temperature=0,
+            max_tokens=2000,
+            response_format={"type": "json_object"}
+        )
+        
+        author_data = json.loads(author_response.choices[0].message.content)
+        document_authors = author_data.get('authors', [])
+        logger.info(f"Stage 0 complete. Found {len(document_authors)} document authors: {[a.get('name') for a in document_authors]}")
+        
+        # STAGE 1: Extract companies using OpenAI
         from company_auto_extractor import extract_companies_with_ai
         extraction_result = extract_companies_with_ai(article_text, source_url='pasted_text')
         
@@ -2735,6 +2769,21 @@ def extract_from_text():
             return jsonify({'error': extraction_result['error']}), 500
         
         companies_found = extraction_result.get('companies', [])
+        
+        # Add authors to people extraction - USE THEIR ACTUAL TITLES
+        people_found = extraction_result.get('people', [])
+        for author in document_authors:
+            # Use their actual job title, not generic "Author"
+            actual_title = author.get('title', 'Author')
+            author_person = {
+                'name': author.get('name'),
+                'roles': [actual_title] if actual_title else ['Author'],
+                'company': author.get('affiliation'),
+                'affiliation': author.get('affiliation')
+            }
+            people_found.insert(0, author_person)
+        
+        logger.info(f"Total people after merging authors: {len(people_found)} (including {len(document_authors)} document authors)")
         
         # If auto_create is enabled, create companies in database
         if auto_create and companies_found:
@@ -2944,25 +2993,49 @@ def extract_from_text():
             
             conn.commit()
             
+            # Format authors with affiliations for response
+            authors_with_affiliations = []
+            for author in document_authors:
+                authors_with_affiliations.append({
+                    'name': author.get('name'),
+                    'affiliation': author.get('affiliation'),
+                    'roles': [author.get('title', 'Author')] if author.get('title') else ['Author']
+                })
+            
             return jsonify({
                 'message': 'Text processed successfully',
                 'total_found': len(companies_found),
                 'created': len(created_companies),
                 'skipped': len(skipped_companies),
                 'relationships_created': len(relationships_created),
+                'people_found': len(people_found),
+                'authors_processed': len(authors_with_affiliations),
                 'companies_found': companies_found,
                 'created_companies': created_companies,
                 'skipped_companies': skipped_companies,
-                'acquisition_relationships': relationships_created
+                'acquisition_relationships': relationships_created,
+                'authors': authors_with_affiliations
             }), 200
         else:
             # Just return extracted data without creating companies
             acquisitions = extraction_result.get('acquisitions', [])
+            
+            # Format authors for preview
+            authors_preview = []
+            for author in document_authors:
+                authors_preview.append({
+                    'name': author.get('name'),
+                    'affiliation': author.get('affiliation'),
+                    'roles': [author.get('title', 'Author')] if author.get('title') else ['Author']
+                })
+            
             return jsonify({
                 'message': 'Companies extracted successfully',
                 'total_found': len(companies_found),
                 'companies': companies_found,
-                'acquisitions': acquisitions
+                'people': people_found,
+                'acquisitions': acquisitions,
+                'authors': authors_preview
             }), 200
         
     except Exception as e:
@@ -3404,20 +3477,35 @@ If no authors section exists, return empty array.
                 'created': len(created_companies),
                 'skipped': len(skipped_companies),
                 'relationships_created': len(relationships_created),
+                'people_found': len(people_found),
+                'authors_processed': len(authors_processed),
                 'companies_found': companies_found,
                 'created_companies': created_companies,
                 'skipped_companies': skipped_companies,
                 'acquisition_relationships': relationships_created,
+                'authors': authors_processed,
                 'extracted_text_preview': extracted_text[:500]
             }), 200
         else:
             # Just return extracted data without creating companies
             acquisitions = extraction_result.get('acquisitions', [])
+            
+            # Format authors for preview
+            authors_preview = []
+            for author in document_authors:
+                authors_preview.append({
+                    'name': author.get('name'),
+                    'affiliation': author.get('affiliation'),
+                    'roles': [author.get('title', 'Author')] if author.get('title') else ['Author']
+                })
+            
             return jsonify({
                 'message': 'Companies extracted successfully',
                 'total_found': len(companies_found),
                 'companies': companies_found,
+                'people': people_found,
                 'acquisitions': acquisitions,
+                'authors': authors_preview,
                 'extracted_text_preview': extracted_text[:500]
             }), 200
         
