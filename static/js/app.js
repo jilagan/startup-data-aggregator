@@ -118,6 +118,41 @@ function renderCompanies() {
     `).join('');
 }
 
+async function findAndOpenCompany(companyName) {
+    try {
+        // Search for company by name or alias
+        const response = await fetch(`/api/companies?search=${encodeURIComponent(companyName)}`);
+        const results = await response.json();
+        
+        if (!results || results.length === 0) {
+            alert(`Company "${companyName}" not found in database`);
+            return;
+        }
+        
+        // Find exact match first (case-insensitive)
+        let company = results.find(c => c.name.toLowerCase() === companyName.toLowerCase());
+        
+        // If no exact match, check aliases
+        if (!company) {
+            company = results.find(c => 
+                c.aliases && Array.isArray(c.aliases) && 
+                c.aliases.some(alias => alias.toLowerCase() === companyName.toLowerCase())
+            );
+        }
+        
+        // If still no match, just use first result
+        if (!company) {
+            company = results[0];
+        }
+        
+        // Open the company detail page
+        showCompanyDetails(company.id);
+    } catch (error) {
+        console.error('Error finding company:', error);
+        alert(`Error searching for company: ${error.message}`);
+    }
+}
+
 async function showCompanyDetails(companyId) {
     currentCompanyId = companyId; // Track current company for refreshes
     try {
