@@ -2789,6 +2789,51 @@ document.getElementById('pdf-upload').addEventListener('change', (e) => {
     }
 });
 
+// PDF drag-and-drop handlers
+const pdfDropArea = document.getElementById('pdf-drop-area');
+
+pdfDropArea.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    pdfDropArea.style.borderColor = '#6366f1';
+    pdfDropArea.style.background = '#f0f4ff';
+});
+
+pdfDropArea.addEventListener('dragleave', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    pdfDropArea.style.borderColor = '#ddd';
+    pdfDropArea.style.background = '#f9f9f9';
+});
+
+pdfDropArea.addEventListener('drop', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    // Reset visual feedback
+    pdfDropArea.style.borderColor = '#ddd';
+    pdfDropArea.style.background = '#f9f9f9';
+    
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+        const file = files[0];
+        if (file.type === 'application/pdf') {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                pdfFileData = e.target.result;
+                
+                // Show file info
+                document.getElementById('pdf-filename').textContent = file.name;
+                document.getElementById('pdf-filesize').textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+                document.getElementById('pdf-file-info').style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        } else {
+            alert('Please drop a valid PDF file');
+        }
+    }
+});
+
 document.getElementById('article-extract-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     
