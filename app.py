@@ -2248,11 +2248,31 @@ def extract_from_article():
                 # Create new company
                 # Ensure entity_type is an array
                 entity_type_array = [entity_type] if isinstance(entity_type, str) else entity_type
+                
+                # Extract comprehensive business intelligence fields
+                mission = company_data.get('mission')
+                vision = company_data.get('vision')
+                financial_highlights = company_data.get('financial_highlights')
+                board_members = company_data.get('board_members')
+                top_customers = company_data.get('top_customers')
+                partnerships = company_data.get('partnerships')
+                target_market = company_data.get('target_market')
+                
                 cur.execute("""
-                    INSERT INTO companies (name, entity_type, description, description_source, source_article_url)
-                    VALUES (%s, %s, %s, %s, %s)
+                    INSERT INTO companies (
+                        name, entity_type, description, description_source, source_article_url,
+                        mission, vision, financial_highlights, board_members, top_customers,
+                        partnerships, target_market
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING id, name, entity_type
-                """, (company_name, entity_type_array, description, 'Article Extraction', article_url))
+                """, (
+                    company_name, entity_type_array, description, 'Article Extraction', article_url,
+                    mission, vision, 
+                    psycopg2.extras.Json(financial_highlights) if financial_highlights else None,
+                    psycopg2.extras.Json(board_members) if board_members else None,
+                    top_customers, partnerships, target_market
+                ))
                 
                 new_company = cur.fetchone()
                 company_id = new_company['id']
@@ -2548,14 +2568,31 @@ def extract_from_text():
                     continue
                 
                 # Create new company
+                # Extract comprehensive business intelligence fields
+                mission = company_data.get('mission')
+                vision = company_data.get('vision')
+                financial_highlights = company_data.get('financial_highlights')
+                board_members = company_data.get('board_members')
+                top_customers = company_data.get('top_customers')
+                partnerships = company_data.get('partnerships')
+                target_market = company_data.get('target_market')
+                
                 cur.execute("""
-                    INSERT INTO companies (name, entity_type, description, description_source)
-                    VALUES (%s, %s, %s, %s) RETURNING id, name, entity_type
+                    INSERT INTO companies (
+                        name, entity_type, description, description_source,
+                        mission, vision, financial_highlights, board_members, top_customers,
+                        partnerships, target_market
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, name, entity_type
                 """, (
                     company_name,
                     [entity_type] if isinstance(entity_type, str) else entity_type,
                     description,
-                    'Text Extraction'
+                    'Text Extraction',
+                    mission, vision,
+                    psycopg2.extras.Json(financial_highlights) if financial_highlights else None,
+                    psycopg2.extras.Json(board_members) if board_members else None,
+                    top_customers, partnerships, target_market
                 ))
                 new_company = cur.fetchone()
                 company_id = new_company['id']
@@ -2827,14 +2864,31 @@ Return the extracted text in a clear, organized format preserving the structure 
                     continue
                 
                 # Create new company
+                # Extract comprehensive business intelligence fields
+                mission = company_data.get('mission')
+                vision = company_data.get('vision')
+                financial_highlights = company_data.get('financial_highlights')
+                board_members = company_data.get('board_members')
+                top_customers = company_data.get('top_customers')
+                partnerships = company_data.get('partnerships')
+                target_market = company_data.get('target_market')
+                
                 cur.execute("""
-                    INSERT INTO companies (name, entity_type, description, description_source)
-                    VALUES (%s, %s, %s, %s) RETURNING id, name, entity_type
+                    INSERT INTO companies (
+                        name, entity_type, description, description_source,
+                        mission, vision, financial_highlights, board_members, top_customers,
+                        partnerships, target_market
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, name, entity_type
                 """, (
                     company_name,
                     [entity_type] if isinstance(entity_type, str) else entity_type,
                     description,
-                    'Screenshot Extraction'
+                    'Screenshot Extraction',
+                    mission, vision,
+                    psycopg2.extras.Json(financial_highlights) if financial_highlights else None,
+                    psycopg2.extras.Json(board_members) if board_members else None,
+                    top_customers, partnerships, target_market
                 ))
                 new_company = cur.fetchone()
                 company_id = new_company['id']

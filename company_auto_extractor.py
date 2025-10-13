@@ -1410,7 +1410,7 @@ def extract_companies_with_ai(article_text, source_url='pasted_text'):
     # Use AI to extract companies and people
     client = get_client()
     
-    prompt = f"""Extract ALL companies mentioned in this article along with their key people AND any acquisition/investment relationships.
+    prompt = f"""Extract ALL companies mentioned in this article along with their key people AND any acquisition/investment relationships AND comprehensive business intelligence.
 
 Article:
 {article_text[:8000]}
@@ -1421,6 +1421,13 @@ For EACH company mentioned, extract:
 3. Brief description (1 sentence)
 4. Role in the article (e.g., "raised funding", "led investment", "acquired company")
 5. Key people associated with this company in the article (founders, CEOs, partners, VPs, executives)
+6. Mission statement (if mentioned)
+7. Vision statement (if mentioned)
+8. Financial highlights (revenue, funding, valuation, growth metrics)
+9. Board members (name, title, background)
+10. Top customers/clients (if mentioned)
+11. Strategic partnerships (if mentioned)
+12. Target market/audience (if mentioned)
 
 ALSO detect acquisition/investment relationships:
 - If Company A acquired/bought Company B → record this relationship
@@ -1434,6 +1441,22 @@ Return JSON:
             "entity_type": "Startup or VC or Angel",
             "description": "Brief 1-sentence description",
             "role_in_article": "What they did in the article",
+            "mission": "Company mission statement or null",
+            "vision": "Company vision statement or null",
+            "financial_highlights": {{
+                "revenue": "Revenue figures or null",
+                "funding": "Total funding raised or null",
+                "valuation": "Company valuation or null",
+                "growth_metrics": "Growth rate/metrics or null",
+                "other_metrics": {{"key": "value"}} or null
+            }},
+            "board_members": [
+                {{"name": "Full Name", "title": "Board Position", "background": "Brief background or null"}},
+                ...
+            ],
+            "top_customers": ["Customer 1", "Customer 2", ...] or null,
+            "partnerships": ["Partner 1", "Partner 2", ...] or null,
+            "target_market": "Description of target market or null",
             "people": [
                 {{"name": "Full Name", "roles": ["Founder", "CEO"]}},
                 ...
@@ -1461,6 +1484,9 @@ Rules:
 - Put ALL roles for each person in the "roles" array (e.g., ["Co-Founder", "CEO"] if someone has both titles)
 - For acquisitions: "relationship_type" can be "acquisition" (company bought another) or "investment" (VC/Angel invested in startup)
 - Use empty array [] for acquisitions if none found
+- Extract financial data, board members, customers, partnerships, mission/vision ONLY if explicitly mentioned in the article
+- Use null for any field not found in the article
+- For financial_highlights, extract specific numbers with units (e.g., "$10M revenue", "Series A $5M", "200%% YoY growth")
 
 Return valid JSON only."""
 
@@ -1556,7 +1582,7 @@ IMPORTANT: This article is from {primary_company_name}'s website ({article_url})
 - Only link people to OTHER companies if explicitly stated (e.g., "previously worked at X", "from Company Y")
 """
     
-    prompt = f"""Extract ALL companies mentioned in this article along with their key people AND any acquisition/investment relationships.
+    prompt = f"""Extract ALL companies mentioned in this article along with their key people AND any acquisition/investment relationships AND comprehensive business intelligence.
 {primary_context}
 Article:
 {article_text[:8000]}
@@ -1567,6 +1593,13 @@ For EACH company mentioned, extract:
 3. Brief description (1 sentence)
 4. Role in the article (e.g., "raised funding", "led investment", "acquired company")
 5. Key people associated with this company in the article (founders, CEOs, partners, VPs, executives)
+6. Mission statement (if mentioned)
+7. Vision statement (if mentioned)
+8. Financial highlights (revenue, funding, valuation, growth metrics)
+9. Board members (name, title, background)
+10. Top customers/clients (if mentioned)
+11. Strategic partnerships (if mentioned)
+12. Target market/audience (if mentioned)
 
 ALSO detect acquisition/investment relationships:
 - If Company A acquired/bought Company B → record this relationship
@@ -1580,6 +1613,22 @@ Return JSON:
             "entity_type": "Startup or VC or Angel",
             "description": "Brief 1-sentence description",
             "role_in_article": "What they did in the article",
+            "mission": "Company mission statement or null",
+            "vision": "Company vision statement or null",
+            "financial_highlights": {{
+                "revenue": "Revenue figures or null",
+                "funding": "Total funding raised or null",
+                "valuation": "Company valuation or null",
+                "growth_metrics": "Growth rate/metrics or null",
+                "other_metrics": {{"key": "value"}} or null
+            }},
+            "board_members": [
+                {{"name": "Full Name", "title": "Board Position", "background": "Brief background or null"}},
+                ...
+            ],
+            "top_customers": ["Customer 1", "Customer 2", ...] or null,
+            "partnerships": ["Partner 1", "Partner 2", ...] or null,
+            "target_market": "Description of target market or null",
             "people": [
                 {{"name": "Full Name", "roles": ["Founder", "CEO"]}},
                 ...
@@ -1607,6 +1656,9 @@ Rules:
 - Put ALL roles for each person in the "roles" array (e.g., ["Co-Founder", "CEO"] if someone has both titles)
 - For acquisitions: "relationship_type" can be "acquisition" (company bought another) or "investment" (VC/Angel invested in startup)
 - Use empty array [] for acquisitions if none found
+- Extract financial data, board members, customers, partnerships, mission/vision ONLY if explicitly mentioned in the article
+- Use null for any field not found in the article
+- For financial_highlights, extract specific numbers with units (e.g., "$10M revenue", "Series A $5M", "200%% YoY growth")
 
 Return valid JSON only."""
 
