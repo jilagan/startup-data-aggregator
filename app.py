@@ -3328,6 +3328,9 @@ def extract_from_pdf():
         
         logger.info(f"Extracted {len(pdf_text)} characters from PDF. Analyzing with AI...")
         
+        import json
+        import re
+        
         # Comprehensive extraction prompt - now explicitly listing company extraction priority
         extraction_prompt = """Analyze this PDF document and extract ALL business intelligence with citations to specific sections/pages.
 
@@ -3493,8 +3496,6 @@ Extract ALL names including: CloudCFO, Taxumo, Lista, OneCFO, GCash, etc. DO NOT
         logger.info(f"Stage 2 complete. Extracted details for companies.")
         
         # Parse JSON response
-        import json
-        import re
         
         if extracted_content.startswith("```"):
             extracted_content = re.sub(r'^```json?\s*', '', extracted_content)
