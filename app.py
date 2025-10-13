@@ -3331,9 +3331,17 @@ def extract_from_pdf():
         # Comprehensive extraction prompt
         extraction_prompt = """Analyze this PDF document and extract ALL business intelligence with citations to specific sections/pages.
 
+CRITICAL: Extract EVERY SINGLE company mentioned in the document, even if only mentioned briefly. Do not filter or skip companies. Include:
+- Main companies featured in the document
+- Portfolio companies listed in tables or lists
+- Companies mentioned in case studies or examples
+- Companies mentioned in passing or as references
+- Fintech, tech, and startup companies especially
+- Any company with a name, even without full details
+
 Extract and structure the following information:
 
-1. **Companies** - List all companies mentioned with:
+1. **Companies** - Extract EVERY company mentioned (even brief mentions) with whatever information is available:
    - Name
    - Entity type (Startup, VC, Angel, Incubator, Government, University, etc.)
    - Description (comprehensive, with citations to document sections)
@@ -3426,11 +3434,11 @@ IMPORTANT: You MUST respond with ONLY a valid JSON object. Do not include any ex
         ai_response = client.chat.completions.create(
             model="gpt-4o",
             messages=[
-                {"role": "system", "content": "You are a business intelligence extraction system. You MUST respond ONLY with valid JSON. Never include explanations or markdown."},
+                {"role": "system", "content": "You are a business intelligence extraction system. You MUST extract EVERY company mentioned in the document, even brief mentions. Respond ONLY with valid JSON. Never include explanations or markdown."},
                 {"role": "user", "content": full_prompt}
             ],
-            temperature=0.2,
-            max_tokens=4000,
+            temperature=0.1,
+            max_tokens=8000,
             response_format={"type": "json_object"}
         )
         
