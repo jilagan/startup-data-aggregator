@@ -3365,13 +3365,19 @@ Extract and structure the following information:
    - Target market (who they serve, geographic focus, customer segments)
    - VC Statistics (for VCs/Angels only): AUM, fund size, typical check size, investment stages (Seed/Series A/B/C), geographic focus, investments per year, exit count, notable exits
    
-2. **Authors & People** - Extract ALL authors and people mentioned with:
-   - Full name
-   - Role/title (CEO, CFO, Board Member, Partner, Author, Researcher, Analyst, etc.)
-   - Company/Institution affiliation (for authors: their university, research institution, or organization)
-   - Board membership (if they're on the board)
+2. **Authors & People** - PRIORITY ORDER:
    
-   IMPORTANT: Extract document authors from the beginning/header with their institutional affiliations (universities, research centers, companies)
+   **FIRST: Document Authors (from cover page/header)** - Extract the people who WROTE this document:
+   - Look at the very beginning/cover page for "Written by", "Authors:", "By:", etc.
+   - Extract their full name
+   - Set role as "Author" 
+   - Extract their institutional affiliation (university, research center, VC firm, company)
+   
+   **THEN: People Mentioned in Document** - Extract other people mentioned:
+   - Full name
+   - Role/title (CEO, CFO, Board Member, Partner, Researcher, Analyst, etc.)
+   - Company/Institution affiliation
+   - Board membership (if they're on the board)
    
 3. **Financial Highlights** - Extract ALL financial data:
    - Revenue (current, historical, projected)
@@ -3485,7 +3491,7 @@ Extract ALL names including: CloudCFO, Taxumo, Lista, OneCFO, GCash, etc. DO NOT
         ai_response = client.chat.completions.create(
             model="gpt-4o",
             messages=[
-                {"role": "system", "content": f"You are a comprehensive business intelligence extraction system. Extract detailed information for ALL {len(company_names)} companies listed, PLUS extract ALL people (especially document authors with their institutional affiliations), relationships, and business intelligence. Do not skip anything. Respond ONLY with valid JSON."},
+                {"role": "system", "content": f"You are a comprehensive business intelligence extraction system. PRIORITY: First extract document authors from the cover/header with their affiliations, then extract ALL {len(company_names)} companies listed, then all other people mentioned, relationships, and business intelligence. Do not skip document authors. Respond ONLY with valid JSON."},
                 {"role": "user", "content": full_prompt}
             ],
             temperature=0.05,
@@ -3495,6 +3501,16 @@ Extract ALL names including: CloudCFO, Taxumo, Lista, OneCFO, GCash, etc. DO NOT
         
         extracted_content = ai_response.choices[0].message.content
         logger.info(f"Stage 2 complete. Extracted details for companies.")
+        
+        # Log the people array to debug author extraction
+        try:
+            debug_data = json.loads(extracted_content)
+            people_count = len(debug_data.get('people', []))
+            logger.info(f"DEBUG: Extracted {people_count} people from PDF")
+            if people_count > 0:
+                logger.info(f"DEBUG: First 3 people: {debug_data.get('people', [])[:3]}")
+        except:
+            pass
         
         # Parse JSON response
         
