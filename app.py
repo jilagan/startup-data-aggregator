@@ -3367,13 +3367,15 @@ Extract and structure the following information:
    
 2. **Authors & People** - PRIORITY ORDER:
    
-   **FIRST: Document Authors (from cover page/header)** - Extract the people who WROTE this document:
-   - Look at the very beginning/cover page for "Written by", "Authors:", "By:", etc.
+   **FIRST: Document Authors** - Extract the people who WROTE/CREATED this document:
+   - Look for "About the Authors", "Authors:", "Written by", "By:", or author bio sections (can be at beginning OR end)
+   - These are the CREATORS of the document, not executives mentioned in the content
    - Extract their full name
    - Set role as "Author" 
-   - Extract their institutional affiliation (university, research center, VC firm, company)
+   - Extract their institutional affiliation from their bio (e.g., "Managing Partner at Foxmont Capital Partners")
+   - Example: If you see "Bea Mantecon - Director of Value Creation at Foxmont Capital Partners" → name: "Bea Mantecon", role: "Author", affiliation: "Foxmont Capital Partners"
    
-   **THEN: People Mentioned in Document** - Extract other people mentioned:
+   **THEN: People Mentioned in Document** - Extract other people mentioned in the content:
    - Full name
    - Role/title (CEO, CFO, Board Member, Partner, Researcher, Analyst, etc.)
    - Company/Institution affiliation
@@ -3506,11 +3508,13 @@ Extract ALL names including: CloudCFO, Taxumo, Lista, OneCFO, GCash, etc. DO NOT
         try:
             debug_data = json.loads(extracted_content)
             people_count = len(debug_data.get('people', []))
-            logger.info(f"DEBUG: Extracted {people_count} people from PDF")
+            logger.info(f"DEBUG: AI returned {people_count} people in JSON response")
             if people_count > 0:
-                logger.info(f"DEBUG: First 3 people: {debug_data.get('people', [])[:3]}")
-        except:
-            pass
+                logger.info(f"DEBUG: First 5 people: {debug_data.get('people', [])[:5]}")
+            else:
+                logger.info(f"DEBUG: NO PEOPLE in AI response! Keys found: {list(debug_data.keys())}")
+        except Exception as e:
+            logger.error(f"DEBUG: Failed to parse AI response for logging: {e}")
         
         # Parse JSON response
         
