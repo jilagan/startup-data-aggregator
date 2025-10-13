@@ -5,7 +5,7 @@ integrations = ["python_openai_ai_integrations:1.0.0"]
 
 [nix]
 channel = "stable-25_05"
-packages = ["chromium", "freetype", "gitFull", "glibcLocales", "playwright-driver", "poppler_utils"]
+packages = ["chromium", "freetype", "gitFull", "glibcLocales", "playwright-driver", "poppler_utils", "poppler"]
 
 [workflows]
 runButton = "Project"
@@ -40,9 +40,9 @@ localPort = 37739
 externalPort = 3001
 
 [[ports]]
-localPort = 42913
-externalPort = 3002
-
-[[ports]]
 localPort = 43949
 externalPort = 3000
+
+[[ports]]
+localPort = 46635
+externalPort = 3002
