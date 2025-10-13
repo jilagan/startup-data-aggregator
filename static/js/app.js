@@ -2924,6 +2924,7 @@ document.getElementById('article-extract-form').addEventListener('submit', async
                 <p><strong>Total found:</strong> ${result.total_found}</p>
                 <p><strong>Created:</strong> ${result.created || 0}</p>
                 <p><strong>Skipped (already exist):</strong> ${result.skipped || 0}</p>
+                ${result.authors_processed ? `<p><strong>Authors/Affiliations:</strong> ${result.authors_processed}</p>` : ''}
             `;
         } else {
             statusDiv.innerHTML = `
@@ -2967,10 +2968,32 @@ document.getElementById('article-extract-form').addEventListener('submit', async
                     }).join('')}
                 </tbody>
             </table>
+            
+            ${result.authors && result.authors.length > 0 ? `
+                <h4 style="margin-top: 30px;">Authors & Affiliations Extracted:</h4>
+                <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+                    <thead>
+                        <tr style="background: #f0f4ff; border-bottom: 2px solid #ddd;">
+                            <th style="padding: 10px; text-align: left;">Author Name</th>
+                            <th style="padding: 10px; text-align: left;">Affiliation</th>
+                            <th style="padding: 10px; text-align: left;">Role</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${result.authors.map(author => `
+                            <tr style="border-bottom: 1px solid #eee;">
+                                <td style="padding: 10px;">${author.name}</td>
+                                <td style="padding: 10px;">${author.affiliation}</td>
+                                <td style="padding: 10px;">${Array.isArray(author.roles) ? author.roles.join(', ') : author.roles}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            ` : ''}
         `;
         
         // Reload companies if any were created
-        if (autoCreate && result.created > 0) {
+        if (autoCreate && (result.created > 0 || result.authors_processed > 0)) {
             loadCompanies();
             loadStats();
         }

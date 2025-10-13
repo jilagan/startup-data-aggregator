@@ -3590,9 +3590,11 @@ Extract ALL names including: CloudCFO, Taxumo, Lista, OneCFO, GCash, etc. DO NOT
                 new_company = cur.fetchone()
                 company_id = new_company['id']
                 
-                # Extract and link people
+                # Extract and link people (only for this company)
                 people_added = []
-                company_people = [p for p in people_found if p.get('company', '').lower() == company_name.lower()]
+                company_people = [p for p in people_found if 
+                                  p.get('company', '').lower() == company_name.lower() or
+                                  p.get('affiliation', '').lower() == company_name.lower()]
                 
                 for person_data in company_people:
                     person_name = person_data.get('name')
@@ -3669,6 +3671,95 @@ Extract ALL names including: CloudCFO, Taxumo, Lista, OneCFO, GCash, etc. DO NOT
                     'people_added': people_added
                 })
             
+            # Process ALL people and create their affiliated institutions if needed
+            authors_processed = []
+            for person_data in people_found:
+                person_name = person_data.get('name')
+                person_affiliation = person_data.get('company') or person_data.get('affiliation')
+                person_roles = person_data.get('roles', ['Team Member'])
+                
+                if isinstance(person_roles, str):
+                    person_roles = [person_roles]
+                
+                if not is_valid_founder_name(person_name) or not person_affiliation:
+                    continue
+                
+                # Check if affiliated institution exists
+                cur.execute("""
+                    SELECT id, name, entity_type FROM companies 
+                    WHERE LOWER(name) = LOWER(%s) 
+                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                """, (person_affiliation, person_affiliation))
+                affiliated_company = cur.fetchone()
+                
+                if not affiliated_company:
+                    # Create the affiliated institution (University, Government, etc.)
+                    # Determine entity type based on name patterns
+                    affiliation_lower = person_affiliation.lower()
+                    if any(keyword in affiliation_lower for keyword in ['university', 'college', 'institute of technology', 'school']):
+                        entity_type = 'University'
+                    elif any(keyword in affiliation_lower for keyword in ['government', 'ministry', 'department', 'agency']):
+                        entity_type = 'Government'
+                    elif any(keyword in affiliation_lower for keyword in ['research', 'laboratory', 'institute']):
+                        entity_type = 'Ecosystem Builder'
+                    else:
+                        entity_type = 'Startup'  # Default
+                    
+                    cur.execute("""
+                        INSERT INTO companies (name, entity_type, description_source)
+                        VALUES (%s, %s, %s) RETURNING id, name
+                    """, (person_affiliation, [entity_type], 'PDF Extraction - Author Affiliation'))
+                    affiliated_company = cur.fetchone()
+                    
+                    # Log the institution creation
+                    cur.execute("""
+                        INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                        VALUES (%s, %s, %s, %s, %s)
+                    """, (
+                        affiliated_company['id'],
+                        changed_by,
+                        f'Institution created from author affiliation in PDF',
+                        psycopg2.extras.Json({}),
+                        psycopg2.extras.Json({
+                            'name': person_affiliation,
+                            'entity_type': entity_type,
+                            'created_for_author': person_name
+                        })
+                    ))
+                
+                # Now link the person to their affiliation
+                # Check if person exists
+                cur.execute("""
+                    SELECT id FROM co_founders 
+                    WHERE LOWER(name) = LOWER(%s) 
+                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
+                """, (person_name, person_name))
+                existing_person = cur.fetchone()
+                
+                if existing_person:
+                    person_id = existing_person['id']
+                else:
+                    # Create new person
+                    cur.execute("""
+                        INSERT INTO co_founders (name, source) 
+                        VALUES (%s, %s) RETURNING id
+                    """, (person_name, 'PDF Extraction'))
+                    person_id = cur.fetchone()['id']
+                
+                # Create relationship to affiliated institution
+                cur.execute("""
+                    INSERT INTO company_founders (company_id, founder_id, roles)
+                    VALUES (%s, %s, %s)
+                    ON CONFLICT (company_id, founder_id) 
+                    DO UPDATE SET roles = EXCLUDED.roles
+                """, (affiliated_company['id'], person_id, person_roles))
+                
+                authors_processed.append({
+                    'name': person_name,
+                    'affiliation': affiliated_company['name'],
+                    'roles': person_roles
+                })
+            
             # Process investment/acquisition relationships
             relationships_created = []
             for rel in relationships_found:
@@ -3722,9 +3813,11 @@ Extract ALL names including: CloudCFO, Taxumo, Lista, OneCFO, GCash, etc. DO NOT
                 'skipped': len(skipped_companies),
                 'relationships_created': len(relationships_created),
                 'people_found': len(people_found),
+                'authors_processed': len(authors_processed),
                 'companies_found': companies_found,
                 'created_companies': created_companies,
                 'skipped_companies': skipped_companies,
+                'authors': authors_processed,
                 'pdf_pages': page_count
             }), 200
         else:
