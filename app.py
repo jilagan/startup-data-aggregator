@@ -2881,7 +2881,7 @@ Return the extracted text in a clear, organized format preserving the structure 
                         
                         people_added.append(f"{person_name} ({', '.join(person_roles)})")
                 
-                # Log the creation
+                # Log the creation with full screenshot for audit
                 cur.execute("""
                     INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
                     VALUES (%s, %s, %s, %s, %s)
@@ -2897,7 +2897,9 @@ Return the extracted text in a clear, organized format preserving the structure 
                         'description_source': 'Screenshot Extraction',
                         'role_in_article': company_data.get('role_in_article'),
                         'people_extracted': people_added,
-                        'extracted_text_preview': extracted_text[:500]
+                        'extracted_text_preview': extracted_text[:500],
+                        'screenshot_base64': screenshot_base64,  # Store full screenshot for audit
+                        'screenshot_format': 'png'
                     })
                 ))
                 
