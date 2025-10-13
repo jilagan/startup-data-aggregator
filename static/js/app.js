@@ -2486,16 +2486,18 @@ document.querySelectorAll('.close-article').forEach(btn => {
     });
 });
 
-// Screenshot handling
+// Screenshot and PDF handling
 let screenshotImageData = null;
+let pdfFileData = null;
 
-// Toggle between URL, text, and screenshot extraction
+// Toggle between URL, text, screenshot, and PDF extraction
 document.querySelectorAll('input[name="extract-method"]').forEach(radio => {
     radio.addEventListener('change', (e) => {
         const method = e.target.value;
         document.getElementById('url-input-group').style.display = method === 'url' ? 'block' : 'none';
         document.getElementById('text-input-group').style.display = method === 'text' ? 'block' : 'none';
         document.getElementById('screenshot-input-group').style.display = method === 'screenshot' ? 'block' : 'none';
+        document.getElementById('pdf-input-group').style.display = method === 'pdf' ? 'block' : 'none';
         
         // Clear validation
         document.getElementById('article-url').removeAttribute('required');
@@ -2574,6 +2576,29 @@ function displayScreenshot(blob) {
     reader.readAsDataURL(blob);
 }
 
+// PDF upload handler
+document.getElementById('pdf-upload-btn').addEventListener('click', () => {
+    document.getElementById('pdf-upload').click();
+});
+
+document.getElementById('pdf-upload').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file && file.type === 'application/pdf') {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            pdfFileData = e.target.result;
+            
+            // Show file info
+            document.getElementById('pdf-filename').textContent = file.name;
+            document.getElementById('pdf-filesize').textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+            document.getElementById('pdf-file-info').style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+    } else {
+        alert('Please select a valid PDF file');
+    }
+});
+
 document.getElementById('article-extract-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     
@@ -2591,8 +2616,15 @@ document.getElementById('article-extract-form').addEventListener('submit', async
         return;
     }
     
+    // Validate PDF if PDF mode
+    if (method === 'pdf' && !pdfFileData) {
+        statusDiv.innerHTML = '<p style="color: red;">❌ Please upload a PDF file first.</p>';
+        return;
+    }
+    
     submitBtn.disabled = true;
-    statusDiv.innerHTML = '<p>🤖 Extracting companies from ' + (method === 'screenshot' ? 'screenshot' : 'article') + '... Please wait...</p>';
+    const extractionType = method === 'screenshot' ? 'screenshot' : method === 'pdf' ? 'PDF' : 'article';
+    statusDiv.innerHTML = '<p>🤖 Extracting companies from ' + extractionType + '... Please wait...</p>';
     resultsDiv.innerHTML = '';
     
     try {
@@ -2618,6 +2650,13 @@ document.getElementById('article-extract-form').addEventListener('submit', async
                 screenshot_data: screenshotImageData,
                 auto_create: autoCreate,
                 changed_by: 'Screenshot Extraction'
+            };
+        } else if (method === 'pdf') {
+            endpoint = '/api/extract-from-pdf';
+            body = {
+                pdf_data: pdfFileData,
+                auto_create: autoCreate,
+                changed_by: 'PDF Extraction'
             };
         }
         
