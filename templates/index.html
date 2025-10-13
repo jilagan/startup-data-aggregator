@@ -468,10 +468,11 @@
                 <p style="color: #666; margin-bottom: 20px;">Extract and identify companies (VCs, Angels, Startups, Government) mentioned in a news article or blog post.</p>
                 <form id="article-extract-form">
                     <div class="form-group">
-                        <label style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                        <label style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap;">
                             <input type="radio" name="extract-method" value="url" checked> Extract from URL
                             <input type="radio" name="extract-method" value="text" style="margin-left: 20px;"> Extract from Text
                             <input type="radio" name="extract-method" value="screenshot" style="margin-left: 20px;"> Extract from Screenshot
+                            <input type="radio" name="extract-method" value="pdf" style="margin-left: 20px;"> Extract from PDF
                         </label>
                     </div>
                     <div class="form-group" id="url-input-group">
@@ -493,6 +494,21 @@
                             <canvas id="screenshot-preview" style="display: none; max-width: 100%; margin-top: 15px; border-radius: 4px;"></canvas>
                         </div>
                         <small style="color: #666; display: block; margin-top: 8px;">Paste an image (Ctrl+V / Cmd+V) or upload a screenshot file</small>
+                    </div>
+                    <div class="form-group" id="pdf-input-group" style="display: none;">
+                        <label>PDF Document *</label>
+                        <div style="border: 2px dashed #ddd; border-radius: 8px; padding: 30px; text-align: center; background: #f9f9f9;">
+                            <p style="color: #666; margin: 0 0 15px 0;">📄 Upload PDF file (brochures, reports, announcements)</p>
+                            <input type="file" id="pdf-upload" accept=".pdf,application/pdf" style="display: none;">
+                            <button type="button" id="pdf-upload-btn" style="padding: 10px 20px; background: #6366f1; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 16px;">
+                                📁 Choose PDF File
+                            </button>
+                            <div id="pdf-file-info" style="margin-top: 15px; color: #666; display: none;">
+                                <p style="margin: 5px 0;"><strong>File:</strong> <span id="pdf-filename"></span></p>
+                                <p style="margin: 5px 0;"><strong>Size:</strong> <span id="pdf-filesize"></span></p>
+                            </div>
+                        </div>
+                        <small style="color: #666; display: block; margin-top: 8px;">Supported: PDF files up to 10MB</small>
                     </div>
                     <div class="form-group">
                         <label style="display: flex; align-items: center; gap: 8px;">

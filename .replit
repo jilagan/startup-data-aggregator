@@ -5,7 +5,7 @@ integrations = ["python_openai_ai_integrations:1.0.0"]
 
 [nix]
 channel = "stable-25_05"
-packages = ["freetype", "gitFull", "glibcLocales", "playwright-driver", "chromium"]
+packages = ["chromium", "freetype", "gitFull", "glibcLocales", "playwright-driver", "poppler_utils"]
 
 [workflows]
 runButton = "Project"
