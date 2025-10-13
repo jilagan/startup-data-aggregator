@@ -3353,11 +3353,13 @@ Extract and structure the following information:
    - Target market (who they serve, geographic focus, customer segments)
    - VC Statistics (for VCs/Angels only): AUM, fund size, typical check size, investment stages (Seed/Series A/B/C), geographic focus, investments per year, exit count, notable exits
    
-2. **People** - Extract ALL people mentioned with:
+2. **Authors & People** - Extract ALL authors and people mentioned with:
    - Full name
-   - Role/title (CEO, CFO, Board Member, Partner, etc.)
-   - Company affiliation
+   - Role/title (CEO, CFO, Board Member, Partner, Author, Researcher, Analyst, etc.)
+   - Company/Institution affiliation (for authors: their university, research institution, or organization)
    - Board membership (if they're on the board)
+   
+   IMPORTANT: Extract document authors from the beginning/header with their institutional affiliations (universities, research centers, companies)
    
 3. **Financial Highlights** - Extract ALL financial data:
    - Revenue (current, historical, projected)
