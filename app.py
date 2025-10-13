@@ -3468,6 +3468,40 @@ Return a JSON object with this format:
 
 Extract ALL names including: CloudCFO, Taxumo, Lista, OneCFO, GCash, etc. DO NOT SKIP ANY."""
 
+        # STAGE 0: Extract document authors FIRST (separate, focused extraction)
+        author_extraction_prompt = """Find the AUTHORS who CREATED/WROTE this document.
+
+Look for sections titled "About the Authors", "Authors", "Written by", or author bio sections.
+These sections usually list the creators of the document with their titles and affiliations.
+
+IMPORTANT: Do NOT extract executives or people mentioned in the body content - ONLY the document authors.
+
+Return JSON with this format:
+{
+  "authors": [
+    {"name": "Full Name", "affiliation": "Company/Organization from their bio", "title": "Their job title from bio"}
+  ]
+}
+
+If no "About the Authors" section exists, return empty array."""
+
+        logger.info("Stage 0: Extracting document authors...")
+        author_response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": "You extract document authors (creators of the document), not people mentioned in the content. Look for 'About the Authors' or author bio sections. Respond with JSON only."},
+                {"role": "user", "content": f"{author_extraction_prompt}\n\n=== PDF CONTENT ===\n{pdf_text}"}
+            ],
+            temperature=0,
+            max_tokens=2000,
+            response_format={"type": "json_object"}
+        )
+        
+        author_data = json.loads(author_response.choices[0].message.content)
+        document_authors = author_data.get('authors', [])
+        logger.info(f"Stage 0 complete. Found {len(document_authors)} document authors: {[a.get('name') for a in document_authors]}")
+        
+        # STAGE 1: Extract all company names
         stage1_prompt = f"{name_extraction_prompt}\n\n=== PDF CONTENT ===\n{pdf_text}"
         
         logger.info("Stage 1: Extracting all company names...")
@@ -3527,6 +3561,19 @@ Extract ALL names including: CloudCFO, Taxumo, Lista, OneCFO, GCash, etc. DO NOT
         companies_found = extraction_data.get('companies', [])
         people_found = extraction_data.get('people', [])
         relationships_found = extraction_data.get('relationships', [])
+        
+        # Merge document authors from Stage 0 into people list
+        for author in document_authors:
+            author_person = {
+                'name': author.get('name'),
+                'roles': ['Author'],
+                'company': author.get('affiliation'),
+                'affiliation': author.get('affiliation'),
+                'title_from_bio': author.get('title')  # Preserve their actual job title
+            }
+            people_found.insert(0, author_person)  # Insert at beginning to prioritize
+        
+        logger.info(f"Total people after merging authors: {len(people_found)} (including {len(document_authors)} document authors)")
         
         # If auto_create is enabled, create companies in database
         if auto_create and companies_found:
