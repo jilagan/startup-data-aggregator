@@ -3066,12 +3066,14 @@ If no authors section exists, return empty array.
         
         companies_found = extraction_result.get('companies', [])
         
-        # Add authors to people extraction
+        # Add authors to people extraction - USE THEIR ACTUAL TITLES
         people_found = extraction_result.get('people', [])
         for author in document_authors:
+            # Use their actual job title, not generic "Author"
+            actual_title = author.get('title', 'Author')
             author_person = {
                 'name': author.get('name'),
-                'roles': ['Author'],
+                'roles': [actual_title] if actual_title else ['Author'],
                 'company': author.get('affiliation'),
                 'affiliation': author.get('affiliation')
             }
@@ -3296,12 +3298,16 @@ If no authors section exists, return empty array.
                     """, (person_name, 'Screenshot Extraction'))
                     person_id = cur.fetchone()['id']
                 
-                # Create relationship to affiliated institution
+                # Create relationship to affiliated institution - ADD roles as separate tags
                 cur.execute("""
                     INSERT INTO company_founders (company_id, founder_id, roles)
                     VALUES (%s, %s, %s)
                     ON CONFLICT (company_id, founder_id) 
-                    DO UPDATE SET roles = EXCLUDED.roles
+                    DO UPDATE SET roles = (
+                        SELECT ARRAY(
+                            SELECT DISTINCT unnest(company_founders.roles || EXCLUDED.roles)
+                        )
+                    )
                 """, (affiliated_company['id'], person_id, person_roles))
                 
                 authors_processed.append({
@@ -3957,12 +3963,16 @@ If no "About the Authors" section exists, return empty array."""
                     """, (person_name, 'PDF Extraction'))
                     person_id = cur.fetchone()['id']
                 
-                # Create relationship to affiliated institution
+                # Create relationship to affiliated institution - ADD roles as separate tags
                 cur.execute("""
                     INSERT INTO company_founders (company_id, founder_id, roles)
                     VALUES (%s, %s, %s)
                     ON CONFLICT (company_id, founder_id) 
-                    DO UPDATE SET roles = EXCLUDED.roles
+                    DO UPDATE SET roles = (
+                        SELECT ARRAY(
+                            SELECT DISTINCT unnest(company_founders.roles || EXCLUDED.roles)
+                        )
+                    )
                 """, (affiliated_company['id'], person_id, person_roles))
                 
                 authors_processed.append({

@@ -2953,7 +2953,10 @@ document.getElementById('article-extract-form').addEventListener('submit', async
                         return `
                             <tr style="border-bottom: 1px solid #eee;">
                                 <td style="padding: 10px;">
-                                    ${created ? `<a href="#" onclick="viewCompany(${created.id}); return false;" style="color: #2196F3; text-decoration: none;">${company.name}</a>` : company.name}
+                                    <a href="#" onclick="findAndOpenCompany('${company.name.replace(/'/g, "\\'")}'); return false;" 
+                                       style="color: #2196F3; text-decoration: underline; cursor: pointer;">
+                                        ${company.name}
+                                    </a>
                                 </td>
                                 <td style="padding: 10px;">
                                     <span class="entity-badge entity-${(Array.isArray(company.entity_type) ? company.entity_type[0] : (company.entity_type || 'Startup')).toLowerCase()}">${Array.isArray(company.entity_type) ? company.entity_type.join(' + ') : (company.entity_type || 'Startup')}</span>
@@ -2983,7 +2986,12 @@ document.getElementById('article-extract-form').addEventListener('submit', async
                         ${result.authors.map(author => `
                             <tr style="border-bottom: 1px solid #eee;">
                                 <td style="padding: 10px;">${author.name}</td>
-                                <td style="padding: 10px;">${author.affiliation}</td>
+                                <td style="padding: 10px;">
+                                    <a href="#" onclick="findAndOpenCompany('${author.affiliation.replace(/'/g, "\\'")}'); return false;" 
+                                       style="color: #2196F3; text-decoration: underline; cursor: pointer;">
+                                        ${author.affiliation}
+                                    </a>
+                                </td>
                                 <td style="padding: 10px;">${Array.isArray(author.roles) ? author.roles.join(', ') : author.roles}</td>
                             </tr>
                         `).join('')}
