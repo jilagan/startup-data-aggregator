@@ -110,7 +110,7 @@ def extract_from_website(url):
     # Use AI to extract company information
     client = get_client()
     
-    prompt = f"""You are extracting company information from a website. Extract the following:
+    prompt = f"""You are extracting comprehensive company information from a website. Extract the following:
 
 Website content:
 {website_text[:8000]}
@@ -124,10 +124,26 @@ Return a JSON object with:
     "city": "City name or null",
     "founders": ["Founder 1 name", "Founder 2 name"] or null,
     "email": "Contact email or null",
-    "phone": "Phone number or null"
+    "phone": "Phone number or null",
+    "mission": "Company mission statement or null",
+    "vision": "Company vision statement or null",
+    "financial_highlights": {{
+        "revenue": "Revenue figures or null",
+        "funding": "Total funding raised or null",
+        "valuation": "Company valuation or null",
+        "growth_metrics": "Growth rate/metrics or null",
+        "other_metrics": {{"key": "value"}} or null
+    }},
+    "board_members": [
+        {{"name": "Full Name", "title": "Board Position", "background": "Brief background or null"}},
+        ...
+    ],
+    "top_customers": ["Customer 1", "Customer 2", ...] or null,
+    "partnerships": ["Partner 1", "Partner 2", ...] or null,
+    "target_market": "Description of target market or null"
 }}
 
-If a field cannot be determined, use null. For sectors, list up to 2 most relevant ones."""
+If a field cannot be determined, use null. For sectors, list up to 2 most relevant ones. Extract financial data, board members, customers, partnerships, mission/vision ONLY if explicitly mentioned on the website."""
 
     try:
         response = client.chat.completions.create(

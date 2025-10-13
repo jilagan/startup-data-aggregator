@@ -1927,6 +1927,104 @@ def enrich_company(company_id):
                 psycopg2.extras.Json(new_values)
             ))
         
+        # Save comprehensive business intelligence fields if extracted from website
+        if website_data:
+            updates = []
+            bi_new_values = {}
+            bi_old_values = {}
+            bi_changes = []
+            
+            # Get current values for change logging
+            cur.execute("""
+                SELECT mission, vision, financial_highlights, board_members, 
+                       top_customers, partnerships, target_market 
+                FROM companies WHERE id = %s
+            """, (company_id,))
+            current_bi = cur.fetchone()
+            
+            if website_data.get('mission') and not current_bi.get('mission'):
+                updates.append("mission = %s")
+                bi_new_values['mission'] = website_data['mission']
+                bi_old_values['mission'] = None
+                bi_changes.append("Mission: AI-extracted")
+                
+            if website_data.get('vision') and not current_bi.get('vision'):
+                updates.append("vision = %s")
+                bi_new_values['vision'] = website_data['vision']
+                bi_old_values['vision'] = None
+                bi_changes.append("Vision: AI-extracted")
+                
+            if website_data.get('financial_highlights') and not current_bi.get('financial_highlights'):
+                updates.append("financial_highlights = %s")
+                bi_new_values['financial_highlights'] = website_data['financial_highlights']
+                bi_old_values['financial_highlights'] = None
+                bi_changes.append("Financial Highlights: AI-extracted")
+                
+            if website_data.get('board_members') and not current_bi.get('board_members'):
+                updates.append("board_members = %s")
+                bi_new_values['board_members'] = website_data['board_members']
+                bi_old_values['board_members'] = None
+                bi_changes.append("Board Members: AI-extracted")
+                
+            if website_data.get('top_customers') and not current_bi.get('top_customers'):
+                updates.append("top_customers = %s")
+                bi_new_values['top_customers'] = website_data['top_customers']
+                bi_old_values['top_customers'] = None
+                bi_changes.append("Top Customers: AI-extracted")
+                
+            if website_data.get('partnerships') and not current_bi.get('partnerships'):
+                updates.append("partnerships = %s")
+                bi_new_values['partnerships'] = website_data['partnerships']
+                bi_old_values['partnerships'] = None
+                bi_changes.append("Partnerships: AI-extracted")
+                
+            if website_data.get('target_market') and not current_bi.get('target_market'):
+                updates.append("target_market = %s")
+                bi_new_values['target_market'] = website_data['target_market']
+                bi_old_values['target_market'] = None
+                bi_changes.append("Target Market: AI-extracted")
+            
+            if updates:
+                # Build update query
+                update_query = f"UPDATE companies SET {', '.join(updates)} WHERE id = %s"
+                values = []
+                
+                if website_data.get('mission') and not current_bi.get('mission'):
+                    values.append(website_data['mission'])
+                if website_data.get('vision') and not current_bi.get('vision'):
+                    values.append(website_data['vision'])
+                if website_data.get('financial_highlights') and not current_bi.get('financial_highlights'):
+                    values.append(psycopg2.extras.Json(website_data['financial_highlights']))
+                if website_data.get('board_members') and not current_bi.get('board_members'):
+                    values.append(psycopg2.extras.Json(website_data['board_members']))
+                if website_data.get('top_customers') and not current_bi.get('top_customers'):
+                    values.append(website_data['top_customers'])
+                if website_data.get('partnerships') and not current_bi.get('partnerships'):
+                    values.append(website_data['partnerships'])
+                if website_data.get('target_market') and not current_bi.get('target_market'):
+                    values.append(website_data['target_market'])
+                
+                values.append(company_id)
+                cur.execute(update_query, tuple(values))
+                
+                # Add to results and change log
+                results.update(bi_new_values)
+                new_values.update(bi_new_values)
+                old_values.update(bi_old_values)
+                
+                # Log BI changes separately if not already logged
+                if bi_changes:
+                    cur.execute("""
+                        INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                        VALUES (%s, %s, %s, %s, %s)
+                    """, (
+                        company_id,
+                        changed_by,
+                        '; '.join(bi_changes),
+                        psycopg2.extras.Json(bi_old_values),
+                        psycopg2.extras.Json(bi_new_values)
+                    ))
+        
         conn.commit()
         return jsonify({
             'message': 'Company enriched successfully',
