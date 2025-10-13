@@ -3438,13 +3438,50 @@ Be thorough and extract EVERYTHING. Include citations in descriptions.
 
 IMPORTANT: You MUST respond with ONLY a valid JSON object. Do not include any explanatory text, markdown formatting, or code blocks. Just return the raw JSON object."""
 
-        # Send PDF text to OpenAI for extraction
-        full_prompt = f"{extraction_prompt}\n\n=== PDF CONTENT ===\n{pdf_text}"
+        # STAGE 1: First extract ALL company names (fast, comprehensive scan)
+        name_extraction_prompt = """Scan this document and list EVERY company, organization, startup, or business name mentioned ANYWHERE.
+
+Look in:
+- Tables and lists (especially portfolio or investment lists)
+- Paragraphs and sentences
+- Headers and titles
+- Author affiliations
+- Footnotes and references
+- Case studies and examples
+
+Return a JSON object with this format:
+{
+  "company_names": ["Company 1", "Company 2", "Company 3", ...]
+}
+
+Extract ALL names including: CloudCFO, Taxumo, Lista, OneCFO, GCash, etc. DO NOT SKIP ANY."""
+
+        stage1_prompt = f"{name_extraction_prompt}\n\n=== PDF CONTENT ===\n{pdf_text}"
         
+        logger.info("Stage 1: Extracting all company names...")
+        stage1_response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": "You are a name extraction specialist. Extract EVERY company/organization name mentioned in the document. Be comprehensive. Respond with JSON only."},
+                {"role": "user", "content": stage1_prompt}
+            ],
+            temperature=0,
+            max_tokens=4000,
+            response_format={"type": "json_object"}
+        )
+        
+        stage1_data = json.loads(stage1_response.choices[0].message.content)
+        company_names = stage1_data.get('company_names', [])
+        logger.info(f"Stage 1 complete. Found {len(company_names)} company names: {company_names}")
+        
+        # STAGE 2: Extract detailed information for all found companies
+        full_prompt = f"{extraction_prompt}\n\nCOMPANIES TO EXTRACT (extract details for ALL of these):\n{', '.join(company_names)}\n\n=== PDF CONTENT ===\n{pdf_text}"
+        
+        logger.info("Stage 2: Extracting detailed information for all companies...")
         ai_response = client.chat.completions.create(
             model="gpt-4o",
             messages=[
-                {"role": "system", "content": "You are a comprehensive business intelligence extraction system. Your PRIMARY TASK is to extract EVERY SINGLE company name mentioned anywhere in the document - in tables, lists, paragraphs, headers, or references. Do not filter or limit. Extract ALL companies including CloudCFO, Taxumo, Lista, OneCFO and similar fintechs. Respond ONLY with valid JSON."},
+                {"role": "system", "content": f"You are a business intelligence extraction system. Extract detailed information for ALL {len(company_names)} companies listed. Do not skip any. Respond ONLY with valid JSON."},
                 {"role": "user", "content": full_prompt}
             ],
             temperature=0.05,
@@ -3453,7 +3490,7 @@ IMPORTANT: You MUST respond with ONLY a valid JSON object. Do not include any ex
         )
         
         extracted_content = ai_response.choices[0].message.content
-        logger.info(f"AI extraction complete. Response: {extracted_content[:300]}...")
+        logger.info(f"Stage 2 complete. Extracted details for companies.")
         
         # Parse JSON response
         import json
