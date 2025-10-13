@@ -3328,20 +3328,28 @@ def extract_from_pdf():
         
         logger.info(f"Extracted {len(pdf_text)} characters from PDF. Analyzing with AI...")
         
-        # Comprehensive extraction prompt
+        # Comprehensive extraction prompt - now explicitly listing company extraction priority
         extraction_prompt = """Analyze this PDF document and extract ALL business intelligence with citations to specific sections/pages.
 
-CRITICAL: Extract EVERY SINGLE company mentioned in the document, even if only mentioned briefly. Do not filter or skip companies. Include:
-- Main companies featured in the document
-- Portfolio companies listed in tables or lists
-- Companies mentioned in case studies or examples
-- Companies mentioned in passing or as references
-- Fintech, tech, and startup companies especially
-- Any company with a name, even without full details
+CRITICAL INSTRUCTIONS FOR COMPANY EXTRACTION:
+1. First, scan the ENTIRE document for ALL company names - look in:
+   - Headers, titles, and author affiliations
+   - Tables, lists, and charts (especially portfolio lists)
+   - Body paragraphs, footnotes, and references
+   - Case studies and examples
+   - Any mention of: startups, fintechs, VCs, tech companies, businesses
+   
+2. Extract EVERY company name you find, including:
+   - CloudCFO, Taxumo, Lista, OneCFO, and similar fintech/tech companies
+   - Companies in "portfolio" or "investment" tables
+   - Companies mentioned even once
+   - Author institutional affiliations (universities, research centers)
+   
+3. DO NOT skip companies because they lack details - extract the name and whatever info is available
 
 Extract and structure the following information:
 
-1. **Companies** - Extract EVERY company mentioned (even brief mentions) with whatever information is available:
+1. **Companies** - Extract EVERY company name found (minimum 10-20 companies if they exist) with whatever information is available:
    - Name
    - Entity type (Startup, VC, Angel, Incubator, Government, University, etc.)
    - Description (comprehensive, with citations to document sections)
@@ -3436,11 +3444,11 @@ IMPORTANT: You MUST respond with ONLY a valid JSON object. Do not include any ex
         ai_response = client.chat.completions.create(
             model="gpt-4o",
             messages=[
-                {"role": "system", "content": "You are a business intelligence extraction system. You MUST extract EVERY company mentioned in the document, even brief mentions. Respond ONLY with valid JSON. Never include explanations or markdown."},
+                {"role": "system", "content": "You are a comprehensive business intelligence extraction system. Your PRIMARY TASK is to extract EVERY SINGLE company name mentioned anywhere in the document - in tables, lists, paragraphs, headers, or references. Do not filter or limit. Extract ALL companies including CloudCFO, Taxumo, Lista, OneCFO and similar fintechs. Respond ONLY with valid JSON."},
                 {"role": "user", "content": full_prompt}
             ],
-            temperature=0.1,
-            max_tokens=8000,
+            temperature=0.05,
+            max_tokens=12000,
             response_format={"type": "json_object"}
         )
         
