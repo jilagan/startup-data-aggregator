@@ -728,6 +728,42 @@ async function showCompanyDetails(companyId) {
             </div>
         `;
         
+        // Extraction Sources section
+        if (company.extraction_sources && company.extraction_sources.length > 0) {
+            const sourceTypeIcons = {
+                'article_url': '📰',
+                'pasted_text': '📝',
+                'screenshot': '📸',
+                'pdf': '📄'
+            };
+            
+            detailsHTML += `
+                <div class="detail-section" style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; border-radius: 4px; margin-bottom: 15px;">
+                    <h4 style="color: #856404; margin-bottom: 10px;">📚 Extraction Sources</h4>
+                    <p style="color: #856404; font-size: 0.9em; margin-bottom: 15px;">Articles and documents used to extract data for this company</p>
+                    <ul style="list-style: none; padding: 0; margin: 0;">
+                        ${company.extraction_sources.map(source => `
+                            <li style="margin-bottom: 12px; padding: 10px; background: white; border-radius: 4px; border: 1px solid #ffeeba;">
+                                <div style="display: flex; align-items: start; gap: 10px;">
+                                    <span style="font-size: 24px;">${sourceTypeIcons[source.source_type] || '📄'}</span>
+                                    <div style="flex: 1;">
+                                        ${source.source_url && source.source_url !== 'pasted_text' && source.source_url !== 'screenshot' && source.source_url !== 'pdf_document' 
+                                            ? `<a href="${source.source_url}" target="_blank" style="color: #0066cc; text-decoration: underline; font-weight: 500;">${source.source_title}</a>`
+                                            : `<span style="color: #333; font-weight: 500;">${source.source_title}</span>`
+                                        }
+                                        <br>
+                                        <small style="color: #666;">
+                                            Extracted ${new Date(source.extracted_at).toLocaleString()} by ${source.extracted_by}
+                                        </small>
+                                    </div>
+                                </div>
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+            `;
+        }
+        
         if (company.change_logs && company.change_logs.length > 0 && company.change_logs[0].id) {
             detailsHTML += `
                 <div class="detail-section">

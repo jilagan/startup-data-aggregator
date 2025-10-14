@@ -276,6 +276,15 @@ def get_company(company_id):
         """, (company_id,))
         company['change_logs'] = cur.fetchall()
         
+        # Fetch extraction sources
+        cur.execute("""
+            SELECT id, source_url, source_title, source_type, extracted_at, extracted_by
+            FROM extraction_sources
+            WHERE company_id = %s
+            ORDER BY extracted_at DESC
+        """, (company_id,))
+        company['extraction_sources'] = cur.fetchall()
+        
         return jsonify(company)
     except Exception as e:
         logger.error(f"Error fetching company {company_id}: {e}")
