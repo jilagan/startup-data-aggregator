@@ -2743,69 +2743,102 @@ def extract_from_article():
                     'people_added': people_added
                 })
             
-            # Process acquisition/investment relationships
-            acquisitions = extraction_result.get('acquisitions', [])
+            # Process acquisition/investment/partnership relationships
+            # Support both old "acquisitions" format and new "relationships" format
+            relationships = extraction_result.get('relationships', extraction_result.get('acquisitions', []))
             relationships_created = []
             
-            for acq in acquisitions:
-                acquirer_name = acq.get('acquirer')
-                acquired_name = acq.get('acquired')
-                relationship_type = acq.get('relationship_type', 'acquisition')
+            for rel in relationships:
+                # Handle both old format (acquirer/acquired) and new format (company_a/company_b)
+                company_a_name = rel.get('company_a', rel.get('acquirer'))
+                company_b_name = rel.get('company_b', rel.get('acquired'))
+                relationship_type = rel.get('relationship_type', 'acquisition')
+                description = rel.get('description', '')
                 
-                if not acquirer_name or not acquired_name:
+                if not company_a_name or not company_b_name:
                     continue
                 
-                # Find acquirer company (check both name and aliases)
+                # For partnerships, we only create vc_portfolio records for investment/acquisition
+                # Partnerships are tracked in change_logs but not in vc_portfolio table
+                should_create_portfolio = relationship_type in ['investment', 'acquisition']
+                
+                # Find company A (check both name and aliases)
                 cur.execute("""
                     SELECT id, name, entity_type FROM companies 
                     WHERE LOWER(name) = LOWER(%s) 
-                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
-                """, (acquirer_name, acquirer_name))
-                acquirer = cur.fetchone()
+                       OR LOWER(%s) = ANY(SELECT LOWER(alias) FROM unnest(aliases) AS alias)
+                """, (company_a_name, company_a_name))
+                company_a = cur.fetchone()
                 
-                # Find acquired company (check both name and aliases)
+                # Find company B (check both name and aliases)
                 cur.execute("""
                     SELECT id, name FROM companies 
                     WHERE LOWER(name) = LOWER(%s) 
-                       OR LOWER(%s) = ANY(SELECT LOWER(unnest(aliases)))
-                """, (acquired_name, acquired_name))
-                acquired = cur.fetchone()
+                       OR LOWER(%s) = ANY(SELECT LOWER(alias) FROM unnest(aliases) AS alias)
+                """, (company_b_name, company_b_name))
+                company_b = cur.fetchone()
                 
-                if acquirer and acquired:
-                    # Check if relationship already exists
-                    cur.execute("""
-                        SELECT id FROM vc_portfolio 
-                        WHERE vc_id = %s AND startup_id = %s
-                    """, (acquirer['id'], acquired['id']))
-                    
-                    if not cur.fetchone():
-                        # Create portfolio relationship
+                if company_a and company_b:
+                    if should_create_portfolio:
+                        # Check if relationship already exists
                         cur.execute("""
-                            INSERT INTO vc_portfolio (vc_id, startup_id)
-                            VALUES (%s, %s)
-                        """, (acquirer['id'], acquired['id']))
+                            SELECT id FROM vc_portfolio 
+                            WHERE vc_id = %s AND startup_id = %s
+                        """, (company_a['id'], company_b['id']))
                         
-                        # Log the relationship creation
+                        if not cur.fetchone():
+                            # Create portfolio relationship
+                            cur.execute("""
+                                INSERT INTO vc_portfolio (vc_id, startup_id)
+                                VALUES (%s, %s)
+                            """, (company_a['id'], company_b['id']))
+                            
+                            # Log the relationship creation
+                            cur.execute("""
+                                INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                                VALUES (%s, %s, %s, %s, %s)
+                            """, (
+                                company_a['id'],
+                                changed_by,
+                                f'{relationship_type.capitalize()} relationship created from article',
+                                psycopg2.extras.Json({}),
+                                psycopg2.extras.Json({
+                                    'relationship_type': relationship_type,
+                                    'company_a': company_a_name,
+                                    'company_b': company_b_name,
+                                    'description': description,
+                                    'source_article': article_url
+                                })
+                            ))
+                            
+                            relationships_created.append({
+                                'company_a': company_a_name,
+                                'company_b': company_b_name,
+                                'type': relationship_type
+                            })
+                    else:
+                        # For partnerships, just log it without creating portfolio relationship
                         cur.execute("""
                             INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
                             VALUES (%s, %s, %s, %s, %s)
                         """, (
-                            acquirer['id'],
+                            company_a['id'],
                             changed_by,
-                            f'{relationship_type.capitalize()} relationship created from article',
+                            f'Partnership relationship detected from article',
                             psycopg2.extras.Json({}),
                             psycopg2.extras.Json({
-                                'relationship_type': relationship_type,
-                                'acquirer': acquirer_name,
-                                'acquired': acquired_name,
+                                'relationship_type': 'partnership',
+                                'partner_a': company_a_name,
+                                'partner_b': company_b_name,
+                                'description': description,
                                 'source_article': article_url
                             })
                         ))
                         
                         relationships_created.append({
-                            'acquirer': acquirer_name,
-                            'acquired': acquired_name,
-                            'type': relationship_type
+                            'company_a': company_a_name,
+                            'company_b': company_b_name,
+                            'type': 'partnership'
                         })
             
             # VALIDATION LAYER: Ensure people are linked to primary company

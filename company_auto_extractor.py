@@ -1442,11 +1442,11 @@ def extract_companies_with_ai(article_text, source_url='pasted_text'):
 Article:
 {article_text[:8000]}
 
-For EACH company mentioned, extract:
+For EACH company that has a SIGNIFICANT role in the article, extract:
 1. Company name
 2. Entity type (Startup, VC, or Angel)
 3. Brief description (1 sentence)
-4. Role in the article (e.g., "raised funding", "led investment", "acquired company")
+4. Role in the article (e.g., "raised funding", "led investment", "acquired company", "partnered with X")
 5. Key people associated with this company in the article (founders, CEOs, partners, VPs, executives)
 6. Mission statement (if mentioned)
 7. Vision statement (if mentioned)
@@ -1457,9 +1457,16 @@ For EACH company mentioned, extract:
 12. Target market/audience (if mentioned)
 13. VC statistics (for VCs/Angels only: AUM, fund size, check size, stages, exits)
 
-ALSO detect acquisition/investment relationships:
-- If Company A acquired/bought Company B → record this relationship
-- If VC/Angel invested in a startup → record this relationship
+ALSO detect these types of relationships:
+- INVESTMENT: If VC/Angel invested in a startup → record "investment" relationship
+- ACQUISITION: If Company A acquired/bought Company B → record "acquisition" relationship
+- PARTNERSHIP: If Company A partnered/collaborated/formed alliance with Company B → record "partnership" relationship AND extract Company B as a separate entity
+
+IMPORTANT - Only extract companies if they:
+- Are the main subject of the article, OR
+- Made an investment/acquisition, OR
+- Have an explicit partnership relationship stated (e.g., "partnered with", "collaborated with", "formed alliance with", "strategic partnership with")
+- Do NOT extract companies that are just casually mentioned or listed in passing
 
 Return JSON:
 {{
@@ -1502,26 +1509,31 @@ Return JSON:
         }},
         ...
     ],
-    "acquisitions": [
+    "relationships": [
         {{
-            "acquirer": "Company A (the buyer)",
-            "acquired": "Company B (what was bought)",
-            "relationship_type": "acquisition or investment"
+            "company_a": "First Company Name",
+            "company_b": "Second Company Name",
+            "relationship_type": "investment or acquisition or partnership",
+            "description": "Brief description of the relationship"
         }},
         ...
     ]
 }}
 
 Rules:
-- Extract ALL companies mentioned (startups, VCs, angels)
+- Extract companies that are main subjects OR involved in investment/acquisition/partnership relationships
 - For VCs/Angels: Extract Partners, Managing Partners, GPs, Investment Directors
 - For Startups: Extract Founders, Co-Founders, CEO, CTO, CFO, COO, VPs, key executives
 - People must be clearly associated with their company
 - Use empty array [] if no people found for a company
 - Names must be real full names
 - Put ALL roles for each person in the "roles" array (e.g., ["Co-Founder", "CEO"] if someone has both titles)
-- For acquisitions: "relationship_type" can be "acquisition" (company bought another) or "investment" (VC/Angel invested in startup)
-- Use empty array [] for acquisitions if none found
+- For relationships:
+  * "investment": VC/Angel invested in startup (company_a = investor, company_b = startup)
+  * "acquisition": Company A acquired/bought Company B (company_a = acquirer, company_b = acquired)
+  * "partnership": Company A partnered with Company B (must have explicit partnership language like "partnered", "alliance", "collaboration")
+- BOTH companies in a relationship MUST be extracted as separate entities
+- Use empty array [] for relationships if none found
 - Extract financial data, board members, customers, partnerships, mission/vision ONLY if explicitly mentioned in the article
 - For VC/investor entities, extract vc_stats ONLY if explicitly mentioned. Leave all vc_stats fields null for non-VC entities
 - Use null for any field not found in the article
@@ -1552,11 +1564,12 @@ Return valid JSON only."""
         if isinstance(data, list):
             # Old format: direct array of companies (backward compatibility)
             companies = data
-            acquisitions = []
+            relationships = []
         elif isinstance(data, dict) and 'companies' in data:
-            # New format: object with companies array and optional acquisitions
+            # New format: object with companies array and optional relationships
             companies = data['companies']
-            acquisitions = data.get('acquisitions', [])
+            # Support both old "acquisitions" and new "relationships" keys
+            relationships = data.get('relationships', data.get('acquisitions', []))
         else:
             return {"error": "AI returned invalid format"}
         
@@ -1565,7 +1578,7 @@ Return valid JSON only."""
         
         return {
             "companies": companies,
-            "acquisitions": acquisitions,
+            "relationships": relationships,
             "total_found": len(companies),
             "source": source_url
         }
@@ -1626,11 +1639,11 @@ IMPORTANT: This article is from {primary_company_name}'s website ({article_url})
 Article:
 {article_text[:8000]}
 
-For EACH company mentioned, extract:
+For EACH company that has a SIGNIFICANT role in the article, extract:
 1. Company name
 2. Entity type (Startup, VC, or Angel)
 3. Brief description (1 sentence)
-4. Role in the article (e.g., "raised funding", "led investment", "acquired company")
+4. Role in the article (e.g., "raised funding", "led investment", "acquired company", "partnered with X")
 5. Key people associated with this company in the article (founders, CEOs, partners, VPs, executives)
 6. Mission statement (if mentioned)
 7. Vision statement (if mentioned)
@@ -1641,9 +1654,16 @@ For EACH company mentioned, extract:
 12. Target market/audience (if mentioned)
 13. VC statistics (for VCs/Angels only: AUM, fund size, check size, stages, exits)
 
-ALSO detect acquisition/investment relationships:
-- If Company A acquired/bought Company B → record this relationship
-- If VC/Angel invested in a startup → record this relationship
+ALSO detect these types of relationships:
+- INVESTMENT: If VC/Angel invested in a startup → record "investment" relationship
+- ACQUISITION: If Company A acquired/bought Company B → record "acquisition" relationship
+- PARTNERSHIP: If Company A partnered/collaborated/formed alliance with Company B → record "partnership" relationship AND extract Company B as a separate entity
+
+IMPORTANT - Only extract companies if they:
+- Are the main subject of the article, OR
+- Made an investment/acquisition, OR
+- Have an explicit partnership relationship stated (e.g., "partnered with", "collaborated with", "formed alliance with", "strategic partnership with")
+- Do NOT extract companies that are just casually mentioned or listed in passing
 
 Return JSON:
 {{
@@ -1686,26 +1706,31 @@ Return JSON:
         }},
         ...
     ],
-    "acquisitions": [
+    "relationships": [
         {{
-            "acquirer": "Company A (the buyer)",
-            "acquired": "Company B (what was bought)",
-            "relationship_type": "acquisition or investment"
+            "company_a": "First Company Name",
+            "company_b": "Second Company Name",
+            "relationship_type": "investment or acquisition or partnership",
+            "description": "Brief description of the relationship"
         }},
         ...
     ]
 }}
 
 Rules:
-- Extract ALL companies mentioned (startups, VCs, angels)
+- Extract companies that are main subjects OR involved in investment/acquisition/partnership relationships
 - For VCs/Angels: Extract Partners, Managing Partners, GPs, Investment Directors
 - For Startups: Extract Founders, Co-Founders, CEO, CTO, CFO, COO, VPs, key executives
 - People must be clearly associated with their company
 - Use empty array [] if no people found for a company
 - Names must be real full names
 - Put ALL roles for each person in the "roles" array (e.g., ["Co-Founder", "CEO"] if someone has both titles)
-- For acquisitions: "relationship_type" can be "acquisition" (company bought another) or "investment" (VC/Angel invested in startup)
-- Use empty array [] for acquisitions if none found
+- For relationships:
+  * "investment": VC/Angel invested in startup (company_a = investor, company_b = startup)
+  * "acquisition": Company A acquired/bought Company B (company_a = acquirer, company_b = acquired)
+  * "partnership": Company A partnered with Company B (must have explicit partnership language like "partnered", "alliance", "collaboration")
+- BOTH companies in a relationship MUST be extracted as separate entities
+- Use empty array [] for relationships if none found
 - Extract financial data, board members, customers, partnerships, mission/vision ONLY if explicitly mentioned in the article
 - For VC/investor entities, extract vc_stats ONLY if explicitly mentioned. Leave all vc_stats fields null for non-VC entities
 - Use null for any field not found in the article
