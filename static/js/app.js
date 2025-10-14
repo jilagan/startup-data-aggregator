@@ -703,6 +703,9 @@ async function showCompanyDetails(companyId) {
                 <h4>
                     📰 News Articles
                     <button onclick="enrichCompany(${company.id}, 'news')" class="btn btn-enrich">🤖 Extract</button>
+                    ${company.news_articles && company.news_articles.length > 0 ? `
+                        <button onclick="reanalyzeNewsForRelationships(${company.id})" class="btn btn-enrich" style="background: #9b59b6;">🔍 Find Relationships</button>
+                    ` : ''}
                 </h4>
                 <div id="news-section-${company.id}">
         `;
@@ -3233,6 +3236,38 @@ async function clearLinkedInProfile(personId) {
         alert('Failed to clear LinkedIn profile');
         btn.disabled = false;
         btn.textContent = '✕ Clear';
+    }
+}
+
+async function reanalyzeNewsForRelationships(companyId) {
+    if (!confirm('Re-analyze news articles to find missed investment/acquisition relationships?')) {
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/companies/${companyId}/reanalyze-news`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            if (result.relationships_found > 0) {
+                alert(`✅ Found ${result.relationships_found} relationships!\n\n${result.relationships.map(r => `${r.investor} → ${r.portfolio} (${r.type})`).join('\n')}`);
+                // Refresh company details to show new relationships
+                showCompanyDetails(companyId);
+            } else {
+                alert('No new relationships found in the news articles.');
+            }
+        } else {
+            alert(`Error: ${result.error || 'Failed to re-analyze news'}`);
+        }
+    } catch (error) {
+        console.error('Error re-analyzing news:', error);
+        alert('Failed to re-analyze news articles');
     }
 }
 

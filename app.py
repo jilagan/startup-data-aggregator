@@ -5437,6 +5437,150 @@ def extract_investment_thesis_endpoint(company_id):
         if conn:
             conn.close()
 
+@app.route('/api/companies/<int:company_id>/reanalyze-news', methods=['POST'])
+def reanalyze_company_news(company_id):
+    """Re-analyze existing news articles for missed relationships"""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Get company and its news articles
+        cur.execute("SELECT name FROM companies WHERE id = %s", (company_id,))
+        company = cur.fetchone()
+        if not company:
+            return jsonify({'error': 'Company not found'}), 404
+        
+        cur.execute("""
+            SELECT id, title, summary, url
+            FROM news_articles
+            WHERE company_id = %s
+        """, (company_id,))
+        news_articles = cur.fetchall()
+        
+        if not news_articles:
+            return jsonify({'message': 'No news articles to analyze'}), 200
+        
+        # Use AI to detect relationships from all news summaries
+        from openai import OpenAI
+        import json
+        import os
+        
+        client = OpenAI(api_key=os.environ.get('OPENAI_API_KEY'))
+        
+        combined_text = "\n\n".join([f"{article['title']}\n{article['summary']}" for article in news_articles])
+        
+        response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": "Extract investment/acquisition relationships from news. Respond with JSON only."},
+                {"role": "user", "content": f"""Analyze these news articles about {company['name']} and extract ALL investment/acquisition relationships.
+
+Look for:
+- "Company X invested in Company Y"
+- "Company X led funding round for Company Y"  
+- "Company X acquired Company Y"
+- "Company X launched/founded Company Y"
+- "fresh funds from Company X"
+- "funding from Company X"
+
+=== NEWS ARTICLES ===
+{combined_text}
+
+Return JSON:
+{{"relationships": [{{"investor": "Company Name", "portfolio_company": "{company['name']}", "relationship_type": "investment|acquisition|founding"}}]}}"""}
+            ],
+            temperature=0,
+            max_tokens=2000,
+            response_format={"type": "json_object"}
+        )
+        
+        result = json.loads(response.choices[0].message.content)
+        relationships = result.get('relationships', [])
+        
+        relationships_created = []
+        
+        for rel in relationships:
+            investor_name = rel.get('investor')
+            rel_type = rel.get('relationship_type', 'investment')
+            
+            if not investor_name:
+                continue
+            
+            # Find or create investor company
+            cur.execute("""
+                SELECT id, name, entity_type FROM companies 
+                WHERE LOWER(name) LIKE LOWER(%s)
+                   OR LOWER(%s) = ANY(
+                       SELECT LOWER(alias) FROM unnest(aliases) AS alias
+                   )
+            """, (f"%{investor_name}%", investor_name))
+            investor = cur.fetchone()
+            
+            if not investor:
+                # Create investor company
+                entity_type = 'VC' if 'venture' in investor_name.lower() or 'capital' in investor_name.lower() else 'Venture Builder'
+                cur.execute("""
+                    INSERT INTO companies (name, entity_type, description_source)
+                    VALUES (%s, %s, %s) RETURNING id, name
+                """, (investor_name, [entity_type], 'News Re-analysis'))
+                investor = cur.fetchone()
+            
+            # Check if relationship already exists
+            cur.execute("""
+                SELECT id FROM vc_portfolio 
+                WHERE vc_id = %s AND startup_id = %s
+            """, (investor['id'], company_id))
+            
+            if not cur.fetchone():
+                # Create relationship
+                cur.execute("""
+                    INSERT INTO vc_portfolio (vc_id, startup_id)
+                    VALUES (%s, %s)
+                """, (investor['id'], company_id))
+                
+                # Log the relationship
+                cur.execute("""
+                    INSERT INTO change_logs (company_id, changed_by, change_description, old_values, new_values)
+                    VALUES (%s, %s, %s, %s, %s)
+                """, (
+                    investor['id'],
+                    'News Re-analysis',
+                    f'{rel_type.capitalize()} relationship with {company["name"]} detected from news',
+                    psycopg2.extras.Json({}),
+                    psycopg2.extras.Json({
+                        'relationship_type': rel_type,
+                        'investor': investor_name,
+                        'portfolio': company['name']
+                    })
+                ))
+                
+                relationships_created.append({
+                    'investor': investor_name,
+                    'portfolio': company['name'],
+                    'type': rel_type
+                })
+        
+        conn.commit()
+        
+        return jsonify({
+            'message': f'Re-analyzed {len(news_articles)} news articles',
+            'relationships_found': len(relationships_created),
+            'relationships': relationships_created
+        }), 200
+        
+    except Exception as e:
+        logger.error(f"Error re-analyzing news: {e}")
+        if conn:
+            conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
 @app.route('/api/people/<int:person_id>/extract-linkedin', methods=['POST'])
 def extract_person_linkedin(person_id):
     """Extract LinkedIn profile URL for a person using web search"""
