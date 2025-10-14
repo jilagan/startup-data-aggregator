@@ -314,7 +314,7 @@ def export_company_pdf(company_id):
                        FILTER (WHERE fr.id IS NOT NULL), '[]'::json) as funding_rounds,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', vc.id, 'name', vc.name, 'entity_type', vc.entity_type)) 
                        FILTER (WHERE vc.id IS NOT NULL AND 'Startup' = ANY(c.entity_type)), '[]'::json) as vcs,
-                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', pc.id, 'name', pc.name, 'entity_type', pc.entity_type)) 
+                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', pc.id, 'name', pc.name, 'description', pc.description, 'entity_type', pc.entity_type, 'sector', pc.sector)) 
                        FILTER (WHERE pc.id IS NOT NULL AND c.entity_type && ARRAY['VC', 'Angel']), '[]'::json) as portfolio_companies
             FROM companies c
             LEFT JOIN company_founders cfr ON c.id = cfr.company_id
@@ -394,6 +394,19 @@ def export_company_pdf(company_id):
             story.append(Paragraph(safe_xml_escape(company['description']), styles['BodyText']))
             story.append(Spacer(1, 12))
         
+        # Investment Thesis and Focus (for VCs/Angels)
+        if company.get('investment_thesis'):
+            entity_types = company.get('entity_type', ['Startup'])
+            if isinstance(entity_types, list):
+                is_vc_or_angel = any(et in ['VC', 'Angel'] for et in entity_types)
+            else:
+                is_vc_or_angel = entity_types in ['VC', 'Angel']
+            
+            if is_vc_or_angel:
+                story.append(Paragraph("INVESTMENT THESIS & FOCUS", heading_style))
+                story.append(Paragraph(safe_xml_escape(company['investment_thesis']), styles['BodyText']))
+                story.append(Spacer(1, 12))
+        
         # Basic Information
         story.append(Paragraph("BASIC INFORMATION", heading_style))
         info_data = []
@@ -424,20 +437,51 @@ def export_company_pdf(company_id):
             story.append(Spacer(1, 12))
         
         # Location
-        location_parts = []
-        if company.get('city'):
-            location_parts.append(safe_xml_escape(company['city']))
-        if company.get('country'):
-            location_parts.append(safe_xml_escape(company['country']))
-        if location_parts:
+        if company.get('address') or company.get('city') or company.get('country'):
             story.append(Paragraph("LOCATION", heading_style))
-            story.append(Paragraph(', '.join(location_parts), styles['BodyText']))
-            story.append(Spacer(1, 12))
+            location_data = []
+            
+            # Full address if available
+            if company.get('address'):
+                location_data.append(['Address:', safe_xml_escape(company['address'])])
+            
+            # City, Region, Country
+            location_parts = []
+            if company.get('city'):
+                location_parts.append(safe_xml_escape(company['city']))
+            if company.get('region'):
+                location_parts.append(safe_xml_escape(company['region']))
+            if company.get('country'):
+                location_parts.append(safe_xml_escape(company['country']))
+            if location_parts:
+                location_data.append(['City/Region/Country:', ', '.join(location_parts)])
+            
+            # Coordinates if available
+            if company.get('latitude') and company.get('longitude'):
+                location_data.append(['Coordinates:', f"{company['latitude']}, {company['longitude']}"])
+            
+            if location_data:
+                location_table = Table(location_data, colWidths=[2*inch, 4*inch])
+                location_table.setStyle(TableStyle([
+                    ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+                    ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
+                    ('FONTSIZE', (0, 0), (0, -1), 10),
+                    ('FONTSIZE', (1, 0), (1, -1), 11),
+                    ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+                    ('TEXTCOLOR', (0, 0), (0, -1), colors.HexColor('#6c757d')),
+                    ('TEXTCOLOR', (1, 0), (1, -1), colors.HexColor('#1a1a1a')),
+                ]))
+                story.append(location_table)
+                story.append(Spacer(1, 12))
         
         # Contact Information
         contact_info = []
         if company.get('email'):
             contact_info.append(['Email:', safe_xml_escape(company['email'])])
+        if company.get('phone'):
+            contact_info.append(['Phone:', safe_xml_escape(company['phone'])])
+        if company.get('website_url') and not any(info[0] == 'Website:' for info in info_data):
+            contact_info.append(['Website:', safe_xml_escape(company['website_url'])])
         if company.get('facebook_url'):
             contact_info.append(['Facebook:', safe_xml_escape(company['facebook_url'])])
         if company.get('linkedin_url'):
@@ -525,7 +569,142 @@ def export_company_pdf(company_id):
         if company.get('portfolio_companies') and len(company['portfolio_companies']) > 0 and company['portfolio_companies'][0].get('id'):
             story.append(Paragraph("PORTFOLIO COMPANIES", heading_style))
             for pc in company['portfolio_companies']:
-                story.append(Paragraph(f"• {safe_xml_escape(pc['name'])}", styles['BodyText']))
+                pc_text = f"<b>{safe_xml_escape(pc['name'])}</b>"
+                
+                # Add entity type
+                if pc.get('entity_type'):
+                    pc_type = pc['entity_type']
+                    if isinstance(pc_type, list):
+                        pc_type_text = ' + '.join(pc_type)
+                    else:
+                        pc_type_text = pc_type
+                    pc_text += f" ({safe_xml_escape(pc_type_text)})"
+                
+                story.append(Paragraph(pc_text, styles['BodyText']))
+                
+                # Add description if available
+                if pc.get('description'):
+                    desc_text = f"<i>{safe_xml_escape(pc['description'][:200])}{'...' if len(pc['description']) > 200 else ''}</i>"
+                    story.append(Paragraph(desc_text, styles['Normal']))
+                
+                # Add sector if available
+                if pc.get('sector'):
+                    sectors = ', '.join(pc['sector']) if isinstance(pc['sector'], list) else pc['sector']
+                    story.append(Paragraph(f"Sector: {safe_xml_escape(sectors)}", styles['Normal']))
+                
+                story.append(Spacer(1, 6))
+            story.append(Spacer(1, 6))
+        
+        # VC-Specific Statistics (for VCs/Angels)
+        entity_types = company.get('entity_type', ['Startup'])
+        if isinstance(entity_types, list):
+            is_vc_or_angel = any(et in ['VC', 'Angel'] for et in entity_types)
+        else:
+            is_vc_or_angel = entity_types in ['VC', 'Angel']
+        
+        if is_vc_or_angel and (company.get('aum') or company.get('fund_size') or company.get('check_size') or 
+                               company.get('investment_stages') or company.get('geographic_focus') or 
+                               company.get('investments_per_year') or company.get('exit_count') or company.get('notable_exits')):
+            story.append(Paragraph("VC/ANGEL INVESTOR STATISTICS", heading_style))
+            
+            vc_stats = []
+            if company.get('aum'):
+                vc_stats.append(['Assets Under Management:', safe_xml_escape(company['aum'])])
+            if company.get('fund_size'):
+                vc_stats.append(['Fund Size:', safe_xml_escape(company['fund_size'])])
+            if company.get('check_size'):
+                vc_stats.append(['Typical Check Size:', safe_xml_escape(company['check_size'])])
+            if company.get('investments_per_year'):
+                vc_stats.append(['Investments Per Year:', safe_xml_escape(str(company['investments_per_year']))])
+            if company.get('exit_count'):
+                vc_stats.append(['Total Exits:', safe_xml_escape(str(company['exit_count']))])
+            if company.get('investment_stages'):
+                stages = ', '.join(company['investment_stages']) if isinstance(company['investment_stages'], list) else company['investment_stages']
+                vc_stats.append(['Investment Stages:', safe_xml_escape(stages)])
+            if company.get('geographic_focus'):
+                geo = ', '.join(company['geographic_focus']) if isinstance(company['geographic_focus'], list) else company['geographic_focus']
+                vc_stats.append(['Geographic Focus:', safe_xml_escape(geo)])
+            
+            if vc_stats:
+                vc_table = Table(vc_stats, colWidths=[2*inch, 4*inch])
+                vc_table.setStyle(TableStyle([
+                    ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+                    ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
+                    ('FONTSIZE', (0, 0), (0, -1), 10),
+                    ('FONTSIZE', (1, 0), (1, -1), 11),
+                    ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+                    ('TEXTCOLOR', (0, 0), (0, -1), colors.HexColor('#6c757d')),
+                    ('TEXTCOLOR', (1, 0), (1, -1), colors.HexColor('#1a1a1a')),
+                ]))
+                story.append(vc_table)
+            
+            # Notable exits as a list
+            if company.get('notable_exits') and len(company['notable_exits']) > 0:
+                story.append(Spacer(1, 6))
+                story.append(Paragraph("<b>Notable Exits:</b>", styles['BodyText']))
+                for exit_item in company['notable_exits']:
+                    story.append(Paragraph(f"• {safe_xml_escape(exit_item)}", styles['Normal']))
+            
+            story.append(Spacer(1, 12))
+        
+        # Business Intelligence Sections
+        # Mission Statement
+        if company.get('mission'):
+            story.append(Paragraph("MISSION STATEMENT", heading_style))
+            story.append(Paragraph(safe_xml_escape(company['mission']), styles['BodyText']))
+            story.append(Spacer(1, 12))
+        
+        # Vision Statement
+        if company.get('vision'):
+            story.append(Paragraph("VISION STATEMENT", heading_style))
+            story.append(Paragraph(safe_xml_escape(company['vision']), styles['BodyText']))
+            story.append(Spacer(1, 12))
+        
+        # Financial Highlights
+        if company.get('financial_highlights'):
+            story.append(Paragraph("FINANCIAL HIGHLIGHTS", heading_style))
+            fin_highlights = company['financial_highlights']
+            if isinstance(fin_highlights, dict):
+                for key, value in fin_highlights.items():
+                    story.append(Paragraph(f"<b>{safe_xml_escape(key.replace('_', ' ').title())}:</b> {safe_xml_escape(str(value))}", styles['BodyText']))
+            else:
+                story.append(Paragraph(safe_xml_escape(str(fin_highlights)), styles['BodyText']))
+            story.append(Spacer(1, 12))
+        
+        # Board of Directors
+        if company.get('board_members') and len(company['board_members']) > 0:
+            story.append(Paragraph("BOARD OF DIRECTORS", heading_style))
+            for board_member in company['board_members']:
+                if isinstance(board_member, dict):
+                    member_text = f"<b>{safe_xml_escape(board_member.get('name', 'Unknown'))}</b>"
+                    if board_member.get('title'):
+                        member_text += f" - {safe_xml_escape(board_member['title'])}"
+                    story.append(Paragraph(member_text, styles['BodyText']))
+                    if board_member.get('background'):
+                        story.append(Paragraph(f"<i>{safe_xml_escape(board_member['background'])}</i>", styles['Normal']))
+                else:
+                    story.append(Paragraph(f"• {safe_xml_escape(str(board_member))}", styles['BodyText']))
+                story.append(Spacer(1, 4))
+            story.append(Spacer(1, 8))
+        
+        # Top Customers/Clients
+        if company.get('top_customers') and len(company['top_customers']) > 0:
+            story.append(Paragraph("TOP CUSTOMERS/CLIENTS", heading_style))
+            customers = ', '.join(company['top_customers']) if isinstance(company['top_customers'], list) else company['top_customers']
+            story.append(Paragraph(safe_xml_escape(customers), styles['BodyText']))
+            story.append(Spacer(1, 12))
+        
+        # Strategic Partnerships
+        if company.get('partnerships') and len(company['partnerships']) > 0:
+            story.append(Paragraph("STRATEGIC PARTNERSHIPS", heading_style))
+            partnerships = ', '.join(company['partnerships']) if isinstance(company['partnerships'], list) else company['partnerships']
+            story.append(Paragraph(safe_xml_escape(partnerships), styles['BodyText']))
+            story.append(Spacer(1, 12))
+        
+        # Target Market
+        if company.get('target_market'):
+            story.append(Paragraph("TARGET MARKET", heading_style))
+            story.append(Paragraph(safe_xml_escape(company['target_market']), styles['BodyText']))
             story.append(Spacer(1, 12))
         
         # Build PDF
