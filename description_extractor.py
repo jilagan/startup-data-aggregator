@@ -2,6 +2,10 @@ import os
 import requests
 from bs4 import BeautifulSoup
 from openai import OpenAI
+import urllib3
+
+# Suppress SSL warnings when we intentionally disable verification
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 # the newest OpenAI model is "gpt-5" which was released August 7, 2025.
 # do not change this unless explicitly requested by the user
@@ -25,8 +29,16 @@ def extract_title_from_website(url):
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
         }
-        response = requests.get(url, headers=headers, timeout=10)
-        response.raise_for_status()
+        
+        # Try with SSL verification first
+        try:
+            response = requests.get(url, headers=headers, timeout=10, verify=True)
+            response.raise_for_status()
+        except requests.exceptions.SSLError:
+            # Retry without SSL verification if SSL error occurs
+            print(f"SSL error for {url}, retrying without verification...")
+            response = requests.get(url, headers=headers, timeout=10, verify=False)
+            response.raise_for_status()
         
         soup = BeautifulSoup(response.text, 'html.parser')
         
@@ -58,8 +70,16 @@ def extract_text_from_website(url, prioritize_section=None):
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
         }
-        response = requests.get(url, headers=headers, timeout=10)
-        response.raise_for_status()
+        
+        # Try with SSL verification first
+        try:
+            response = requests.get(url, headers=headers, timeout=10, verify=True)
+            response.raise_for_status()
+        except requests.exceptions.SSLError:
+            # Retry without SSL verification if SSL error occurs
+            print(f"SSL error for {url}, retrying without verification...")
+            response = requests.get(url, headers=headers, timeout=10, verify=False)
+            response.raise_for_status()
         
         soup = BeautifulSoup(response.text, 'html.parser')
         
