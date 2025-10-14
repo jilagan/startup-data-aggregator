@@ -1531,8 +1531,9 @@ Rules:
 - For relationships:
   * "investment": VC/Angel invested in startup (company_a = investor, company_b = startup)
   * "acquisition": Company A acquired/bought Company B (company_a = acquirer, company_b = acquired)
-  * "partnership": Company A partnered with Company B (must have explicit partnership language like "partnered", "alliance", "collaboration")
-- BOTH companies in a relationship MUST be extracted as separate entities
+  * "partnership": Company A partnered with Company B - MUST have explicit partnership language ("partnered with", "strategic partnership", "alliance", "collaboration agreement")
+- CRITICAL: BOTH companies in ANY relationship (investment, acquisition, OR partnership) MUST be extracted as SEPARATE entities in the companies array
+- Example: If "Transcelestial partnered with Finsi" → extract BOTH Transcelestial AND Finsi in companies array, PLUS add partnership in relationships array
 - Use empty array [] for relationships if none found
 - Extract financial data, board members, customers, partnerships, mission/vision ONLY if explicitly mentioned in the article
 - For VC/investor entities, extract vc_stats ONLY if explicitly mentioned. Leave all vc_stats fields null for non-VC entities
@@ -1728,8 +1729,9 @@ Rules:
 - For relationships:
   * "investment": VC/Angel invested in startup (company_a = investor, company_b = startup)
   * "acquisition": Company A acquired/bought Company B (company_a = acquirer, company_b = acquired)
-  * "partnership": Company A partnered with Company B (must have explicit partnership language like "partnered", "alliance", "collaboration")
-- BOTH companies in a relationship MUST be extracted as separate entities
+  * "partnership": Company A partnered with Company B - MUST have explicit partnership language ("partnered with", "strategic partnership", "alliance", "collaboration agreement")
+- CRITICAL: BOTH companies in ANY relationship (investment, acquisition, OR partnership) MUST be extracted as SEPARATE entities in the companies array
+- Example: If "Transcelestial partnered with Finsi" → extract BOTH Transcelestial AND Finsi in companies array, PLUS add partnership in relationships array
 - Use empty array [] for relationships if none found
 - Extract financial data, board members, customers, partnerships, mission/vision ONLY if explicitly mentioned in the article
 - For VC/investor entities, extract vc_stats ONLY if explicitly mentioned. Leave all vc_stats fields null for non-VC entities
