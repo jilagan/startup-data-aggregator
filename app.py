@@ -104,6 +104,16 @@ def is_valid_founder_name(name):
     
     return True
 
+def save_extraction_source(cur, company_id, source_url, source_title, source_type, extracted_by):
+    """Save extraction source to tracking table"""
+    try:
+        cur.execute("""
+            INSERT INTO extraction_sources (company_id, source_url, source_title, source_type, extracted_by)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (company_id, source_url, source_title, source_type, extracted_by))
+    except Exception as e:
+        logger.error(f"Error saving extraction source: {e}")
+
 def convert_to_date(date_value):
     """Convert various date formats to PostgreSQL-compatible date string"""
     if date_value is None:
@@ -2677,6 +2687,14 @@ def extract_from_article():
                     ))
                     print(f"🛡️ VALIDATION COMPLETE: Auto-linked {len(people_auto_linked)} people to {primary_company_name}")
             
+            # Save extraction sources for all companies (created and skipped)
+            article_title = extraction_result.get('article_title', article_url.split('/')[-1] if article_url else 'Article')
+            for company in created_companies:
+                save_extraction_source(cur, company['id'], article_url, article_title, 'article_url', changed_by)
+            for company in skipped_companies:
+                if 'id' in company:
+                    save_extraction_source(cur, company['id'], article_url, article_title, 'article_url', changed_by)
+            
             conn.commit()
             
             return jsonify({
@@ -2990,6 +3008,14 @@ If no authors section exists, return empty array.
                             'acquired': acquired_name,
                             'type': relationship_type
                         })
+            
+            # Save extraction sources for all companies (created and skipped)
+            text_preview = article_text[:100] + '...' if len(article_text) > 100 else article_text
+            for company in created_companies:
+                save_extraction_source(cur, company['id'], 'pasted_text', f"Text: {text_preview}", 'pasted_text', changed_by)
+            for company in skipped_companies:
+                if 'id' in company:
+                    save_extraction_source(cur, company['id'], 'pasted_text', f"Text: {text_preview}", 'pasted_text', changed_by)
             
             conn.commit()
             
@@ -3468,6 +3494,14 @@ If no authors section exists, return empty array.
                             'acquired': acquired_name,
                             'type': relationship_type
                         })
+            
+            # Save extraction sources for all companies (created and skipped)
+            text_preview = extracted_text[:100] + '...' if len(extracted_text) > 100 else extracted_text
+            for company in created_companies:
+                save_extraction_source(cur, company['id'], 'screenshot', f"Screenshot: {text_preview}", 'screenshot', changed_by)
+            for company in skipped_companies:
+                if 'id' in company:
+                    save_extraction_source(cur, company['id'], 'screenshot', f"Screenshot: {text_preview}", 'screenshot', changed_by)
             
             conn.commit()
             
@@ -4126,6 +4160,14 @@ If no "About the Authors" section exists, return empty array."""
                             'portfolio': portfolio_name,
                             'type': rel_type
                         })
+            
+            # Save extraction sources for all companies (created and skipped)
+            pdf_preview = extracted_pdf_text[:100] + '...' if len(extracted_pdf_text) > 100 else extracted_pdf_text
+            for company in created_companies:
+                save_extraction_source(cur, company['id'], 'pdf_document', f"PDF ({page_count} pages): {pdf_preview}", 'pdf', changed_by)
+            for company in skipped_companies:
+                if 'id' in company:
+                    save_extraction_source(cur, company['id'], 'pdf_document', f"PDF ({page_count} pages): {pdf_preview}", 'pdf', changed_by)
             
             conn.commit()
             
