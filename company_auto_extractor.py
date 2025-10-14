@@ -6,7 +6,7 @@ import json
 import re
 from urllib.parse import urlparse
 from url_validator import validate_url_safe
-from description_extractor import extract_text_from_website
+from description_extractor import extract_text_from_website, extract_title_from_website
 
 def get_client():
     """Get OpenAI client - uses user's API key if available, otherwise Replit integration"""
@@ -1442,6 +1442,8 @@ def extract_companies_with_ai(article_text, source_url='pasted_text'):
 Article:
 {article_text[:8000]}
 
+FIRST, extract the article title (the headline or main title of this content).
+
 For EACH company that has a SIGNIFICANT role in the article, extract:
 1. Company name
 2. Entity type (Startup, VC, or Angel)
@@ -1470,6 +1472,7 @@ IMPORTANT - Only extract companies if they:
 
 Return JSON:
 {{
+    "article_title": "The title/headline of the article",
     "companies": [
         {{
             "name": "Company Name",
@@ -1566,11 +1569,13 @@ Return valid JSON only."""
             # Old format: direct array of companies (backward compatibility)
             companies = data
             relationships = []
+            article_title = None
         elif isinstance(data, dict) and 'companies' in data:
             # New format: object with companies array and optional relationships
             companies = data['companies']
             # Support both old "acquisitions" and new "relationships" keys
             relationships = data.get('relationships', data.get('acquisitions', []))
+            article_title = data.get('article_title')
         else:
             return {"error": "AI returned invalid format"}
         
@@ -1580,6 +1585,7 @@ Return valid JSON only."""
         return {
             "companies": companies,
             "relationships": relationships,
+            "article_title": article_title,
             "total_found": len(companies),
             "source": source_url
         }
@@ -1598,6 +1604,11 @@ def extract_companies_from_article(article_url):
     is_valid, error_msg = validate_url_safe(article_url)
     if not is_valid:
         return {"error": error_msg}
+    
+    # Extract title from article
+    article_title = extract_title_from_website(article_url)
+    if not article_title:
+        article_title = article_url.split('/')[-1] or 'Article'
     
     # Extract text from article
     article_text = extract_text_from_website(article_url)
@@ -1778,6 +1789,7 @@ Return valid JSON only."""
             "companies": companies,
             "acquisitions": acquisitions,
             "article_url": article_url,
+            "article_title": article_title,
             "total_found": len(companies),
             "primary_company": {
                 "id": primary_company_id,

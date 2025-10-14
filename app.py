@@ -3231,12 +3231,13 @@ If no authors section exists, return empty array.
                         })
             
             # Save extraction sources for all companies (created and skipped)
-            text_preview = article_text[:100] + '...' if len(article_text) > 100 else article_text
+            # Extract title from the extraction result (AI can infer it) or use first line as fallback
+            text_title = extraction_result.get('article_title', article_text.split('\n')[0][:100] if article_text else 'Pasted Text')
             for company in created_companies:
-                save_extraction_source(cur, company['id'], 'pasted_text', f"Text: {text_preview}", 'pasted_text', changed_by)
+                save_extraction_source(cur, company['id'], 'pasted_text', text_title, 'pasted_text', changed_by)
             for company in skipped_companies:
                 if 'id' in company:
-                    save_extraction_source(cur, company['id'], 'pasted_text', f"Text: {text_preview}", 'pasted_text', changed_by)
+                    save_extraction_source(cur, company['id'], 'pasted_text', text_title, 'pasted_text', changed_by)
             
             conn.commit()
             
@@ -3717,12 +3718,13 @@ If no authors section exists, return empty array.
                         })
             
             # Save extraction sources for all companies (created and skipped)
-            text_preview = extracted_text[:100] + '...' if len(extracted_text) > 100 else extracted_text
+            # Extract title from the extraction result (AI can infer it) or use first line as fallback
+            screenshot_title = extraction_result.get('article_title', extracted_text.split('\n')[0][:100] if extracted_text else 'Screenshot OCR')
             for company in created_companies:
-                save_extraction_source(cur, company['id'], 'screenshot', f"Screenshot: {text_preview}", 'screenshot', changed_by)
+                save_extraction_source(cur, company['id'], 'screenshot', screenshot_title, 'screenshot', changed_by)
             for company in skipped_companies:
                 if 'id' in company:
-                    save_extraction_source(cur, company['id'], 'screenshot', f"Screenshot: {text_preview}", 'screenshot', changed_by)
+                    save_extraction_source(cur, company['id'], 'screenshot', screenshot_title, 'screenshot', changed_by)
             
             conn.commit()
             
@@ -4383,12 +4385,13 @@ If no "About the Authors" section exists, return empty array."""
                         })
             
             # Save extraction sources for all companies (created and skipped)
-            pdf_preview = extracted_pdf_text[:100] + '...' if len(extracted_pdf_text) > 100 else extracted_pdf_text
+            # Extract title from the extraction result (AI can infer it) or use first line as fallback
+            pdf_title = extraction_result.get('article_title', extracted_pdf_text.split('\n')[0][:100] if extracted_pdf_text else f'PDF ({page_count} pages)')
             for company in created_companies:
-                save_extraction_source(cur, company['id'], 'pdf_document', f"PDF ({page_count} pages): {pdf_preview}", 'pdf', changed_by)
+                save_extraction_source(cur, company['id'], 'pdf_document', pdf_title, 'pdf', changed_by)
             for company in skipped_companies:
                 if 'id' in company:
-                    save_extraction_source(cur, company['id'], 'pdf_document', f"PDF ({page_count} pages): {pdf_preview}", 'pdf', changed_by)
+                    save_extraction_source(cur, company['id'], 'pdf_document', pdf_title, 'pdf', changed_by)
             
             conn.commit()
             

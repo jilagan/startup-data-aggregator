@@ -14,6 +14,37 @@ openai_client = OpenAI(
     base_url=AI_INTEGRATIONS_OPENAI_BASE_URL
 )
 
+def extract_title_from_website(url):
+    """Extract the title from a website URL."""
+    try:
+        blocked_domains = ['crunchbase.com', 'tracxn.com']
+        
+        if any(domain in url.lower() for domain in blocked_domains):
+            return None
+        
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        }
+        response = requests.get(url, headers=headers, timeout=10)
+        response.raise_for_status()
+        
+        soup = BeautifulSoup(response.text, 'html.parser')
+        
+        # Try to get the title tag
+        if soup.title and soup.title.string:
+            return soup.title.string.strip()
+        
+        # Try og:title meta tag as fallback
+        og_title = soup.find('meta', property='og:title')
+        if og_title and og_title.get('content'):
+            return og_title['content'].strip()
+        
+        # Return URL as last resort
+        return url.split('/')[-1] or url
+    except Exception as e:
+        print(f"Error extracting title from {url}: {e}")
+        return url.split('/')[-1] or url
+
 def extract_text_from_website(url, prioritize_section=None):
     """Extract text content from a website URL, optionally prioritizing specific sections."""
     try:
