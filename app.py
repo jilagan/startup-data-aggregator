@@ -237,9 +237,9 @@ def get_company(company_id):
                        'currency', fr.currency, 'round_date', fr.round_date, 'investors', fr.investors)) 
                        FILTER (WHERE fr.id IS NOT NULL), '[]'::json) as funding_rounds,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', vc.id, 'name', vc.name, 'entity_type', vc.entity_type, 'website_url', vc.website_url)) 
-                       FILTER (WHERE vc.id IS NOT NULL AND 'Startup' = ANY(c.entity_type)), '[]'::json) as vcs,
-                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', pc.id, 'name', pc.name, 'sector', pc.sector, 'website_url', pc.website_url, 'description', pc.description)) 
-                       FILTER (WHERE pc.id IS NOT NULL AND c.entity_type && ARRAY['VC', 'Angel']), '[]'::json) as portfolio_companies
+                       FILTER (WHERE vc.id IS NOT NULL), '[]'::json) as vcs,
+                   COALESCE(json_agg(DISTINCT jsonb_build_object('id', pc.id, 'name', pc.name, 'sector', pc.sector, 'website_url', pc.website_url, 'description', pc.description, 'entity_type', pc.entity_type)) 
+                       FILTER (WHERE pc.id IS NOT NULL), '[]'::json) as portfolio_companies
             FROM companies c
             LEFT JOIN company_founders cfr ON c.id = cfr.company_id
             LEFT JOIN co_founders cf ON cfr.founder_id = cf.id
@@ -313,9 +313,9 @@ def export_company_pdf(company_id):
                        'currency', fr.currency, 'round_date', fr.round_date, 'investors', fr.investors)) 
                        FILTER (WHERE fr.id IS NOT NULL), '[]'::json) as funding_rounds,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', vc.id, 'name', vc.name, 'entity_type', vc.entity_type)) 
-                       FILTER (WHERE vc.id IS NOT NULL AND 'Startup' = ANY(c.entity_type)), '[]'::json) as vcs,
+                       FILTER (WHERE vc.id IS NOT NULL), '[]'::json) as vcs,
                    COALESCE(json_agg(DISTINCT jsonb_build_object('id', pc.id, 'name', pc.name, 'description', pc.description, 'entity_type', pc.entity_type, 'sector', pc.sector)) 
-                       FILTER (WHERE pc.id IS NOT NULL AND c.entity_type && ARRAY['VC', 'Angel']), '[]'::json) as portfolio_companies
+                       FILTER (WHERE pc.id IS NOT NULL), '[]'::json) as portfolio_companies
             FROM companies c
             LEFT JOIN company_founders cfr ON c.id = cfr.company_id
             LEFT JOIN co_founders cf ON cfr.founder_id = cf.id

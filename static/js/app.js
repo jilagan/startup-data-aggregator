@@ -425,9 +425,14 @@ async function showCompanyDetails(companyId) {
         }
         
         if (company.vcs && company.vcs.length > 0 && company.vcs[0].id) {
+            // Context-aware label based on entity type
+            const investorsLabel = entityTypes.includes('Startup') ? 'Investors' : 
+                                 entityTypes.includes('Ecosystem Builder') ? 'Partners & Supporters' :
+                                 'Investors & Partners';
+            
             detailsHTML += `
                 <div class="detail-section">
-                    <h4>Investors</h4>
+                    <h4>${investorsLabel}</h4>
                     <ul class="vc-list">
                         ${company.vcs.map(vc => {
                             const isAngel = Array.isArray(vc.entity_type) ? vc.entity_type.includes('Angel') : vc.entity_type === 'Angel';
@@ -444,33 +449,35 @@ async function showCompanyDetails(companyId) {
             `;
         }
         
-        if (entityTypes.includes('VC') || entityTypes.includes('Angel')) {
+        if (company.portfolio_companies && company.portfolio_companies.length > 0 && company.portfolio_companies[0].id) {
+            // Context-aware label based on entity type
+            const portfolioLabel = entityTypes.includes('VC') || entityTypes.includes('Angel') ? 'Portfolio Companies' :
+                                 entityTypes.includes('Ecosystem Builder') ? 'Supported Companies' :
+                                 entityTypes.includes('Incubator') || entityTypes.includes('Accelerator') ? 'Portfolio Companies' :
+                                 'Related Companies';
+            
             detailsHTML += `
                 <div class="enrich-section">
                     <h4>
-                        💼 Portfolio Companies
-                        ${company.website_url ? `<button onclick="refreshPortfolio(${company.id})" class="btn btn-enrich">🔄 Refresh</button>` : ''}
+                        💼 ${portfolioLabel}
+                        ${company.website_url && (entityTypes.includes('VC') || entityTypes.includes('Angel')) ? `<button onclick="refreshPortfolio(${company.id})" class="btn btn-enrich">🔄 Refresh</button>` : ''}
                     </h4>
-            `;
-            
-            if (company.portfolio_companies && company.portfolio_companies.length > 0 && company.portfolio_companies[0].id) {
-                detailsHTML += `
                     <ul class="vc-list">
-                        ${company.portfolio_companies.map(pc => `
-                            <li>
-                                <strong>🚀 <a href="#" onclick="showCompanyDetails(${pc.id}); return false;" style="color: inherit; text-decoration: underline;">${pc.name}</a></strong>
-                                ${pc.sector ? ` - ${Array.isArray(pc.sector) ? pc.sector.join(', ') : pc.sector}` : ''}
-                                ${pc.description ? `<br><small>${pc.description.substring(0, 100)}${pc.description.length > 100 ? '...' : ''}</small>` : ''}
-                                ${pc.website_url ? `<br><a href="${pc.website_url}" target="_blank">${pc.website_url}</a>` : ''}
-                            </li>
-                        `).join('')}
+                        ${company.portfolio_companies.map(pc => {
+                            const pcEntityTypeDisplay = Array.isArray(pc.entity_type) ? pc.entity_type.join(' + ') : pc.entity_type;
+                            return `
+                                <li>
+                                    <strong>🚀 <a href="#" onclick="showCompanyDetails(${pc.id}); return false;" style="color: inherit; text-decoration: underline;">${pc.name}</a></strong> (${pcEntityTypeDisplay})
+                                    ${pc.sector ? ` - ${Array.isArray(pc.sector) ? pc.sector.join(', ') : pc.sector}` : ''}
+                                    ${pc.description ? `<br><small>${pc.description.substring(0, 100)}${pc.description.length > 100 ? '...' : ''}</small>` : ''}
+                                    ${pc.website_url ? `<br><a href="${pc.website_url}" target="_blank">${pc.website_url}</a>` : ''}
+                                </li>
+                            `;
+                        }).join('')}
                     </ul>
-                `;
-            } else {
-                detailsHTML += '<p>No portfolio companies listed</p>';
-            }
-            
-            detailsHTML += '<small>Extracts portfolio from VC website and news articles using AI</small></div>';
+                    ${entityTypes.includes('VC') || entityTypes.includes('Angel') ? '<small>Extracts portfolio from VC website and news articles using AI</small>' : ''}
+                </div>
+            `;
         }
         
         // Funding Rounds Section
