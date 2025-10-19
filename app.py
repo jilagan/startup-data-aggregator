@@ -5830,34 +5830,25 @@ def extract_person_linkedin(person_id):
         
         logger.info(f"Searching for LinkedIn: {search_query}")
         
-        # Use Brave Search API
+        # Use smart search (Perplexity primary, Brave fallback)
         try:
-            response = requests.get(
-                "https://api.search.brave.com/res/v1/web/search",
-                headers={
-                    "Accept": "application/json",
-                    "X-Subscription-Token": os.environ.get("BRAVE_SEARCH_API_KEY", "")
-                },
-                params={
-                    "q": search_query,
-                    "count": 10
-                },
-                timeout=10
-            )
+            from perplexity_search import smart_web_search
+            results = smart_web_search(search_query, count=10)
             
-            if response.status_code == 200:
-                results = response.json()
-                linkedin_url = None
-                
-                # Look for LinkedIn URLs in search results
-                for result in results.get("web", {}).get("results", []):
-                    url = result.get("url", "")
-                    if "linkedin.com/in/" in url.lower():
-                        linkedin_url = url
-                        break
-                
-                if not linkedin_url:
-                    return jsonify({'error': 'LinkedIn profile not found in search results'}), 404
+            linkedin_url = None
+            
+            # Handle both 'web' (Brave format) and 'results' (converted Perplexity format)
+            result_list = results.get("web", {}).get("results", []) or results.get("results", [])
+            
+            # Look for LinkedIn URLs in search results
+            for result in result_list:
+                url = result.get("url", "")
+                if "linkedin.com/in/" in url.lower():
+                    linkedin_url = url
+                    break
+            
+            if not linkedin_url:
+                return jsonify({'error': 'LinkedIn profile not found in search results'}), 404
                 
                 # Update database
                 cur.execute("""

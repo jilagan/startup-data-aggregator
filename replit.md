@@ -22,7 +22,7 @@ None specified yet.
 - **Frontend**: HTML templates, CSS, and client-side JavaScript.
 - **Database**: PostgreSQL with a unified `companies` table supporting multiple `entity_type` (text array) and `aliases` (text array). Includes tables for `co_founders`, `funding_rounds`, `change_logs`, and `news_articles`.
 - **Key Features**:
-  - **AI-Powered Data Extraction**: Extracts descriptions, founders, investors, funding, valuations, contact information, and sectors from articles, websites, and Wikipedia with multi-source fallbacks (Website → Web Search → News). Includes automatic founding year extraction from news. Web searches include website domain to disambiguate generic company names (prevents confusion for names like "Honest", "Simple", etc.).
+  - **AI-Powered Data Extraction**: Extracts descriptions, founders, investors, funding, valuations, contact information, and sectors from articles, websites, and Wikipedia with multi-source fallbacks (Website → Web Search → News). Includes automatic founding year extraction from news. Web searches include website domain to disambiguate generic company names (prevents confusion for names like "Honest", "Simple", etc.). Uses smart search system with Perplexity API as primary (AI-powered, citation-backed) and Brave Search as fallback for reliability.
   - **Multi-Entity-Type System**: Companies can have multiple entity types (e.g., {Startup, VC}), with UI displaying "Startup + VC" badges. Supported entity types: Startup, VC, Angel, Ecosystem Builder, Incubator, Accelerator, Venture Builder, University, Government.
   - **Alias Tracking**: Prevents re-extraction of merged/deleted companies by checking `name` and `aliases`.
   - **Comprehensive Search & Filtering**: Filters by entity type, sector, funding stage, and full-text search.
@@ -65,6 +65,7 @@ None specified yet.
 - **OpenAI API**: For AI-powered extraction and Vision API for screenshot OCR.
 - **BeautifulSoup**: For web scraping.
 - **Playwright + Chromium**: For screenshot capture and headless browser automation.
-- **Brave Search API**: For web searches and news extraction.
+- **Perplexity Search API**: Primary AI-powered search engine for web and news searches with citation tracking (falls back to Brave Search if unavailable).
+- **Brave Search API**: Fallback search engine for web searches and news extraction.
 - **TechCrunch RSS feeds**: For news scraping.
 - **Philippine VC Portfolios**: Specific websites for portfolio scraping.

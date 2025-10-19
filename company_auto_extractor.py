@@ -7,6 +7,7 @@ import re
 from urllib.parse import urlparse
 from url_validator import validate_url_safe
 from description_extractor import extract_text_from_website, extract_title_from_website
+from perplexity_search import smart_web_search, smart_news_search
 
 def get_client():
     """Get OpenAI client - uses user's API key if available, otherwise Replit integration"""
@@ -39,38 +40,29 @@ def search_company(partial_name, context=""):
     print(f"Searching for: {search_query}")
     
     try:
-        response = requests.get(
-            "https://api.search.brave.com/res/v1/web/search",
-            headers={
-                "Accept": "application/json",
-                "X-Subscription-Token": os.environ.get("BRAVE_SEARCH_API_KEY", "")
-            },
-            params={
-                "q": search_query,
-                "count": 20
-            },
-            timeout=10
-        )
+        # Use smart search (Perplexity primary, Brave fallback)
+        results = smart_web_search(search_query, count=20)
         
-        if response.status_code == 200:
-            results = response.json()
-            search_results = []
-            wikipedia_results = []
+        search_results = []
+        wikipedia_results = []
+        
+        # Handle both 'web' (Brave format) and 'results' (converted Perplexity format)
+        result_list = results.get("web", {}).get("results", []) or results.get("results", [])
+        
+        for result in result_list:
+            result_data = {
+                "title": result.get("title"),
+                "url": result.get("url"),
+                "description": result.get("description")
+            }
             
-            for result in results.get("web", {}).get("results", []):
-                result_data = {
-                    "title": result.get("title"),
-                    "url": result.get("url"),
-                    "description": result.get("description")
-                }
-                
-                if 'wikipedia.org' in result.get("url", "").lower():
-                    wikipedia_results.append(result_data)
-                else:
-                    search_results.append(result_data)
-            
-            combined_results = wikipedia_results[:3] + search_results[:7]
-            return combined_results[:10]
+            if 'wikipedia.org' in result.get("url", "").lower():
+                wikipedia_results.append(result_data)
+            else:
+                search_results.append(result_data)
+        
+        combined_results = wikipedia_results[:3] + search_results[:7]
+        return combined_results[:10]
     except Exception as e:
         print(f"Search failed: {e}")
     
@@ -218,52 +210,39 @@ def extract_company_news(company_name, entity_type='Startup', limit=10, website_
     print(f"Searching news for: {search_query}")
     
     try:
-        # Build params - no freshness restriction for broader 5-year coverage, but sort by date
-        params = {
-            "q": search_query,
-            "count": limit,
-            "sort": "date"  # Sort by date descending (newest first)
-        }
+        # Use smart news search (Perplexity primary, Brave fallback)
+        results = smart_news_search(search_query, count=limit, days_back=1825)
         
-        response = requests.get(
-            "https://api.search.brave.com/res/v1/news/search",
-            headers={
-                "Accept": "application/json",
-                "X-Subscription-Token": os.environ.get("BRAVE_SEARCH_API_KEY", "")
-            },
-            params=params,
-            timeout=10
-        )
+        articles = []
         
-        if response.status_code == 200:
-            results = response.json()
-            articles = []
+        # Handle both formats - Brave 'results' array and converted Perplexity format
+        result_list = results.get("results", [])
+        
+        for result in result_list:
+            article_url = result.get("url")
             
-            for result in results.get("results", []):
-                article_url = result.get("url")
-                
-                # Fetch full article content
-                full_content = ""
-                try:
-                    article_text = extract_text_from_website(article_url)
-                    if article_text:
-                        full_content = article_text[:20000]  # Store up to 20k chars
-                except Exception as e:
-                    print(f"Could not fetch full content from {article_url}: {e}")
-                
-                article = {
-                    "title": result.get("title"),
-                    "url": article_url,
-                    "description": result.get("description"),
-                    "summary": result.get("description"),  # Brief summary
-                    "content": full_content,  # Full article text
-                    "age": result.get("age"),
-                    "source": result.get("meta_url", {}).get("hostname", "")
-                }
-                articles.append(article)
+            # Fetch full article content
+            full_content = ""
+            try:
+                article_text = extract_text_from_website(article_url)
+                if article_text:
+                    full_content = article_text[:20000]  # Store up to 20k chars
+            except Exception as e:
+                print(f"Could not fetch full content from {article_url}: {e}")
             
-            print(f"Found {len(articles)} news articles")
-            return articles
+            article = {
+                "title": result.get("title"),
+                "url": article_url,
+                "description": result.get("description"),
+                "summary": result.get("description"),  # Brief summary
+                "content": full_content,  # Full article text
+                "age": result.get("age"),
+                "source": result.get("meta_url", {}).get("hostname", "") if result.get("meta_url") else ""
+            }
+            articles.append(article)
+        
+        print(f"Found {len(articles)} news articles")
+        return articles
             
     except Exception as e:
         print(f"News search failed: {e}")
@@ -1094,44 +1073,35 @@ def search_for_web_results(company_name, context="", result_count=8):
     print(f"Web searching for: {search_query}")
     
     try:
-        response = requests.get(
-            "https://api.search.brave.com/res/v1/web/search",
-            headers={
-                "Accept": "application/json",
-                "X-Subscription-Token": os.environ.get("BRAVE_SEARCH_API_KEY", "")
-            },
-            params={
-                "q": search_query,
-                "count": result_count
-            },
-            timeout=10
-        )
+        # Use smart search (Perplexity primary, Brave fallback)
+        results = smart_web_search(search_query, count=result_count)
         
-        if response.status_code == 200:
-            results = response.json()
-            search_results = []
+        search_results = []
+        
+        # Blocked domains to skip
+        blocked_domains = ['crunchbase.com', 'tracxn.com', 'pitchbook.com']
+        
+        # Handle both 'web' (Brave format) and 'results' (converted Perplexity format)
+        result_list = results.get("web", {}).get("results", []) or results.get("results", [])
+        
+        for result in result_list:
+            url = result.get("url", "")
             
-            # Blocked domains to skip
-            blocked_domains = ['crunchbase.com', 'tracxn.com', 'pitchbook.com']
+            # Skip blocked domains
+            if any(domain in url.lower() for domain in blocked_domains):
+                print(f"Skipping blocked domain: {url}")
+                continue
             
-            for result in results.get("web", {}).get("results", []):
-                url = result.get("url", "")
-                
-                # Skip blocked domains
-                if any(domain in url.lower() for domain in blocked_domains):
-                    print(f"Skipping blocked domain: {url}")
-                    continue
-                
-                result_data = {
-                    "title": result.get("title"),
-                    "url": url,
-                    "description": result.get("description"),
-                    "domain": result.get("meta_url", {}).get("hostname", "")
-                }
-                search_results.append(result_data)
-            
-            print(f"Found {len(search_results)} web search results")
-            return search_results[:result_count]
+            result_data = {
+                "title": result.get("title"),
+                "url": url,
+                "description": result.get("description"),
+                "domain": result.get("meta_url", {}).get("hostname", "") if result.get("meta_url") else ""
+            }
+            search_results.append(result_data)
+        
+        print(f"Found {len(search_results)} web search results")
+        return search_results[:result_count]
             
     except Exception as e:
         print(f"Web search failed: {e}")
@@ -1981,32 +1951,23 @@ def extract_investment_thesis(company_name, entity_type, website_url=None, news_
             sources.append("News")
             print(f"✓ Added news articles content")
     
-    # 3. Web search for investment focus
+    # 3. Web search for investment focus using smart search (Perplexity primary)
     search_query = f'"{company_name}" investment thesis OR focus OR sectors OR industries'
     try:
-        response = requests.get(
-            "https://api.search.brave.com/res/v1/web/search",
-            headers={
-                "Accept": "application/json",
-                "X-Subscription-Token": os.environ.get("BRAVE_SEARCH_API_KEY", "")
-            },
-            params={
-                "q": search_query,
-                "count": 5
-            },
-            timeout=10
-        )
+        # Use smart search (Perplexity primary, Brave fallback)
+        results = smart_web_search(search_query, count=5)
         
-        if response.status_code == 200:
-            results = response.json()
-            web_text = ""
-            for result in results.get("web", {}).get("results", [])[:3]:
-                web_text += f"\n{result.get('title', '')} - {result.get('description', '')}"
-            
-            if web_text.strip():
-                all_content.append(f"=== Web Search Results ===\n{web_text}")
-                sources.append("Web Search")
-                print(f"✓ Added web search results")
+        web_text = ""
+        # Handle both 'web' (Brave format) and 'results' (converted Perplexity format)
+        result_list = results.get("web", {}).get("results", []) or results.get("results", [])
+        
+        for result in result_list[:3]:
+            web_text += f"\n{result.get('title', '')} - {result.get('description', '')}"
+        
+        if web_text.strip():
+            all_content.append(f"=== Web Search Results ===\n{web_text}")
+            sources.append("Web Search")
+            print(f"✓ Added web search results")
     except Exception as e:
         print(f"Web search for thesis failed: {e}")
     
