@@ -88,6 +88,7 @@ def perplexity_news_search(query: str, count: int = 20, days_back: int = 1825) -
     """
     api_key = os.environ.get('PERPLEXITY_API_KEY')
     if not api_key:
+        print("[Perplexity News] No API key found")
         return None
     
     try:
@@ -96,6 +97,7 @@ def perplexity_news_search(query: str, count: int = 20, days_back: int = 1825) -
         end_date = datetime.now()
         start_date = end_date - timedelta(days=days_back)
         
+        print(f"[Perplexity News] Calling API with query: {query}")
         response = requests.post(
             'https://api.perplexity.ai/search',
             headers={
@@ -109,8 +111,11 @@ def perplexity_news_search(query: str, count: int = 20, days_back: int = 1825) -
             timeout=15
         )
         
+        print(f"[Perplexity News] Response status: {response.status_code}")
+        
         if response.status_code == 200:
             data = response.json()
+            print(f"[Perplexity News] Response data keys: {data.keys()}")
             
             # Convert to Brave-compatible format
             results = {
@@ -121,6 +126,7 @@ def perplexity_news_search(query: str, count: int = 20, days_back: int = 1825) -
             }
             
             web_results = data.get('web', [])
+            print(f"[Perplexity News] Found {len(web_results)} web results")
             
             for item in web_results[:count]:
                 # Keep all results - Perplexity already filters for relevance
@@ -133,13 +139,16 @@ def perplexity_news_search(query: str, count: int = 20, days_back: int = 1825) -
                     'extra_snippets': item.get('extra_snippets', [])
                 })
             
+            print(f"[Perplexity News] Returning {len(results['results'])} results")
             return results
         else:
-            print(f"Perplexity News API error: {response.status_code}")
+            print(f"[Perplexity News] API error: {response.status_code} - {response.text}")
             return None
             
     except Exception as e:
-        print(f"Perplexity news search error: {str(e)}")
+        print(f"[Perplexity News] Exception: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return None
 
 
@@ -201,9 +210,12 @@ def smart_news_search(query: str, count: int = 20, days_back: int = 1825) -> Dic
         News search results dict
     """
     # Try Perplexity first
+    print(f"[Smart News Search] Trying Perplexity for: {query}")
     results = perplexity_news_search(query, count, days_back)
     if results and results.get('results'):
+        print(f"[Smart News Search] Perplexity found {len(results['results'])} results")
         return results
+    print(f"[Smart News Search] Perplexity returned nothing, falling back to Brave")
     
     # Fallback to Brave News Search
     try:
