@@ -104,14 +104,7 @@ def perplexity_news_search(query: str, count: int = 20, days_back: int = 1825) -
             },
             json={
                 'query': query,
-                'max_results': count,
-                'search_context': {
-                    'recency_filter': 'month',  # Focus on recent news
-                    'date_range': {
-                        'start': start_date.isoformat(),
-                        'end': end_date.isoformat()
-                    }
-                }
+                'max_results': count
             },
             timeout=15
         )
@@ -130,17 +123,15 @@ def perplexity_news_search(query: str, count: int = 20, days_back: int = 1825) -
             web_results = data.get('web', [])
             
             for item in web_results[:count]:
-                # Filter for news-like domains and recent content
-                url = item.get('url', '')
-                if any(domain in url.lower() for domain in ['news', 'techcrunch', 'bloomberg', 'reuters', 'forbes', 'fortune', 'cnbc']):
-                    results['results'].append({
-                        'title': item.get('title', ''),
-                        'url': url,
-                        'description': item.get('snippet', ''),
-                        'date': item.get('published_date'),
-                        'age': item.get('age'),
-                        'extra_snippets': item.get('extra_snippets', [])
-                    })
+                # Keep all results - Perplexity already filters for relevance
+                results['results'].append({
+                    'title': item.get('title', ''),
+                    'url': item.get('url', ''),
+                    'description': item.get('snippet', ''),
+                    'date': item.get('published_date'),
+                    'age': item.get('age'),
+                    'extra_snippets': item.get('extra_snippets', [])
+                })
             
             return results
         else:
