@@ -52,8 +52,8 @@ def perplexity_search(query: str, count: int = 10) -> Optional[Dict]:
                 'results': []
             }
             
-            # Perplexity returns results in 'web' key
-            web_results = data.get('web', [])
+            # Perplexity returns 'results' directly (not nested in 'web')
+            web_results = data.get('results', [])
             
             for item in web_results[:count]:
                 results['results'].append({
@@ -125,8 +125,9 @@ def perplexity_news_search(query: str, count: int = 20, days_back: int = 1825) -
                 'results': []
             }
             
-            web_results = data.get('web', [])
-            print(f"[Perplexity News] Found {len(web_results)} web results")
+            # Perplexity returns 'results' directly (not nested in 'web')
+            web_results = data.get('results', [])
+            print(f"[Perplexity News] Found {len(web_results)} results")
             
             for item in web_results[:count]:
                 # Keep all results - Perplexity already filters for relevance
